@@ -234,7 +234,12 @@ fn width(t: &GarmentTemplate, panel: &str, station: &str) -> f64 {
 /// each pair's material points.
 fn back_eyelets(t: &GarmentTemplate) -> Vec<[fashioncraft::garment::template::TackPoint; 2]> {
     let mut rows: [Vec<fashioncraft::garment::template::TackPoint>; 2] = [vec![], vec![]];
-    for l in &t.lacings {
+    // The back's lacing (a stays may be laced at the front too).
+    for l in t
+        .lacings
+        .iter()
+        .filter(|l| l.id == "back-lacing" || t.lacings.len() == 1)
+    {
         for e in &l.eyelets {
             let row = if e.panel.ends_with("-right") { 0 } else { 1 };
             if !rows[row].iter().any(|q| q.uv.distance(e.uv) < 1e-9) {
@@ -800,9 +805,14 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             assert!(c.summary.contains(style.name()), "{what}: {}", c.summary);
             let t = &c.template;
             let gusseted = matches!(style, CorsetStyle::Corset1820 | CorsetStyle::Corset1875);
-            let gores = t.panels.len() / 2;
+            let stays = key.as_str().unwrap().starts_with("stays_");
+            let gores = t
+                .panels
+                .iter()
+                .filter(|p| p.id.starts_with("panel-") && p.id.ends_with("-right"))
+                .count();
             assert!(
-                t.panels.len().is_multiple_of(2) && gores >= 4,
+                gores >= if stays { 2 } else { 4 },
                 "{what}: {} panels",
                 t.panels.len()
             );
@@ -812,7 +822,7 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                 "{what}: {}",
                 serde_json::to_string(&report.seams).unwrap()
             );
-            if !gusseted {
+            if !gusseted && !stays {
                 assert_eq!(report.seams.len(), 2 * (gores - 1) + 1, "{what}: seams");
             }
             for sm in &report.seams {
@@ -830,18 +840,22 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                 );
             }
             starts_clear(t, &avatar.0, &what);
-            assert_eq!(t.lacings.len(), 1, "{what}: laced");
+            assert!(!t.lacings.is_empty(), "{what}: laced");
             assert!(t.lacings[0].eyelets.len() >= 10, "{what}: eyelets");
             // The gores' waist widths sum to the reduced half waist: the waist line is an
             // internal line of each gore from its back waist corner to its front one.
-            let waist: f64 = t
-                .panels
-                .iter()
-                .filter(|p| p.id.ends_with("-right"))
-                .filter_map(|p| p.polygon.as_ref())
-                .filter_map(|poly| poly.lines.iter().find(|l| l.id == "waist"))
-                .map(|l| l.points[0].distance(l.points[1]))
-                .sum();
+            // A stomacher across the centre front counts half to each side.
+            let waist: f64 =
+                t.panels
+                    .iter()
+                    .filter(|p| p.id.ends_with("-right") || p.id == "stomacher")
+                    .filter_map(|p| p.polygon.as_ref().map(|poly| (p.id == "stomacher", poly)))
+                    .filter_map(|(half, poly)| {
+                        poly.lines.iter().find(|l| l.id == "waist").map(|l| {
+                            l.points[0].distance(l.points[1]) * if half { 0.5 } else { 1. }
+                        })
+                    })
+                    .sum();
             let s = body.scale();
             // The blocks take 5 cm off the waist but the 1820, which is corded, not boned,
             // and takes 2 cm.
@@ -932,6 +946,34 @@ fn every_block_drapes_laced_shut_on_the_mannequin() {
             .filter_map(|l| fashioncraft::garment::lacing::tensions(l, &garment, &state.x))
             .flatten()
             .fold(0., f64::max);
+        if std::env::var_os("CORSET_DEBUG").is_some() {
+            for l in &t.lacings {
+                let pulls = fashioncraft::garment::lacing::tensions(l, &garment, &state.x)
+                    .unwrap_or_default();
+                let lengths = fashioncraft::garment::lacing::current_lengths(l, &garment, &state.x)
+                    .unwrap_or_default();
+                let stretch: Vec<String> = lengths
+                    .iter()
+                    .zip(&l.rest_m)
+                    .map(|(now, rest)| format!("{:+.0}", (now - rest) * 1000.))
+                    .collect();
+                eprintln!(
+                    "  {what}: {} pulls {:.1} N at most; stretch mm: {}",
+                    l.id,
+                    pulls.iter().cloned().fold(0., f64::max),
+                    stretch.join(" ")
+                );
+            }
+            for sm in &garment.seams {
+                if sm.id.starts_with("strap") {
+                    eprintln!(
+                        "  {what}: {} gap {:.1} mm",
+                        sm.id,
+                        sm.max_gap(&state.x) * 1000.
+                    );
+                }
+            }
+        }
         eprintln!(
             "{what}: after {:.1} s rests {:.1} cm from its draft, widest seam gap {:.1} mm \
              ({worst}), the back open {:.1} mm on average, the cord pulling {pull:.1} N at most",
@@ -961,8 +1003,11 @@ fn every_block_drapes_laced_shut_on_the_mannequin() {
         // The riding corset, cut under the bust with nothing above it to hold it, settles
         // about 4 cm down, and the 1820, a strapped design built without its straps and cut
         // 7 cm over the bust line, slides about 5 cm; the rest under 3 cm.
+        // The stays, started as flat sheets in front of and behind the body with their
+        // straps flat above the shoulders, settle 2–6 cm as the straps take up.
+        let stays = key.as_str().unwrap().starts_with("stays_");
         assert!(
-            (mean_y - start_y).abs() < 0.06,
+            (mean_y - start_y).abs() < if stays { 0.07 } else { 0.06 },
             "{what} rested {:.1} cm from where it was drafted",
             (mean_y - start_y) * 100.
         );
@@ -1008,8 +1053,17 @@ fn every_block_drapes_laced_shut_on_the_mannequin() {
         // blocks' side seam, one long seam between a straight back edge and a front edge
         // leaning 4 cm to the waist, opens 14–16 mm at its top corner under the arm (its
         // middle closes to 3–4 mm), the seam's end carrying the top edge's pull.
+        // The stays' seams close to 15–30 mm at their shoulder and armhole ends and their
+        // straps' seams to 5–20 mm: stiffened panels started flat and drawn round the body,
+        // and straps drawn down over the shoulders, in 2.5 s.
         let gusseted = matches!(style, CorsetStyle::Corset1820 | CorsetStyle::Corset1875);
-        let limit = if gusseted { 0.020 } else { 0.015 };
+        let limit = if stays {
+            0.030
+        } else if gusseted {
+            0.020
+        } else {
+            0.015
+        };
         assert!(
             seams <= limit,
             "{what}: a seam is {:.1} mm open",
@@ -1434,14 +1488,18 @@ fn every_block_drafts_across_the_size_range() {
                 assert!(!sm.allow_ease, "{what}: {} is eased", sm.seam_id);
             }
             starts_clear(t, &avatar.0, &what);
-            let waist_drafted: f64 = t
-                .panels
-                .iter()
-                .filter(|p| p.id.ends_with("-right"))
-                .filter_map(|p| p.polygon.as_ref())
-                .filter_map(|poly| poly.lines.iter().find(|l| l.id == "waist"))
-                .map(|l| l.points[0].distance(l.points[1]))
-                .sum();
+            // A stomacher across the centre front counts half to each side.
+            let waist_drafted: f64 =
+                t.panels
+                    .iter()
+                    .filter(|p| p.id.ends_with("-right") || p.id == "stomacher")
+                    .filter_map(|p| p.polygon.as_ref().map(|poly| (p.id == "stomacher", poly)))
+                    .filter_map(|(half, poly)| {
+                        poly.lines.iter().find(|l| l.id == "waist").map(|l| {
+                            (l.points[0].distance(l.points[1])) * if half { 0.5 } else { 1. }
+                        })
+                    })
+                    .sum();
             let s = body.scale();
             let reduction = if style == CorsetStyle::Corset1820 {
                 0.02

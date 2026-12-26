@@ -1,5 +1,38 @@
 # Repository handoff
 
+## Stays: eight bodice-cut blocks of 1598–1793 (`feature/corset`) — 26 December 2026
+
+`kind: corset` drafts eighteen blocks: the eight stays and corset bodices of both volumes
+(`stays_1598`, `stays_1680`, `stays_1735`, `stays_1760_brocade`, `stays_1760_strapless`,
+`stays_1776`, `stays_1785`, `stays_1793`, with aliases such as `pair_of_bodies`, `brocade`,
+`strapless`, `half_boned`, `short_stays`) join the ten corsets, built in
+`src/garment_spec/stays.rs`; the method, the table and what is measured in
+[garment-spec.md](garment-spec.md#corsets-25-december-2026) ("Stays", "The stays, measured").
+
+- **What changed:** a bodice-cut engine (`StaysStyle`: shares on the underarm or bust line and
+  the waist, per-panel top and hem heights on the block's lines, tabs, the back's neck and
+  shoulder, the front's strap point and neckline, a sewn or laced front, straps), the block's
+  lines from the avatar (`Lines`), a flat front-and-back start outside the body with side panels
+  on the ring (`flat_start`, with `corset::wrap` skipping placed pieces), straps as separate
+  strips over the shoulders measured on the avatar by rays, the lacing helper generalised to any
+  centre line with a gap profile (`corset::lace_centre`), the ring's side measured by rays at
+  several depths and its clearance sampled on a 1 cm grid, and straps left unstiffened by
+  `compile_corset`. The test file's structural checks know the stays (panel counts, two lacings,
+  a stomacher's waist).
+- **Measured:** see the garment-spec section; the six-figure sweep passes for all eighteen.
+- **Tried and not kept:** every panel on the ring (the shoulders are wider than a ring sized to
+  the armpit, so anything rising above it beside the arm started inside the body); every panel on
+  the flat sheets (a stiffened side panel laid flat hung out beside the body and never drew
+  round); straps stiffened like the panels (they would not bend over the shoulders and their
+  seams stayed 2–3 cm open); the 1760 brocade's straps grown on the fronts (the same); sheets
+  pushed outside the whole ring (a ring deepened to clear a hip pushed the backs 40 cm out).
+- **Known limits:** seams open 15–30 mm at their shoulder and armhole ends on the rigid
+  avatar; the 1735's stomacher lies over the lacing; tabs grown on; stepped backs, shaped bust
+  bones, diagonal boning not built. Next: *Lingerie Design* (bras, slips, foundations), then the
+  two tailoring books.
+- **Tests:** `tests/garment_spec_corset.rs` (6 tests, about 6 minutes; `write_every_block`
+  regenerates `docs/images/corsets/`).
+
 ## Corsets: the gusseted 1820 and 1875, and every block across six figures (`feature/corset`) — 26 December 2026
 
 `kind: corset` drafts ten blocks: `corset_1820` (`1820`, `gusseted`) and `corset_1875` (`1875`,

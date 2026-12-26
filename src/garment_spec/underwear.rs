@@ -163,14 +163,18 @@ fn inside(ring: &[DVec2], p: DVec2) -> bool {
         == 1
 }
 
-/// The outline of a piece and a grid over its inside, in its frame.
+/// The outline of a piece and a 2 cm grid over its inside, in its frame.
 pub(super) fn samples(outline: &[Seg]) -> Vec<DVec2> {
+    samples_at(outline, 0.02)
+}
+
+/// The outline of a piece and a grid of `step` over its inside, in its frame.
+pub(super) fn samples_at(outline: &[Seg], step: f64) -> Vec<DVec2> {
     let ring = style::ring(outline);
     let (lo, hi) = ring.iter().fold(
         (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY)),
         |(l, h), p| (l.min(*p), h.max(*p)),
     );
-    let step = 0.02;
     let (nx, ny) = (
         ((hi.x - lo.x) / step).ceil() as usize,
         ((hi.y - lo.y) / step).ceil() as usize,

@@ -33,7 +33,7 @@
 //! built the same way from it. Where a top or bottom corner lies inside the rows (the 1905's
 //! plunge front, the 1915's short front) the row corner is left out of the outline.
 use super::outerwear::sew_flat;
-use super::underwear::samples;
+use super::underwear::samples_at;
 use super::{Body, CorsetStyle, Draft, GarmentSpec, Piece, curved, mirror_path, seg};
 use crate::avatar::MeshCollider;
 use crate::garment::domain::InternalLine;
@@ -62,15 +62,15 @@ pub(super) const SIDE_TOP_UNDER: f64 = 0.01;
 /// 2 cm over the bust (the 1915's) could not start clear of the arm.
 pub(super) const SIDE_TOP_OVER_BUST: f64 = 0.01;
 /// How far apart, in depth, the rings neighbouring gores and the two halves start on, metres.
-const LAYER_GAP: f64 = 0.012;
+pub(super) const LAYER_GAP: f64 = 0.012;
 /// How far apart the lacing's eyelets are down the centre back, and how far in from the top and
 /// bottom edges the first and last lie, on a 1.75 m body.
-const LACING_SPACING: f64 = 0.025;
+pub(super) const LACING_SPACING: f64 = 0.025;
 const LACING_END: f64 = 0.03;
 /// Stiffness of the lacing cord, N/m per stretch: stiffer than a new lace's, as a corset's
 /// cord holds the back shut against a body the corset is cut smaller than (see
 /// `docs/garment-spec.md`, Corsets).
-const LACE_STIFFNESS: f64 = 5000.;
+pub(super) const LACE_STIFFNESS: f64 = 5000.;
 /// How wide a bone channel is, and how far in from the centre lines the first runs.
 pub(super) const CHANNEL: f64 = 0.007;
 pub(super) const EYELET_CHANNEL: f64 = 0.01;
@@ -526,6 +526,14 @@ fn style_of(style: CorsetStyle) -> &'static Style {
         CorsetStyle::Corset1820 | CorsetStyle::Corset1875 => {
             unreachable!("a gusseted block is drafted by corset_gusset")
         }
+        CorsetStyle::Stays1598
+        | CorsetStyle::Stays1680
+        | CorsetStyle::Stays1735
+        | CorsetStyle::Stays1760Brocade
+        | CorsetStyle::Stays1760Strapless
+        | CorsetStyle::Stays1776
+        | CorsetStyle::Stays1785
+        | CorsetStyle::Stays1793 => unreachable!("stays are drafted by stays"),
         CorsetStyle::Corset1860 => &CORSET_1860,
         CorsetStyle::Corset1830 => &CORSET_1830,
         CorsetStyle::Corset1890Riding => &CORSET_1890_RIDING,
@@ -537,8 +545,8 @@ fn style_of(style: CorsetStyle) -> &'static Style {
     }
 }
 
-/// Every block, for the tests: the gored ones and the gusseted ones.
-pub(super) const ALL: [CorsetStyle; 10] = [
+/// Every block, for the tests: the gored ones, the gusseted ones and the stays.
+pub(super) const ALL: [CorsetStyle; 18] = [
     CorsetStyle::Corset1860,
     CorsetStyle::Corset1830,
     CorsetStyle::Corset1890Riding,
@@ -549,12 +557,21 @@ pub(super) const ALL: [CorsetStyle; 10] = [
     CorsetStyle::Corset1915Skirted,
     CorsetStyle::Corset1820,
     CorsetStyle::Corset1875,
+    CorsetStyle::Stays1598,
+    CorsetStyle::Stays1680,
+    CorsetStyle::Stays1735,
+    CorsetStyle::Stays1760Brocade,
+    CorsetStyle::Stays1760Strapless,
+    CorsetStyle::Stays1776,
+    CorsetStyle::Stays1785,
+    CorsetStyle::Stays1793,
 ];
 
 /// The block's name, as the answer gives it.
 pub(super) fn name_of(style: CorsetStyle) -> &'static str {
     match style {
         CorsetStyle::Corset1820 | CorsetStyle::Corset1875 => super::corset_gusset::name_of(style),
+        _ if super::stays::is_stays(style) => super::stays::name_of(style),
         _ => style_of(style).name,
     }
 }
@@ -1079,16 +1096,31 @@ fn side_at(collider: &MeshCollider, body: &Body, y: f64, sign: f64) -> Option<(f
         .map_or((body.torso_z[0] + body.torso_z[1]) / 2., |[_, f, k]| {
             (f + k) / 2.
         });
-    let origin = DVec3::new(0., y, zc);
+    // Rays at the torso's centre and a little before and behind it: the side's widest point
+    // at a height need not lie at the centre.
     let dir = DVec3::new(sign, 0., 0.);
-    let (t1, _) = collider.first_hit(origin, dir, 0.6)?;
-    if t1 > 1.25 * TORSO_REACH * s {
-        return None;
+    let mut widest: Option<(f64, Option<f64>)> = None;
+    for dz in [-0.04, -0.02, 0., 0.02, 0.04] {
+        let origin = DVec3::new(0., y, zc + dz * s);
+        let Some((t1, _)) = collider.first_hit(origin, dir, 0.6) else {
+            continue;
+        };
+        if t1 > 1.25 * TORSO_REACH * s {
+            continue;
+        }
+        let gap = collider
+            .first_hit(origin + dir * (t1 + 0.002), dir, 0.3)
+            .map(|(t2, _)| t2 + 0.002);
+        let narrower_gap = |g: Option<f64>, h: Option<f64>| match (g, h) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, None) | (None, a) => a,
+        };
+        widest = Some(match widest {
+            None => (t1, gap),
+            Some((t0, g0)) => (t0.max(t1), narrower_gap(g0, gap)),
+        });
     }
-    let gap = collider
-        .first_hit(origin + dir * (t1 + 0.002), dir, 0.3)
-        .map(|(t2, _)| t2 + 0.002);
-    Some((t1, gap))
+    widest
 }
 
 /// The highest height at which a corset's side tops may start: [`SIDE_TOP_UNDER`] below the
@@ -1138,7 +1170,36 @@ pub(super) fn internal_line(id: &str, points: Vec<DVec2>) -> InternalLine {
 /// does between them, where two strands of diagonals let the lower back, curled round the
 /// hip, open to 20 mm with every diagonal at its rest length. Returns how many pairs.
 pub(super) fn lace_centre_back(d: &mut Draft, piece: &str, top: f64, bottom: f64, s: f64) -> usize {
-    let eyelet_x = EYELET_CHANNEL / 2. * s;
+    lace_centre(d, piece, "back-lacing", 0., top, bottom, s, true, &|_| 0.)
+}
+
+/// Laces a pair of pieces shut down a centre line: the centre back (`edge_x` 0, the pieces'
+/// edges on x = 0 of their frames) or the centre front (`edge_x` the frame's width, the
+/// right piece's edge there and the left's mirrored). `gap` gives how far apart the two
+/// edges are held at a frame height (0 for edges that touch; a stomacher's width behind a
+/// laced front), which the cord's rest lengths allow for. The left piece's outline is the
+/// right's mirrored about x = 0 (`mirrored`), or the same outline placed mirrored (the
+/// stays' flat start), when its eyelets lie at the same x as the right's. See
+/// [`lace_centre_back`].
+#[allow(clippy::too_many_arguments)]
+pub(super) fn lace_centre(
+    d: &mut Draft,
+    piece: &str,
+    id: &str,
+    edge_x: f64,
+    top: f64,
+    bottom: f64,
+    s: f64,
+    mirrored: bool,
+    gap: &dyn Fn(f64) -> f64,
+) -> usize {
+    let eyelet_in = EYELET_CHANNEL / 2. * s;
+    // The right piece's eyelets, half a channel inside its edge; the left's mirrored.
+    let eyelet_x = if edge_x > 0. {
+        edge_x - eyelet_in
+    } else {
+        eyelet_in
+    };
     let lace_top = top + LACING_END * s;
     let lace_bottom = bottom - LACING_END * s;
     let count = if lace_bottom > lace_top {
@@ -1150,7 +1211,8 @@ pub(super) fn lace_centre_back(d: &mut Draft, piece: &str, top: f64, bottom: f64
         .map(|k| lace_top + (lace_bottom - lace_top) * k as f64 / (count - 1) as f64)
         .collect();
     let (right, left) = (format!("{piece}-right"), format!("{piece}-left"));
-    for (side, sign) in [(&right, 1.), (&left, -1.)] {
+    let left_sign = if mirrored { -1. } else { 1. };
+    for (side, sign) in [(&right, 1.), (&left, left_sign)] {
         d.lines.push((
             side.clone(),
             internal_line(
@@ -1165,7 +1227,14 @@ pub(super) fn lace_centre_back(d: &mut Draft, piece: &str, top: f64, bottom: f64
         } else {
             left.clone()
         },
-        uv: DVec2::new(if is_right { eyelet_x } else { -eyelet_x }, ys[k]),
+        uv: DVec2::new(
+            if is_right {
+                eyelet_x
+            } else {
+                left_sign * eyelet_x
+            },
+            ys[k],
+        ),
     };
     // The cord between two eyelets with the edges touching: the rows' 1 cm apart across,
     // the eyelets' spacing along.
@@ -1173,7 +1242,7 @@ pub(super) fn lace_centre_back(d: &mut Draft, piece: &str, top: f64, bottom: f64
         let across = if a.panel == b.panel {
             0.
         } else {
-            2. * eyelet_x
+            2. * eyelet_in + gap((a.uv.y + b.uv.y) / 2.)
         };
         (across * across + (a.uv.y - b.uv.y).powi(2)).sqrt()
     };
@@ -1184,7 +1253,7 @@ pub(super) fn lace_centre_back(d: &mut Draft, piece: &str, top: f64, bottom: f64
     d.lacings.push(Lacing {
         rest_m,
         stiffness: LACE_STIFFNESS,
-        ..Lacing::new("back-lacing", order)
+        ..Lacing::new(id, order)
     });
     count
 }
@@ -1324,7 +1393,8 @@ pub(super) fn wrap(
                     - 1,
                 p.id.ends_with("-left"),
             ),
-            _ => (0, false),
+            // A stomacher spans the centre front behind a laced front: the last ring entry.
+            _ => (rings.len() - 1, false),
         };
         let gap = LAYER_GAP * (rings[k] + usize::from(left)) as f64;
         let (dy, dy_bottom) = p
@@ -1388,10 +1458,22 @@ pub(super) fn wrap(
         };
         (origin_z, wr)
     };
+    // Pieces placed on their own (a strap over the shoulder, in `d.sleeves`) start where
+    // their placement puts them, not on the ring.
+    let on_ring = |p: &Piece| !d.sleeves.iter().any(|(id, ..)| *id == p.id);
+    // A 1 cm grid: a bust point between 2 cm samples poked through a ring they cleared.
     let samples: Vec<(DVec3, Ring, Vec<DVec2>, &str)> = d
         .pieces
         .iter()
-        .map(|p| (p.origin, ring_of(p), samples(&p.outline), p.id.as_str()))
+        .filter(|p| on_ring(p))
+        .map(|p| {
+            (
+                p.origin,
+                ring_of(p),
+                samples_at(&p.outline, 0.01),
+                p.id.as_str(),
+            )
+        })
         .collect();
     if std::env::var_os("CORSET_DEBUG").is_some() {
         for p in &d.pieces {
@@ -1436,6 +1518,7 @@ pub(super) fn wrap(
     let reach = d
         .pieces
         .iter()
+        .filter(|p| on_ring(p))
         .flat_map(|p| p.outline.iter().map(|sg| sg.at.x.abs()))
         .fold(0., f64::max)
         + 0.01;
@@ -1540,7 +1623,8 @@ pub(super) fn wrap(
             at.z * 100.
         ));
     };
-    for p in d.pieces.iter_mut() {
+    let placed: Vec<String> = d.sleeves.iter().map(|(id, ..)| id.clone()).collect();
+    for p in d.pieces.iter_mut().filter(|p| !placed.contains(&p.id)) {
         let r = ring_of(p);
         let (origin_z, wr) = wrap_of(&r, a, b, flare);
         p.origin.z = origin_z;

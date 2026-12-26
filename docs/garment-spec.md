@@ -574,9 +574,9 @@ and the crotch out of the most strained spots (32.6 % before, now under 25 %).
 
 ## Corsets (25 December 2026)
 
-`kind: corset` (`src/garment_spec/corset.rs`, the gusseted blocks in `corset_gusset.rs`) drafts a
-historical corset from the avatar's own
-measurements: ten blocks from the two volumes (the table below), the `corset_1860` (also written
+`kind: corset` (`src/garment_spec/corset.rs`, the gusseted blocks in `corset_gusset.rs`, the
+stays in `stays.rs`) drafts a historical corset or stays from the avatar's own
+measurements: eighteen blocks from the two volumes (the table below), the `corset_1860` (also written
 `1860` or `closed_front`) by default, a ten-panel closed-front corset of the 1860s with a wooden busk
 and a laced back, cotton corded. The method is
 Mandy Barrington's (*Stays and Corsets: Historical Patterns Translated for the Modern Body*, Focal Press
@@ -606,6 +606,14 @@ against another.
 | `corset_1915_skirted` | `skirted`, `1915` | 14 | bust, waist, hip | 3, 5, 0 cm | Vol. 2 |
 | `corset_1820` | `1820`, `gusseted` | 10 (a back and a front a side, two bust gussets, a hip gusset) | bust, waist, hip | 1, 2, 0 cm, with 3.5 cm of room at the bust and 2.5 at the hip | Vol. 1 |
 | `corset_1875` | `1875`, `quilted` | 12 (as the 1820, and a front hip gusset) | bust, waist, hip | 2, 5, 2 cm, with 2 cm of room at the hip | Vol. 1 |
+| `stays_1598` | `1598`, `pair_of_bodies` | 4 and 2 straps | underarm, waist | 2, 5 cm | Vol. 2 |
+| `stays_1680` | `1680`, `cream_silk` | 6 and 2 straps | underarm, waist | 2, 5 cm | Vol. 2 |
+| `stays_1735` | `1735`, `corset_bodice` | 8, a stomacher and 2 straps | underarm, waist | 2, 5 cm | Vol. 1 |
+| `stays_1760_brocade` | `1760_brocade`, `brocade` | 6 and 2 straps | underarm, waist | 2, 5 cm | Vol. 2 |
+| `stays_1760_strapless` | `1760_strapless`, `strapless` | 10 | underarm, waist | 2, 5 cm | Vol. 2 |
+| `stays_1776` | `1776`, `half_boned` | 4 and 2 straps | underarm, waist | 2, 5 cm | Vol. 1 |
+| `stays_1785` | `1785`, `chertsey` | 8 and 2 straps | underarm, waist | 2, 5 cm | Vol. 1 |
+| `stays_1793` | `1793`, `short_stays` | 6 and 2 straps | bust, waist | 2, 5 cm | Vol. 1 |
 
 The first eight are gored corsets built the same way from a block table (`Style` in `corset.rs`): the
 rows they measure on (the under-bust line is halfway from the bust to the waist, the mid-hip
@@ -638,6 +646,12 @@ seam gaped 3 cm and the skirt slid 8 cm, so it is sewn whole) are not built, and
 
 ![The 1915 deep skirted corset on the reshaped mannequin
 ](images/corsets/corset-1915-skirted-on-the-mannequin-three_quarter_left.png)
+
+![The 1776 half-boned stays on the reshaped mannequin: straps over the shoulders, tabs spreading over the hips, the back laced
+](images/corsets/stays-1776-on-the-mannequin-three_quarter_left.png)
+
+![The 1680–1700 cream silk corset bodice from the back: the narrow laced back and the side panel's long tabs
+](images/corsets/stays-1680-on-the-mannequin-back.png)
 
 Every block draped is kept beside its pattern (`write_every_block`, ignored): a three-quarter view
 and the back of each, and the 1860's draped mesh as an OBJ. The
@@ -696,6 +710,40 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   gap between the panels' side edges on the first outer ring, fitted band by band down its height.
   Not built: the 1820's straps, the 1875's cording and quilting (the panels are stiffened as
   interfaced cloth); the answer says so.
+- **Stays (`stays.rs`, 26 December).** The eight stays and corset bodices of 1598 to 1793 are cut on
+  the books' female basic block: a back panel laced at the centre back, a front panel, up to three
+  panels between, straps over the shoulders and tabs below the waist that spread over the hips. The
+  panels' widths are shares of the reduced half girths on the block's bust line and the waist; the
+  block's lines are the avatar's: its "bust line" is the underarm, the across-back line halfway from
+  the nape (the shoulder line beside the neck) to it, the shoulder line halfway again less 2 cm, the
+  across-chest line a tenth of the nape-to-waist above the underarm, and the hip lines divide the
+  waist-to-hip drop. The 1793's widths are laid on the fullest bust (its point-to-point line). A
+  block's top widths are laid on the bust girth, or on the chest at the underarm where that is
+  larger (the mannequin's is), so the top is not cut tight. Each block's table (`StaysStyle`) gives,
+  beyond the shares, its panels' top and hem corner heights on those lines, their bows, how many
+  tabs each hem is cut into, the back's neck edge, shoulder point and strap seat, the front's strap
+  point, landing and neckline, whether the front is sewn or laced (the 1735 over a stomacher held
+  2 × its share apart, the 1793 2 cm apart at the top closing to the waist) and the straps' width.
+  Neighbouring edges are made exactly as long above the waist (the longer side's top corner comes
+  down its edge, through its row corner if it must; the shorter's goes up, never into the arm);
+  below it the seams run on only where neither panel has tabs. Tabs are grown on (the 1598's are
+  sewn on in the book), separated by 6 mm slits from 8 mm under the waist, the hem flaring 15 % of
+  its depth beyond the waist corners. Corners near the body's side are held under the arm, and a
+  panel across the side dips under it. Straps are straight strips as wide as the back's seat, as
+  long as the path over the avatar's shoulder (rays from behind, above and in front at the strap's
+  distance from the neck, plus 2 cm), sewn to the seat and to the front's landing; they are not
+  stiffened. **The start:** a corset's ring cannot hold cloth that rises above the armpit beside
+  the arm, so the backs and fronts start as the bodice does, flat sheets 3 cm behind and in front
+  of the body (pushed out until every point clears the surface, arms included, the halves and
+  neighbours a layer apart; a right front is turned about the vertical so its frame runs from the
+  centre front outward, and a left piece is the same outline placed the other way), the straps
+  flat above the shoulders, and the side panels (within a third of the half girth of the body's
+  side) bent round the side on the ring as the gores are; the sheets start outside the ring where
+  it reaches behind or in front of them. Not built: the 1598's shaped bust bones, the 1680's,
+  1735's, 1760s' and 1793's full boning (the panels are stiffened as interfaced cloth), the
+  1760 brocade's grown-on straps (cut separately here), the 1785's stepped back panel and
+  decorative front lacing, the 1776's and 1785's diagonal bones; the 1735's stomacher is tacked to
+  the fronts' top corners and lies over the lacing rather than behind it.
 - **Reduction and the avatar.** The avatar mesh does not compress: a corset cut 5 cm under the waist
   closes only on an avatar reshaped to the corseted girths, and the answer says so (a 65 cm waist and an
   84 cm bust for the 1.75 m mannequin; `waist_reduction_cm: 0` cuts it to the body's own waist instead).
@@ -755,8 +803,14 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   side tops, did not close it). A plain ring could not start the 1915's skirt
   clear of the legs, spread in the A-pose, so a ring may flare up to 9 cm toward the hem when it
   must.
-- **Across the body's shapes (`every_block_drafts_across_the_size_range`, 26 December):** all ten
-  blocks drafted on the mannequin reshaped to six figures (80/62/84 cm at 1.55 m, 94/76/100 at
+- **The stays, measured (26 December, cut to the mannequin's own girths, 2.5 s):** all eight
+  compile on both avatars, sew cleanly, start clear and drape; their widest seam gaps are 15–30 mm,
+  at the ends of the seams by the shoulders and armholes (the 1760 strapless's side-back seam, on
+  the shoulder blades, 30 mm; the 1598's and 1776's under 15 mm) and the straps' seams 5–20 mm;
+  they settle 2–6 cm as the straps take up; the backs rest 10–12 mm open and the cords pull 10–42 N
+  (the 1793's front lace the most). The limits for the stays are 30 mm and 7 cm.
+- **Across the body's shapes (`every_block_drafts_across_the_size_range`, 26 December):** all
+  eighteen blocks drafted on the mannequin reshaped to six figures (80/62/84 cm at 1.55 m, 94/76/100 at
   1.68, 112/94/118 at 1.75, 124/104/130 at 1.90, an apple 102/98/100 at 1.70 and a pear 86/70/112
   at 1.65) compile, pass the sewing audit with every seam exactly equal, start clear of the avatar
   (the OGC initial-intersection check) and sum to the reduced half waist at the waist line. What
@@ -767,7 +821,8 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   each other), the cheapest of depth and flare (the large figure's riding corset took a 43 cm deep
   ring where 9 cm of flare served), the hand counted as arm and the piece's own ring tested (a
   piece whose top lies below the frame's was tested a gap too large).
-- **Limits.** The stays (bodice-cut with straps and tabs) are not built yet.
+- **Limits.** The stays' straps are straight strips sewn at both ends (the books tie them), their
+  tabs grown on, their stiffening the interfacing; the 1735's stomacher lies over the lacing.
   The corset is not among `evals/garment-specs/bench.json`'s specs: `tests/crossing_lines.rs` pins
   that set's count and (on Linux) its meshes, and the corset's gores, whose waist line crosses
   their bone and eyelet channels, mesh on the crossing-lines path rather than the plain one that
