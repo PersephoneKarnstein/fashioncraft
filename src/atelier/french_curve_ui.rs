@@ -28,7 +28,10 @@ impl Placing {
         Placing {
             template,
             contour: 0,
-            placement: Placement { scale: 0.2, ..Default::default() },
+            placement: Placement {
+                scale: 0.2,
+                ..Default::default()
+            },
             section: [None, None],
         }
     }
@@ -47,10 +50,18 @@ impl Atelier {
     pub(super) fn french_curves_panel(&mut self, ui: &mut egui::Ui) {
         let lang = self.prefs.language;
         let lib = french_curve::library();
-        ui.small(i18n::tr(lang, "Pick a curve, drop it on the board, trace a section."));
+        ui.small(i18n::tr(
+            lang,
+            "Pick a curve, drop it on the board, trace a section.",
+        ));
         ui.separator();
 
-        let active = self.authoring.french_curves.placing.as_ref().map(|p| p.template);
+        let active = self
+            .authoring
+            .french_curves
+            .placing
+            .as_ref()
+            .map(|p| p.template);
         let mut pick: Option<usize> = None;
         egui::Grid::new("french_curves.grid")
             .spacing([6., 6.])
@@ -68,9 +79,15 @@ impl Atelier {
             let mut placing = Placing::new(i);
             // Drop it over the selected piece (if any) so it lands in view.
             if let Some(sel) = self.authoring.selected.clone()
-                && let Some(idx) = self.project.template.panels.iter().position(|p| p.id == sel)
+                && let Some(idx) = self
+                    .project
+                    .template
+                    .panels
+                    .iter()
+                    .position(|p| p.id == sel)
             {
-                placing.placement.origin = fashioncraft::authoring::layout(&self.project.template, idx);
+                placing.placement.origin =
+                    fashioncraft::authoring::layout(&self.project.template, idx);
             }
             self.authoring.french_curves.placing = Some(placing);
             self.authoring.tool = Tool::FrenchCurve;
@@ -81,7 +98,10 @@ impl Atelier {
         if let Some(pl) = self.authoring.french_curves.placing.as_mut() {
             ui.separator();
             ui.label(format!("Placing: {}", lib[pl.template].name));
-            ui.checkbox(&mut pl.placement.flip, i18n::tr(lang, "Flip (turn the stencil over)"));
+            ui.checkbox(
+                &mut pl.placement.flip,
+                i18n::tr(lang, "Flip (turn the stencil over)"),
+            );
             ui.add(
                 egui::Slider::new(&mut pl.placement.scale, 0.02..=1.5)
                     .text(i18n::tr(lang, "Size (m)")),
@@ -98,7 +118,11 @@ impl Atelier {
                 ui.horizontal(|ui| {
                     ui.label(i18n::tr(lang, "Edge:"));
                     for c in 0..contours {
-                        let label = if c == 0 { "outer".to_string() } else { format!("cut {c}") };
+                        let label = if c == 0 {
+                            i18n::tr(lang, "Outer edge").to_string()
+                        } else {
+                            format!("{} {c}", i18n::tr(lang, "Cutout"))
+                        };
                         if ui.selectable_label(pl.contour == c, label).clicked() {
                             pl.contour = c;
                         }
@@ -111,7 +135,9 @@ impl Atelier {
             ));
             ui.horizontal(|ui| {
                 if pl.section_window().is_some()
-                    && ui.button(i18n::tr(lang, "Trace to internal line")).clicked()
+                    && ui
+                        .button(i18n::tr(lang, "Trace to internal line"))
+                        .clicked()
                 {
                     commit = true;
                 }
@@ -139,7 +165,8 @@ impl Atelier {
     pub(super) fn commit_french_curve_trace(&mut self) {
         let Some((template, contour, placement, window)) =
             self.authoring.french_curves.placing.as_ref().and_then(|p| {
-                p.section_window().map(|w| (p.template, p.contour, p.placement, w))
+                p.section_window()
+                    .map(|w| (p.template, p.contour, p.placement, w))
             })
         else {
             return;
@@ -159,7 +186,13 @@ impl Atelier {
             self.authoring.error = Some(i18n::tr_ui("Select a piece to trace onto").into());
             return;
         };
-        let Some(i) = self.project.template.panels.iter().position(|p| p.id == panel_id) else {
+        let Some(i) = self
+            .project
+            .template
+            .panels
+            .iter()
+            .position(|p| p.id == panel_id)
+        else {
             return;
         };
         let origin = fashioncraft::authoring::layout(&self.project.template, i);
@@ -180,103 +213,6 @@ impl Atelier {
             self.authoring.french_curves.placing = None;
             self.set_authoring_tool(Tool::Edit, false);
         }
-    }
-
-    /// One-shot demo scene for a screenshot, built once when `FASHIONCRAFT_FC_SHOT` is set: draft a
-    /// piece, commit a few traced French-curve sections as a design, open the palette, and leave one
-    /// curve placed mid-trace to show the tool live. No effect otherwise.
-    pub(super) fn french_curve_shot_once(&mut self, ctx: &egui::Context) {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        if std::env::var_os("FASHIONCRAFT_FC_SHOT").is_none() {
-            return;
-        }
-        static FRAME: AtomicUsize = AtomicUsize::new(0);
-        let frame = FRAME.fetch_add(1, Ordering::Relaxed);
-        if frame == 0 {
-            self.french_curve_shot_scene();
-        } else if frame == 6 {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
-        } else if frame > 6 {
-            let shot = ctx.input(|i| {
-                i.events.iter().find_map(|e| match e {
-                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                    _ => None,
-                })
-            });
-            if let Some(image) = shot {
-                let [w, h] = image.size;
-                let rgba: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
-                if let Some(path) = std::env::var_os("FASHIONCRAFT_FC_SHOT_OUT") {
-                    let _ = image::save_buffer(
-                        path,
-                        &rgba,
-                        w as u32,
-                        h as u32,
-                        image::ExtendedColorType::Rgba8,
-                    );
-                }
-                std::process::exit(0);
-            }
-        }
-        ctx.request_repaint();
-    }
-
-    fn french_curve_shot_scene(&mut self) {
-        use fashioncraft::authoring::Command;
-        use fashioncraft::garment::meshing::MeshingSettings;
-        use glam::DVec2;
-        if self.project.template.panels.is_empty() {
-            let pts = vec![
-                DVec2::new(0., 0.),
-                DVec2::new(0.42, 0.),
-                DVec2::new(0.42, 0.56),
-                DVec2::new(0., 0.56),
-            ];
-            let _ = self.edit(Command::Polygon {
-                points: pts,
-                tangents: vec![DVec2::ZERO; 4],
-                meshing: MeshingSettings { target_edge_m: 0.03, ..Default::default() },
-                fabric: "woven-reference".into(),
-                replace: true,
-            });
-        }
-        let Some(panel) = self.project.template.panels.first().map(|p| p.id.clone()) else {
-            return;
-        };
-        self.authoring.selected = Some(panel.clone());
-        let Some(i) = self.project.template.panels.iter().position(|p| p.id == panel) else {
-            return;
-        };
-        let base = fashioncraft::authoring::layout(&self.project.template, i);
-        let designs = [
-            (0usize, DVec2::new(0.06, 0.11), 0.30, 0.30, 0.22, 0.72),
-            (6, DVec2::new(0.19, 0.41), 0.26, -0.70, 0.18, 0.66),
-        ];
-        for (t, off, scale, angle, s0, s1) in designs {
-            self.authoring.french_curves.placing = Some(Placing {
-                template: t,
-                contour: 0,
-                placement: Placement { origin: base + off, angle, scale, flip: false },
-                section: [Some(s0), Some(s1)],
-            });
-            self.commit_french_curve_trace();
-        }
-        self.authoring.french_curves.placing = Some(Placing {
-            template: 0,
-            contour: 0,
-            placement: Placement {
-                origin: base + DVec2::new(0.25, 0.17),
-                angle: 0.55,
-                scale: 0.30,
-                flip: false,
-            },
-            section: [Some(0.26), Some(0.74)],
-        });
-        self.authoring.tool = Tool::FrenchCurve;
-        self.authoring.french_curves.open = true;
-        // Clear the startup overlays so the 2D board and its French-curve design are visible.
-        self.home.open = false;
-        self.authoring.welcome_dismissed = true;
     }
 }
 

@@ -2875,7 +2875,10 @@ fn fit_french_apply_edge(
         .iter_mut()
         .find(|p| p.id == panel)
         .ok_or("Panel not found")?;
-    let polygon = p.polygon.as_mut().ok_or("This panel has no editable contour")?;
+    let polygon = p
+        .polygon
+        .as_mut()
+        .ok_or("This panel has no editable contour")?;
     if !polygon.edges.iter().any(|e| e == edge) {
         return Err("Edge not found".into());
     }
@@ -2904,22 +2907,25 @@ fn fit_french_seam_partner(
         let is = |r: &crate::garment::seam::BoundaryRef| {
             r.panel == panel && r.edge.as_deref() == Some(edge)
         };
-        if is(&seam.a) {
-            if let Some(e) = &seam.b.edge {
-                return Some((seam.b.panel.clone(), e.clone(), seam.reverse_b));
-            }
-        } else if is(&seam.b) {
-            if let Some(e) = &seam.a.edge {
-                return Some((seam.a.panel.clone(), e.clone(), seam.reverse_b));
-            }
+        if is(&seam.a)
+            && let Some(e) = &seam.b.edge
+        {
+            return Some((seam.b.panel.clone(), e.clone(), seam.reverse_b));
+        } else if is(&seam.b)
+            && let Some(e) = &seam.a.edge
+        {
+            return Some((seam.a.panel.clone(), e.clone(), seam.reverse_b));
         }
     }
     None
 }
 
-/// Interior controls for a partner edge so its curve is congruent to the fitted edge's: a
-/// reflection of the shape onto the partner's chord (sewn pieces fold together, mirroring the
-/// bulge), reversed when the seam reverses `b`. This keeps the two sewn edges matched in length.
+/// Interior controls for a partner edge carrying the fitted edge's shape: each control, expressed
+/// in the fitted edge's chord frame (`t` along the chord, `m` across it, as fractions of the chord
+/// length), is placed in the partner's chord frame, reversed when the seam reverses `b` and
+/// reflected across the partner's chord when `mirror`. On a length-matched seam the chords are
+/// equal, so the partner's curve is congruent either way; `mirror` only chooses the side of its
+/// chord it bulges to.
 fn fit_french_congruent(
     a: DVec2,
     b: DVec2,
@@ -2927,14 +2933,13 @@ fn fit_french_congruent(
     af: DVec2,
     bf: DVec2,
     reverse: bool,
+    mirror: bool,
 ) -> Option<[DVec2; 2]> {
     let (ce, cf) = (b - a, bf - af);
     let (le, lf) = (ce.length(), cf.length());
     if le < 1e-9 || lf < 1e-9 {
         return None;
     }
-    // Express each control in the fitted edge's chord frame: `t` along the chord, `m` perpendicular,
-    // both as fractions of the chord length.
     let (ue, ne) = (ce / le, DVec2::new(-ce.y / le, ce.x / le));
     let norm = |c: DVec2| {
         let r = c - a;
@@ -2943,12 +2948,100 @@ fn fit_french_congruent(
     let (t1, m1) = norm(ctrl[0]);
     let (t2, m2) = norm(ctrl[1]);
     let (uf, nf) = (cf / lf, DVec2::new(-cf.y / lf, cf.x / lf));
-    let place = |t: f64, m: f64| af + (uf * t + nf * m) * lf;
+    let side = if mirror { -1. } else { 1. };
+    let place = |t: f64, m: f64| af + (uf * t + nf * m * side) * lf;
     Some(if reverse {
-        [place(1.0 - t2, -m2), place(1.0 - t1, -m1)]
+        [place(1.0 - t2, m2), place(1.0 - t1, m1)]
     } else {
-        [place(t1, -m1), place(t2, -m2)]
+        [place(t1, m1), place(t2, m2)]
     })
+}
+
+/// How far (m) a sewn partner's current curve may deviate from the fitted edge's pre-fit shape
+/// and still count as "the same curve", which `Command::FitFrenchCurve` then carries along.
+const FIT_PARTNER_MATCH_M: f64 = 2e-3;
+
+/// Twice the signed area of a polygon's corner polyline: positive counter-clockwise (interior to
+/// the left of each edge), negative clockwise.
+fn polygon_winding(points: &[DVec2]) -> f64 {
+    points
+        .iter()
+        .zip(points.iter().cycle().skip(1))
+        .map(|(p, q)| p.perp_dot(*q))
+        .sum()
+}
+
+/// Where `Command::FitFrenchCurve` carries its result. The simple-seam partner of `(panel, edge)`
+/// gets the fitted shape only when it currently has the same curve the fitted edge had before the
+/// fit (`before`, within `FIT_PARTNER_MATCH_M`; a straight partner counts as the straight cubic),
+/// so two edges drawn as one curve stay one curve, while a partner drawn with its own (a sleeve
+/// cap against an armhole, a deeper edge with ease) keeps it. The side of its chord the copy
+/// bulges to is whichever reproduces the partner's current curve, so the side never flips; when
+/// both sides reproduce it (a straight partner), the copy bulges the same way relative to its
+/// piece's interior as the fitted edge does to its own.
+fn fit_french_partner(
+    template: &GarmentTemplate,
+    panel: &str,
+    edge: &str,
+    (a, b): (DVec2, DVec2),
+    before: [DVec2; 2],
+    fitted: [DVec2; 2],
+) -> Option<(String, String, [DVec2; 2])> {
+    use crate::garment::curves;
+    let (fp, fe, reverse) = fit_french_seam_partner(template, panel, edge)?;
+    let own = template
+        .panels
+        .iter()
+        .find(|p| p.id == panel)?
+        .polygon
+        .as_ref()?;
+    let p = template.panels.iter().find(|p| p.id == fp)?;
+    let polygon = p.polygon.as_ref()?;
+    let fi = polygon.edges.iter().position(|e| e == &fe)?;
+    let n = polygon.points.len();
+    let (af, bf) = (polygon.points[fi], polygon.points[(fi + 1) % n]);
+    let current = polygon
+        .curves
+        .get(&fe)
+        .copied()
+        .unwrap_or([af.lerp(bf, 1. / 3.), af.lerp(bf, 2. / 3.)]);
+    let current = [af, current[0], current[1], bf];
+    // Largest distance from the partner's current curve to the carried pre-fit shape.
+    let deviation = |mirror: bool| -> Option<f64> {
+        let c = fit_french_congruent(a, b, before, af, bf, reverse, mirror)?;
+        let carried = curves::flatten([af, c[0], c[1], bf], curves::FLATNESS_M).ok()?;
+        let to_polyline = |q: DVec2| {
+            carried
+                .windows(2)
+                .map(|w| {
+                    let d = w[1] - w[0];
+                    let l2 = d.length_squared();
+                    let t = if l2 > 0. {
+                        ((q - w[0]).dot(d) / l2).clamp(0., 1.)
+                    } else {
+                        0.
+                    };
+                    q.distance(w[0] + d * t)
+                })
+                .fold(f64::INFINITY, f64::min)
+        };
+        Some(
+            (0..=32)
+                .map(|i| to_polyline(curves::cubic(current, i as f64 / 32.)))
+                .fold(0., f64::max),
+        )
+    };
+    let (keep, flip) = (deviation(false)?, deviation(true)?);
+    if keep.min(flip) > FIT_PARTNER_MATCH_M {
+        return None;
+    }
+    let mirror = if (keep - flip).abs() <= 1e-9 {
+        polygon_winding(&own.points) * polygon_winding(&polygon.points) < 0.
+    } else {
+        flip < keep
+    };
+    let ctrl = fit_french_congruent(a, b, fitted, af, bf, reverse, mirror)?;
+    Some((fp, fe, ctrl))
 }
 
 /// An error leaves the input byte-for-byte unchanged; no partial edit is visible.
@@ -6196,7 +6289,10 @@ pub fn apply(source: &GarmentTemplate, command: Command) -> Result<Edit, String>
                     .iter()
                     .find(|p| p.id == panel)
                     .ok_or("Panel not found")?;
-                let polygon = p.polygon.as_ref().ok_or("This panel has no editable contour")?;
+                let polygon = p
+                    .polygon
+                    .as_ref()
+                    .ok_or("This panel has no editable contour")?;
                 let ei = polygon
                     .edges
                     .iter()
@@ -6214,17 +6310,10 @@ pub fn apply(source: &GarmentTemplate, command: Command) -> Result<Edit, String>
                 .ok_or("No French-curve match for this edge")?;
             let fitted = [m.cubic[1], m.cubic[2]];
 
-            // If this edge is one side of a simple seam, carry the congruent curve to its partner so
-            // the seam stays matched ("I turned the stencil over on the other piece").
-            let partner = fit_french_seam_partner(&template, &panel, &edge).and_then(|(fp, fe, rev)| {
-                let p = template.panels.iter().find(|p| p.id == fp)?;
-                let polygon = p.polygon.as_ref()?;
-                let fi = polygon.edges.iter().position(|e| e == &fe)?;
-                let n = polygon.points.len();
-                let (af, bf) = (polygon.points[fi], polygon.points[(fi + 1) % n]);
-                let fc = fit_french_congruent(a, b, fitted, af, bf, rev)?;
-                Some((fp, fe, fc))
-            });
+            // If this edge is one side of a simple seam whose partner currently has the same
+            // curve, carry the fitted shape over on the side the partner already bulges to, so the
+            // seam stays matched; a partner drawn with its own curve keeps it.
+            let partner = fit_french_partner(&template, &panel, &edge, (a, b), ctrl, fitted);
 
             fit_french_apply_edge(&mut template, &panel, &edge, fitted)?;
             if let Some((fp, fe, fc)) = partner {

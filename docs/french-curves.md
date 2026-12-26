@@ -83,15 +83,19 @@ and Bézier Splines* (2014). No third-party code is reused.
       - **sub-sections as well as whole arcs** — the scan covers short→long windows and the
         similarity transform supplies the scale, so a short edge snaps to a short, scaled section;
       - **mirrored templates** — the scan tries the flipped stencil and the reversed target;
-      - **the sewn partner** — if the edge is one side of a simple seam, the congruent curve is
-        carried to the matching edge (a reflection of the shape onto the partner's chord, reversed
-        per the seam's `reverse_b`) so the seam stays length-matched.
+      - **the sewn partner** — if the edge is one side of a simple seam and the partner edge
+        currently has the same curve (within 2 mm; a straight partner counts as the straight
+        cubic), the fitted shape is carried to it so the seam stays length-matched. The copy keeps
+        the side of its chord the partner already bulges to (chosen by best fit against the
+        partner's current curve, reversed per the seam's `reverse_b`; when both sides fit, as for
+        a straight partner, it bulges the same way relative to its piece's interior as the fitted
+        edge). A partner drawn with its own curve — a sleeve cap against an armhole, a deeper edge
+        sewn with ease — is left alone: only the selected edge is fitted.
 - [x] **Board tool** — a dockable/floating **French curves palette** (`atelier/french_curve_ui.rs`,
       a new `PanelId::FrenchCurves`) showing the 28 curves as thumbnails. Picking one arms the
       `Tool::FrenchCurve`: the curve is drawn on the 2D board (outer + cutouts), dragged to move,
       sized/turned/flipped from the panel; clicking two points on it sets a section (highlighted
       green, endpoints marked), and **Trace** commits that section as an internal design line
       (`Command::InternalLine`). The panel defaults to a floating tray but docks like any panel.
-      `FASHIONCRAFT_FC_SHOT` builds a one-shot demo scene and saves a screenshot (a dev/CI aid).
 - [ ] **Trace onto a boundary edge** — a follow-up: commit a traced section as a boundary edge's
       curve (not only an internal line), with endpoint snapping.

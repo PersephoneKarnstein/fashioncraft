@@ -41,7 +41,12 @@ pub struct Placement {
 
 impl Default for Placement {
     fn default() -> Self {
-        Placement { origin: DVec2::ZERO, angle: 0., scale: 1., flip: false }
+        Placement {
+            origin: DVec2::ZERO,
+            angle: 0.,
+            scale: 1.,
+            flip: false,
+        }
     }
 }
 
@@ -85,10 +90,16 @@ impl FrenchCurve {
         polylines: Vec<Vec<DVec2>>,
         closed: bool,
     ) -> FrenchCurve {
-        let arcs: Vec<Vec<[DVec2; 4]>> =
-            polylines.iter().map(|c| segment_into_cubics(c, closed)).collect();
+        let arcs: Vec<Vec<[DVec2; 4]>> = polylines
+            .iter()
+            .map(|c| segment_into_cubics(c, closed))
+            .collect();
         let contours = arcs.iter().map(|a| flatten_arcs(a)).collect();
-        FrenchCurve { name: name.into(), arcs, contours }
+        FrenchCurve {
+            name: name.into(),
+            arcs,
+            contours,
+        }
     }
 
     /// The outer silhouette contour.
@@ -239,9 +250,15 @@ fn segment_into_cubics(poly: &[DVec2], closed: bool) -> Vec<[DVec2; 4]> {
             let (p, q, r) = (pts[(k + n - 1) % n], pts[k], pts[(k + 1) % n]);
             let a = (q - p).normalize_or_zero();
             let b = (r - q).normalize_or_zero();
-            if a == DVec2::ZERO || b == DVec2::ZERO { 0. } else { a.angle_to(b).abs() }
+            if a == DVec2::ZERO || b == DVec2::ZERO {
+                0.
+            } else {
+                a.angle_to(b).abs()
+            }
         };
-        let start = (0..n).max_by(|&i, &j| turn(i).total_cmp(&turn(j))).unwrap_or(0);
+        let start = (0..n)
+            .max_by(|&i, &j| turn(i).total_cmp(&turn(j)))
+            .unwrap_or(0);
         (0..=n).map(|o| pts[(start + o) % n]).collect()
     } else {
         pts
@@ -256,12 +273,21 @@ fn segment_into_cubics(poly: &[DVec2], closed: bool) -> Vec<[DVec2; 4]> {
     // them, and that overshoot must break the window, not be accepted as a good fit.
     let err_of = |a: usize, e: usize| -> f64 {
         let sub = &seq[a..=e];
-        let (c, _) = fit_cubic(sub, sub[1] - sub[0], sub[sub.len() - 1] - sub[sub.len() - 2]);
+        let (c, _) = fit_cubic(
+            sub,
+            sub[1] - sub[0],
+            sub[sub.len() - 1] - sub[sub.len() - 2],
+        );
         curve_deviation(&c, sub)
     };
     let fit_of = |a: usize, e: usize| -> [DVec2; 4] {
         let sub = &seq[a..=e];
-        fit_cubic(sub, sub[1] - sub[0], sub[sub.len() - 1] - sub[sub.len() - 2]).0
+        fit_cubic(
+            sub,
+            sub[1] - sub[0],
+            sub[sub.len() - 1] - sub[sub.len() - 2],
+        )
+        .0
     };
 
     let mut cubics = vec![];
@@ -339,8 +365,14 @@ fn curve_deviation(c: &[DVec2; 4], samples: &[DVec2]) -> f64 {
         return 0.;
     }
     let flat = curves::flatten(*c, curves::FLATNESS_M).unwrap_or_else(|_| c.to_vec());
-    let d1 = flat.iter().map(|&p| point_to_poly(p, samples)).fold(0., f64::max);
-    let d2 = samples.iter().map(|&p| point_to_poly(p, &flat)).fold(0., f64::max);
+    let d1 = flat
+        .iter()
+        .map(|&p| point_to_poly(p, samples))
+        .fold(0., f64::max);
+    let d2 = samples
+        .iter()
+        .map(|&p| point_to_poly(p, &flat))
+        .fold(0., f64::max);
     d1.max(d2)
 }
 
@@ -366,7 +398,11 @@ fn cubic_split(c: &[DVec2; 4], t: f64) -> ([DVec2; 4], [DVec2; 4]) {
 fn cubic_subsegment(c: &[DVec2; 4], t0: f64, t1: f64) -> [DVec2; 4] {
     let (t0, t1) = (t0.clamp(0., 1.), t1.clamp(0., 1.));
     let (_, right) = cubic_split(c, t0);
-    let t1r = if 1. - t0 > 1e-12 { ((t1 - t0) / (1. - t0)).clamp(0., 1.) } else { 0. };
+    let t1r = if 1. - t0 > 1e-12 {
+        ((t1 - t0) / (1. - t0)).clamp(0., 1.)
+    } else {
+        0.
+    };
     cubic_split(&right, t1r).0
 }
 
@@ -390,7 +426,11 @@ fn cubic_t_at_fraction(c: &[DVec2; 4], f: f64) -> f64 {
     for i in 1..=N {
         if acc[i] >= target {
             let seg = acc[i] - acc[i - 1];
-            let frac = if seg > 1e-12 { (target - acc[i - 1]) / seg } else { 0. };
+            let frac = if seg > 1e-12 {
+                (target - acc[i - 1]) / seg
+            } else {
+                0.
+            };
             return ((i - 1) as f64 + frac) / N as f64;
         }
     }
@@ -504,7 +544,10 @@ fn resample_arclength(poly: &[DVec2], from: f64, to: f64) -> Vec<DVec2> {
     let steps = (span / total.max(1e-12) * 256.).round().clamp(8., 256.) as usize;
     let mut out = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
-        out.push(point_at_arclength(poly, from + span * (i as f64 / steps as f64)));
+        out.push(point_at_arclength(
+            poly,
+            from + span * (i as f64 / steps as f64),
+        ));
     }
     out.dedup_by(|a, b| a.distance(*b) < 1e-12);
     out
@@ -558,8 +601,8 @@ struct RawCurve {
 }
 
 fn load_wichmann() -> Vec<FrenchCurve> {
-    let set: RawCubicSet =
-        serde_json::from_str(WICHMANN_CUBICS_JSON).expect("embedded wichmann-cubics.json must parse");
+    let set: RawCubicSet = serde_json::from_str(WICHMANN_CUBICS_JSON)
+        .expect("embedded wichmann-cubics.json must parse");
     let to_arc = |c: &[[f64; 2]; 4]| c.map(|p| DVec2::new(p[0], p[1]));
     set.curves
         .into_iter()
@@ -570,7 +613,11 @@ fn load_wichmann() -> Vec<FrenchCurve> {
                 .map(|ctr| ctr.iter().map(to_arc).collect())
                 .collect();
             let contours = arcs.iter().map(|a| flatten_arcs(a)).collect();
-            FrenchCurve { name: c.name, arcs, contours }
+            FrenchCurve {
+                name: c.name,
+                arcs,
+                contours,
+            }
         })
         .collect()
 }
@@ -606,7 +653,10 @@ fn generate_cubics_json() -> String {
                         .collect()
                 })
                 .collect();
-            CubicCurve { name: c.name, contours }
+            CubicCurve {
+                name: c.name,
+                contours,
+            }
         })
         .collect();
     serde_json::to_string_pretty(&CubicSet { curves }).expect("serialize cubics")
@@ -653,10 +703,10 @@ pub fn fit_to_library(target: &[DVec2]) -> Option<FitMatch> {
     let mut best: Option<FitMatch> = None;
     for fc in library() {
         for ci in 0..fc.contours.len() {
-            if let Some(m) = fit_contour(&fc.name, ci, &fc.contours[ci], &target) {
-                if best.as_ref().is_none_or(|b| m.error < b.error) {
-                    best = Some(m);
-                }
+            if let Some(m) = fit_contour(&fc.name, ci, &fc.contours[ci], &target)
+                && best.as_ref().is_none_or(|b| m.error < b.error)
+            {
+                best = Some(m);
             }
         }
     }
@@ -692,7 +742,12 @@ fn fit_contour(name: &str, ci: usize, contour: &[DVec2], target: &[DVec2]) -> Op
         // Return the replacement oriented from the target's start to its end, so a reversed match is
         // directly usable: reverse the control points (same curve, reversed parameter).
         let cubic = if reversed {
-            [placed_cubic[3], placed_cubic[2], placed_cubic[1], placed_cubic[0]]
+            [
+                placed_cubic[3],
+                placed_cubic[2],
+                placed_cubic[1],
+                placed_cubic[0],
+            ]
         } else {
             placed_cubic
         };
@@ -718,10 +773,10 @@ fn fit_contour(name: &str, ci: usize, contour: &[DVec2], target: &[DVec2]) -> Op
             for si in 0..=starts {
                 let s0 = si as f64 / starts as f64;
                 for &w in &widths {
-                    if let Some(m) = eval(s0, s0 + w, flip, reversed) {
-                        if best.as_ref().is_none_or(|b| m.error < b.error) {
-                            best = Some(m);
-                        }
+                    if let Some(m) = eval(s0, s0 + w, flip, reversed)
+                        && best.as_ref().is_none_or(|b| m.error < b.error)
+                    {
+                        best = Some(m);
                     }
                 }
             }
@@ -735,13 +790,18 @@ fn fit_contour(name: &str, ci: usize, contour: &[DVec2], target: &[DVec2]) -> Op
         let mut cur = b;
         let mut step = 0.05;
         for _ in 0..40 {
-            let cands = [(s0 - step, s1), (s0 + step, s1), (s0, s1 - step), (s0, s1 + step)];
+            let cands = [
+                (s0 - step, s1),
+                (s0 + step, s1),
+                (s0, s1 - step),
+                (s0, s1 + step),
+            ];
             let mut improved = false;
             for &(c0, c1) in &cands {
-                if let Some(m) = eval(c0, c1, flip, reversed) {
-                    if m.error < cur.error {
-                        (s0, s1, cur, improved) = (c0, c1, m, true);
-                    }
+                if let Some(m) = eval(c0, c1, flip, reversed)
+                    && m.error < cur.error
+                {
+                    (s0, s1, cur, improved) = (c0, c1, m, true);
                 }
             }
             if !improved {
@@ -769,7 +829,12 @@ fn similarity(a_l: DVec2, b_l: DVec2, a_t: DVec2, b_t: DVec2, flip: bool) -> Opt
     let angle = dt.y.atan2(dt.x) - dl.y.atan2(dl.x);
     let (s, c) = angle.sin_cos();
     let ra = DVec2::new(a_l.x * c - a_l.y * s, a_l.x * s + a_l.y * c) * scale;
-    let p = Placement { origin: a_t - ra, angle, scale, flip };
+    let p = Placement {
+        origin: a_t - ra,
+        angle,
+        scale,
+        flip,
+    };
     p.is_valid().then_some(p)
 }
 
@@ -854,18 +919,33 @@ mod tests {
     #[test]
     fn wichmann_library_loads_and_is_well_formed() {
         let lib = library();
-        assert!(lib.len() >= 20, "expected the full Wichmann set, got {}", lib.len());
+        assert!(
+            lib.len() >= 20,
+            "expected the full Wichmann set, got {}",
+            lib.len()
+        );
         for fc in lib {
             assert!(!fc.name.is_empty());
             assert!(!fc.contours.is_empty(), "{} has no contours", fc.name);
             let outer = fc.outer();
             assert!(outer.len() >= 8, "{} outer too small", fc.name);
-            assert!(outer.iter().all(|p| p.is_finite() && p.length() < 4.0), "{} unnormalized", fc.name);
-            assert!(fc.contour_length(0) > 0.5, "{} outer length too small", fc.name);
+            assert!(
+                outer.iter().all(|p| p.is_finite() && p.length() < 4.0),
+                "{} unnormalized",
+                fc.name
+            );
+            assert!(
+                fc.contour_length(0) > 0.5,
+                "{} outer length too small",
+                fc.name
+            );
         }
         // The set has real cutouts (most shapes wrap around a slot).
         let with_holes = lib.iter().filter(|c| c.contours.len() > 1).count();
-        assert!(with_holes >= lib.len() / 2, "expected cutouts on most curves, got {with_holes}");
+        assert!(
+            with_holes >= lib.len() / 2,
+            "expected cutouts on most curves, got {with_holes}"
+        );
     }
 
     #[test]
@@ -889,20 +969,37 @@ mod tests {
         // On a fair arc (the clothoid ideal) a window is well represented by a single cubic.
         let fc = clothoid("test", 0.0, 6.0, 1.3);
         let (_curve, error) = fc.section(0, 0.3, 0.7).expect("section");
-        assert!(error < 0.02, "smooth section fit error {error} too large on a unit template");
+        assert!(
+            error < 0.02,
+            "smooth section fit error {error} too large on a unit template"
+        );
     }
 
     #[test]
     fn placement_maps_local_to_board() {
-        let p = Placement { origin: DVec2::new(0.5, 0.2), angle: std::f64::consts::FRAC_PI_2, scale: 0.3, flip: false };
+        let p = Placement {
+            origin: DVec2::new(0.5, 0.2),
+            angle: std::f64::consts::FRAC_PI_2,
+            scale: 0.3,
+            flip: false,
+        };
         assert!(p.apply(DVec2::ZERO).distance(p.origin) < 1e-12);
-        assert!(p.apply(DVec2::new(1., 0.)).distance(p.origin + DVec2::new(0., 0.3)) < 1e-9);
+        assert!(
+            p.apply(DVec2::new(1., 0.))
+                .distance(p.origin + DVec2::new(0., 0.3))
+                < 1e-9
+        );
     }
 
     #[test]
     fn trace_places_a_section_on_the_board() {
         let fc = &library()[0];
-        let placement = Placement { origin: DVec2::new(1.0, 1.0), angle: 0.4, scale: 0.25, flip: false };
+        let placement = Placement {
+            origin: DVec2::new(1.0, 1.0),
+            angle: 0.4,
+            scale: 0.25,
+            flip: false,
+        };
         let (board, _err) = fc.trace(&placement, 0, 0.2, 0.5).expect("trace");
         let (local, _) = fc.section(0, 0.2, 0.5).unwrap();
         assert!(board[0].distance(placement.apply(local[0])) < 1e-9);
@@ -925,7 +1022,12 @@ mod tests {
             ]],
             false,
         );
-        let placement = Placement { origin: DVec2::ZERO, angle: 0., scale: 1., flip: false };
+        let placement = Placement {
+            origin: DVec2::ZERO,
+            angle: 0.,
+            scale: 1.,
+            flip: false,
+        };
         let (points, tangents) = fc.trace_spline(&placement, 0, 0.1, 0.9).expect("spline");
         assert!(points.len() >= 3);
         assert!(points[0].distance(DVec2::new(0.2, 0.)) < 1e-6);
@@ -947,11 +1049,20 @@ mod tests {
         // A fair (clothoid) section traces to a smooth piecewise cubic — no interior anchor is
         // pinned sharp, so the curve stays curved rather than faceted.
         let fc = clothoid("smooth", 0.0, 4.0, 1.2);
-        let placement = Placement { origin: DVec2::new(0.3, -0.2), angle: 0.9, scale: 0.4, flip: false };
+        let placement = Placement {
+            origin: DVec2::new(0.3, -0.2),
+            angle: 0.9,
+            scale: 0.4,
+            flip: false,
+        };
         let (points, tangents) = fc.trace_spline(&placement, 0, 0.2, 0.75).expect("spline");
         assert!(points.len() >= 2);
         for t in &tangents[1..tangents.len() - 1] {
-            assert_ne!(*t, DVec2::ZERO, "a smooth arc should not gain a sharp interior anchor");
+            assert_ne!(
+                *t,
+                DVec2::ZERO,
+                "a smooth arc should not gain a sharp interior anchor"
+            );
         }
     }
 
@@ -980,9 +1091,15 @@ mod tests {
                 end += 1;
             }
             let s = &poly[..=end];
-            curve_deviation(&fit_cubic(s, s[1] - s[0], s[s.len() - 1] - s[s.len() - 2]).0, s)
+            curve_deviation(
+                &fit_cubic(s, s[1] - s[0], s[s.len() - 1] - s[s.len() - 2]).0,
+                s,
+            )
         };
-        assert!(err_to(0.12) < SEGMENT_NOISE_TOL, "a short gentle stretch fits one cubic cleanly");
+        assert!(
+            err_to(0.12) < SEGMENT_NOISE_TOL,
+            "a short gentle stretch fits one cubic cleanly"
+        );
         assert!(
             err_to(1.0) > 4. * SEGMENT_NOISE_TOL,
             "a multi-inflection span cannot be held by one cubic"
@@ -990,9 +1107,15 @@ mod tests {
 
         // The segmenter cuts the wave into several fair arcs — and invents no sharp corners on it.
         let arcs = segment_into_cubics(&poly, false);
-        assert!(arcs.len() >= 2, "a wavy smooth curve segments into several arcs, got {}", arcs.len());
+        assert!(
+            arcs.len() >= 2,
+            "a wavy smooth curve segments into several arcs, got {}",
+            arcs.len()
+        );
         let fc = FrenchCurve::from_contours("wave", vec![poly], false);
-        let (_, tans) = fc.trace_spline(&Placement::default(), 0, 0.15, 0.85).expect("spline");
+        let (_, tans) = fc
+            .trace_spline(&Placement::default(), 0, 0.15, 0.85)
+            .expect("spline");
         for t in &tans[1..tans.len() - 1] {
             assert_ne!(*t, DVec2::ZERO, "a smooth wave should gain no sharp corner");
         }
@@ -1053,7 +1176,12 @@ mod tests {
         // rather than cutting across — and (2) is economical, breaking only at genuine curve swaps
         // rather than exploding into noise. Both would fail if the fit either over-smoothed (one
         // stiff cubic) or over-split (a break per raster wobble).
-        let placement = Placement { origin: DVec2::ZERO, angle: 0., scale: 1., flip: false };
+        let placement = Placement {
+            origin: DVec2::ZERO,
+            angle: 0.,
+            scale: 1.,
+            flip: false,
+        };
         for fc in library() {
             let Some((pts, tans)) = fc.trace_spline(&placement, 0, 0.05, 0.95) else {
                 continue;
@@ -1088,12 +1216,21 @@ mod tests {
         // flatten it, and match it back against the same contour — it should recover tightly.
         let fc = clothoid("test", 0.0, 5.0, 1.2);
         let contour = fc.outer();
-        let placement = Placement { origin: DVec2::new(0.3, -0.2), angle: 0.9, scale: 0.4, flip: false };
+        let placement = Placement {
+            origin: DVec2::new(0.3, -0.2),
+            angle: 0.9,
+            scale: 0.4,
+            flip: false,
+        };
         let (cubic, _) = fc.trace(&placement, 0, 0.25, 0.6).unwrap();
         let target = curves::flatten(cubic, 1e-4).unwrap();
         let m = fit_contour("test", 0, contour, &target).expect("a match");
         let chord = target[0].distance(*target.last().unwrap());
-        assert!(m.error < 0.02 * chord, "recovery error {} vs chord {chord}", m.error);
+        assert!(
+            m.error < 0.02 * chord,
+            "recovery error {} vs chord {chord}",
+            m.error
+        );
         assert!(m.cubic[0].distance(target[0]) < 1e-6);
         assert!(m.cubic[3].distance(*target.last().unwrap()) < 1e-6);
     }
@@ -1103,7 +1240,12 @@ mod tests {
         // Against the real (ornate) library the snap is approximate, but it must always return a
         // finite match whose replacement endpoints are pinned exactly to the target's endpoints.
         let fc = &library()[2];
-        let placement = Placement { origin: DVec2::new(0.3, -0.2), angle: 0.9, scale: 0.4, flip: false };
+        let placement = Placement {
+            origin: DVec2::new(0.3, -0.2),
+            angle: 0.9,
+            scale: 0.4,
+            flip: false,
+        };
         let (cubic, _) = fc.trace(&placement, 0, 0.25, 0.6).unwrap();
         let target = curves::flatten(cubic, 1e-4).unwrap();
         let m = fit_to_library(&target).expect("a match");
@@ -1125,7 +1267,10 @@ mod tests {
     #[test]
     fn invalid_placement_and_empty_section_are_rejected() {
         let fc = &library()[0];
-        let bad = Placement { scale: 0., ..Default::default() };
+        let bad = Placement {
+            scale: 0.,
+            ..Default::default()
+        };
         assert!(fc.trace(&bad, 0, 0.1, 0.9).is_err());
         assert!(fc.section(0, 0.5, 0.5).is_err());
         assert!(fc.section(99, 0.1, 0.9).is_err());
@@ -1141,6 +1286,9 @@ mod tests {
         let k = |i: usize| menger_curvature(poly, i);
         let first: f64 = (1..n / 3).map(k).sum::<f64>() / (n / 3 - 1).max(1) as f64;
         let last: f64 = (2 * n / 3..n - 1).map(k).sum::<f64>() / (n - 1 - 2 * n / 3).max(1) as f64;
-        assert!(last > first * 2.0, "curvature should rise along the sweep: {first:.3} -> {last:.3}");
+        assert!(
+            last > first * 2.0,
+            "curvature should rise along the sweep: {first:.3} -> {last:.3}"
+        );
     }
 }

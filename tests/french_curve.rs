@@ -28,7 +28,10 @@ fn draft(points: &[DVec2], curved: bool) -> (GarmentTemplate, String, String) {
         Command::Polygon {
             points: points.to_vec(),
             tangents,
-            meshing: MeshingSettings { target_edge_m: 0.03, ..Default::default() },
+            meshing: MeshingSettings {
+                target_edge_m: 0.03,
+                ..Default::default()
+            },
             fabric: "woven-reference".into(),
             replace: true,
         },
@@ -55,8 +58,14 @@ fn fit_french_curve_snaps_a_curved_edge_keeping_endpoints() {
     let (a, b) = (poly.points[ei], poly.points[(ei + 1) % n]);
     let before = *poly.curves.get(&edge).expect("edge starts curved");
 
-    let out = authoring::apply(&t, Command::FitFrenchCurve { panel, edge: edge.clone() })
-        .expect("fit applies");
+    let out = authoring::apply(
+        &t,
+        Command::FitFrenchCurve {
+            panel,
+            edge: edge.clone(),
+        },
+    )
+    .expect("fit applies");
     let poly2 = out.template.panels[0].polygon.as_ref().unwrap();
     let ei2 = poly2.edges.iter().position(|e| e == &edge).unwrap();
     let n2 = poly2.points.len();
@@ -70,7 +79,10 @@ fn fit_french_curve_snaps_a_curved_edge_keeping_endpoints() {
     // changed from the drafted Catmull–Rom shape. Everything stays finite.
     let after = *poly2.curves.get(&edge).expect("edge still curved");
     let moved = (after[0] - a2).distance(before[0] - a) + (after[1] - b2).distance(before[1] - b);
-    assert!(moved > 1e-6, "fit should snap the curve to a template section");
+    assert!(
+        moved > 1e-6,
+        "fit should snap the curve to a template section"
+    );
     assert!(after.iter().all(|p| p.is_finite()));
 }
 
