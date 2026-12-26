@@ -8,9 +8,11 @@
 use fashioncraft::{
     agent_check, agent_ops,
     avatar::{MeshCollider, SurfaceMesh, diagnostics::check_vbd_initialization},
+    garment::CompiledGarment,
     avatar_shape::{BodyMeasurements, measure, reshape},
     garment::{GarmentTemplate, arrangement::load_sidecar, seam::audit},
     garment_spec::{self, Body, GarmentSpec},
+    model::State,
     vbd::{VbdSettings, VbdSolver},
 };
 use glam::DVec3;
@@ -157,17 +159,11 @@ fn width(t: &GarmentTemplate, panel: &str, station: &str) -> f64 {
 /// Drapes `t` on `avatar` on the CPU until it rests or `seconds`, and checks it: the widest
 /// gap of its sewn seams (the lacing's tacks aside), the widest gap of the lacing's tacks, the
 /// mean height it rests at, the check and the simulated time.
-fn check_or_set(
-    t: &GarmentTemplate,
-    avatar: &Avatar,
-    seconds: f64,
-    what: &str,
-) -> (f64, f64, f64, Value, f64) {
-    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+/// Drapes `t` on `avatar` on the CPU until it rests or `seconds`: the compiled garment and
+/// its state.
+fn drape(t: &GarmentTemplate, avatar: &Avatar, seconds: f64, what: &str) -> (Arc<CompiledGarment>, State) {
     let garment = Arc::new(t.compile().unwrap());
     let surface = Arc::new(avatar.0.clone());
-    // The window's collider (FittingProject's contact stiffness, no clearance) and settings.
-    let collider = MeshCollider::with_clearance(surface.clone(), 500_000.0, 0.0).unwrap();
     let mut state = garment.initial_state.clone();
     let mut solver = VbdSolver::new(garment.clone(), Some(&surface), &state)
         .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
@@ -192,6 +188,20 @@ fn check_or_set(
         }
     }
     assert!(state.x.iter().chain(&state.v).all(|p| p.is_finite()));
+    (garment, state)
+}
+
+fn check_or_set(
+    t: &GarmentTemplate,
+    avatar: &Avatar,
+    seconds: f64,
+    what: &str,
+) -> (f64, f64, f64, Value, f64) {
+    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+    let (garment, state) = drape(t, avatar, seconds, what);
+    let surface = Arc::new(avatar.0.clone());
+    // The window's collider (FittingProject's contact stiffness, no clearance).
+    let collider = MeshCollider::with_clearance(surface.clone(), 500_000.0, 0.0).unwrap();
     let gaps = |tacks: bool| {
         garment
             .seams
@@ -434,4 +444,73 @@ fn write_the_1860_pattern() {
     for n in &c.notes {
         eprintln!("note: {n}");
     }
+}
+
+/// Pictures of the laced 1860 corset draped on the mannequin reshaped to the corset's own
+/// girths, from the front, a three-quarter view, the side and the back, and the draped mesh
+/// as an OBJ, into `docs/images/corsets/` (`cargo test -- --ignored`).
+#[test]
+#[ignore = "rewrites docs/images/corsets/corset-1860-closed-front-on-the-mannequin-*"]
+fn write_the_1860_on_the_mannequin() {
+    use fashioncraft::agent_headless::raster;
+    use std::io::Write;
+    let avatar = mannequin();
+    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+    let s = body.scale();
+    let worn = corseted(&avatar, 0.05 * s, 0.02 * s);
+    let t = build(
+        &json!({"kind": "corset", "color_rgb": [120, 40, 30]}),
+        &avatar,
+    )
+    .template;
+    let (garment, state) = drape(&t, &worn, SECONDS, "pictures");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/images/corsets");
+    let mut tris = Vec::new();
+    for t in &worn.0.triangles {
+        tris.push(raster::Tri {
+            p: t.map(|i| worn.0.vertices[i]),
+            rgb: [214, 208, 204],
+        });
+    }
+    let x = &state.x;
+    for range in &garment.panels {
+        for t in &garment.mesh.triangles[range.triangles.clone()] {
+            if t.vertices.iter().all(|v| *v < x.len()) {
+                tris.push(raster::Tri {
+                    p: t.vertices.map(|v| x[v]),
+                    rgb: [120, 40, 30],
+                });
+            }
+        }
+    }
+    let base = "corset-1860-closed-front-on-the-mannequin";
+    for (view, _) in raster::VIEWS.iter().filter(|(v, _)| {
+        matches!(*v, "front" | "three_quarter_left" | "left" | "back")
+    }) {
+        let (yaw, pitch) = raster::view_angles(view).unwrap();
+        let png = raster::png(
+            &tris,
+            &raster::Frame {
+                yaw_degrees: yaw,
+                pitch_degrees: pitch,
+                width: 720,
+                height: 960,
+            },
+        )
+        .unwrap();
+        let path = dir.join(format!("{base}-{view}.png"));
+        let mut f = std::fs::File::create(&path).unwrap();
+        f.write_all(&png).unwrap();
+        eprintln!("wrote {}", path.display());
+    }
+    let obj = fashioncraft::garment::export::obj(&garment, &state);
+    let path = dir.join(format!("{base}.obj"));
+    let mut f = std::fs::File::create(&path).unwrap();
+    f.write_all(obj.as_bytes()).unwrap();
+    eprintln!(
+        "wrote {} after {:.2} s, {} triangles",
+        path.display(),
+        state.time,
+        garment.mesh.triangles.len()
+    );
 }

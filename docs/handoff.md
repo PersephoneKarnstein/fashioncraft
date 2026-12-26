@@ -44,8 +44,16 @@ measurements to a historical block, with its back laced shut by tacks. The docum
   sewn corset and depends on the lacing to stay a tube; without it the corset flattens and falls. A
   general lacing helper (lace two edges or a path of eyelets with tacks in one command) is planned
   as a follow-up on this branch.
+- **Not in the bench:** `evals/garment-specs/bench.json` is unchanged. `tests/crossing_lines.rs` pins its
+  spec count and (on Linux) their meshes on the plain meshing path, and the corset's gores (whose waist
+  line crosses their bone and eyelet channels) take the crossing-lines path; ending the waist line short
+  of each channel puts them on the plain path but moved the mesh along the waist and with it the drape
+  (a seam 11 mm open, the corset 3 cm low). Whether a crossing-lines garment belongs in that set is
+  for the owner.
 - **Tests:** `tests/garment_spec_corset.rs` (3 tests, CPU, about 35 s, mostly the two drapes);
-  `write_the_1860_pattern` (ignored) writes `/tmp/corset-1860.svg`.
+  `write_the_1860_pattern` and `write_the_1860_on_the_mannequin` (ignored) rewrite
+  `docs/images/corsets/corset-1860-closed-front*`: the gores as cut, four pictures of the laced corset
+  on the mannequin reshaped to its girths, and the draped mesh as an OBJ.
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 
 No physics, solver or file-format change.

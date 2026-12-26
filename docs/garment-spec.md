@@ -591,6 +591,14 @@ size; the shares hold to a percent or so across every size). The blueprint's ear
 Each block's pattern is kept in `docs/images/corsets/` (`tests/garment_spec_corset.rs`,
 `write_the_1860_pattern`, ignored) to show one against another.
 
+![The laced 1860 corset draped on the mannequin reshaped to the corset's own girths (65 cm waist, 84 cm bust), from the avatar's left front
+](images/corsets/corset-1860-closed-front-on-the-mannequin-three_quarter_left.png)
+
+The draped block is kept beside its pattern (`write_the_1860_on_the_mannequin`, ignored): pictures
+from the front, a three-quarter view, the side and the back, and the draped mesh as an OBJ. The
+pictures are the headless software rasterizer's, flat-shaded and orthographic; the pale lines down
+the gores are the seams' few millimetres still open, with the avatar showing through.
+
 - **Gores.** Five gores a side (`panel-1-right`… `panel-5-right`, the centre back to the centre front,
   and their `-left` mirrors), laid out on a frame as wide as the widest half-girth (the hip): the back
   gore against the centre back, the front gore against the centre front, the others centred on their own
@@ -640,6 +648,12 @@ Each block's pattern is kept in `docs/images/corsets/` (`tests/garment_spec_cors
   bust shows" on the reshaped body (the cloth reaches 3 cm over the bust point where the check wants 5 for
   a bodice): the 1860 top edge rides just over the bust.
 - **Limits.** One block; stays (straps, tabs, front lacing) and the gusseted corsets are not built yet.
+  The corset is not among `evals/garment-specs/bench.json`'s specs: `tests/crossing_lines.rs` pins
+  that set's count and (on Linux) its meshes, and the corset's gores, whose waist line crosses
+  their bone and eyelet channels, mesh on the crossing-lines path rather than the plain one that
+  set guards. Ending the waist line short of each channel puts them on the plain path but moves
+  the mesh vertices along the waist, and with them the drape (a seam then stayed 11 mm open and
+  the corset slid 3 cm): the crossing lines are kept.
   Bones are stood in for by the interfacing and drawn as channels only; the lacing cords are tacks, not
   cords. The ring start is loose and relies on the lacing to hold the tube shut; the side gores' top
   corners start a few millimetres inside the upper arms' inner surfaces (the A-pose arms hang close
