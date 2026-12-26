@@ -575,8 +575,9 @@ and the crotch out of the most strained spots (32.6 % before, now under 25 %).
 ## Corsets (25 December 2026)
 
 `kind: corset` (`src/garment_spec/corset.rs`) drafts a historical corset from the avatar's own
-measurements: for now one block, the `corset_1860` (also written `1860` or `closed_front`), a ten-panel
-closed-front corset of the 1860s with a wooden busk and a laced back, cotton corded. The method is
+measurements: eight blocks from the two volumes (the table below), the `corset_1860` (also written
+`1860` or `closed_front`) by default, a ten-panel closed-front corset of the 1860s with a wooden busk
+and a laced back, cotton corded. The method is
 Mandy Barrington's (*Stays and Corsets: Historical Patterns Translated for the Modern Body*, Focal Press
 2016, and *Volume 2*, Routledge 2019), re-expressed in original code: the gores' widths are held as
 shares of the body's girth at the bust, waist and hip lines, **taken in** as the blocks take a body in
@@ -586,19 +587,57 @@ size; the shares hold to a percent or so across every size). The blueprint's ear
 (`cathrin`-motivated, six princess panels) is superseded by this block.
 
 ![The 1860 closed-front corset's gores as drafted for the 1.75 m mannequin, laid out as cut
-](images/corsets/corset-1860-closed-front.svg)
+](images/corsets/corset-1860.svg)
 
-Each block's pattern is kept in `docs/images/corsets/` (`tests/garment_spec_corset.rs`,
-`write_the_1860_pattern`, ignored) to show one against another.
+Each block's pattern is kept in `docs/images/corsets/` as `corset-<block>.svg` beside the block
+draped on the mannequin (`tests/garment_spec_corset.rs`, `write_every_block`, ignored), to show one
+against another.
+
+| Block (`corset`) | Also read as | Panels | Measured at | Taken in (bust, waist, hip) | Source |
+|---|---|---|---|---|---|
+| `corset_1860` | `1860`, `closed_front` | 10 | bust, waist, lower mid-hip | 2, 5, 2 cm | Vol. 1 |
+| `corset_1830` | `1830`, `corded` | 8 | bust, waist, lower mid-hip | 2, 5, 0 cm | Vol. 2 |
+| `corset_1890_riding` | `riding` | 14 | under-bust, waist, high mid-hip | 2, 5, 0 cm | Vol. 1 |
+| `corset_1890_wasp` | `wasp`, `wasp_waist` | 14 | bust, waist, lower mid-hip | 2, 5, 2 cm | Vol. 1 |
+| `corset_1890_black` | `1890_black` | 8 | bust, waist, hip | 2, 5, 0 cm | Vol. 2 |
+| `corset_1890_bridal` | `bridal` | 12 | bust, waist, lower mid-hip | 2, 5, 2 cm | Vol. 2 |
+| `corset_1905_plunge` | `plunge`, `1905` | 8 | bust, waist, lower mid-hip | 2, 5, 2 cm; the fronts 2 cm apart at the bust | Vol. 2 |
+| `corset_1915_skirted` | `skirted`, `1915` | 14 | bust, waist, hip | 3, 5, 0 cm | Vol. 2 |
+
+All eight are gored corsets built the same way from a block table (`Style` in `corset.rs`): the
+rows they measure on (the under-bust line is halfway from the bust to the waist, the mid-hip
+halfway from the waist to the hip, the lower mid-hip three quarters of the way, the high mid-hip
+2 cm above the mid-hip, as the books set them on the basic block), each gore's share of the half
+girth at each row, how each gore sits about its guide line (the books distribute a width "two
+thirds to the left of line A"; the 1830's third gore lies left of its line at the waist and right
+of it at the hip, a sheared panel), and where each gore's top and bottom corners lie: so many
+centimetres beyond a row, a share of the way to the bust or the hip line, above the waist (the
+1905's plunge, halfway from the waist to the bust less 1 cm), toward the underarm (the 1830's and
+the 1890s' high backs: the books' basic-block bust line lies at the underarm, their point-to-point
+line at the bust), or below the hip as a share of the waist-to-hip drop (the 1915's skirt reaches a
+whole drop below it, the books' "above knee line", and falls straight from the hip rather than
+flaring along the gore's edge). Where a top or bottom corner lies inside the rows (the 1905's
+front, whose top is below the bust; the 1830's and 1860's gores that end at the hip row) the row
+corner is left out of the outline. A top asked for above the underarm is kept only within 6 cm of
+the centre lines; at the sides, where the A-pose arms hang close beside the torso, the tops are
+held under the arm and no more than 1 cm over the bust (equalising may still raise them 2 cm).
+The 1830's straps, the 1915's suspenders and its front slit (sewn to the waist only, the front
+seam gaped 3 cm and the skirt slid 8 cm, so it is sewn whole) are not built, and the answer says so.
 
 ![The laced 1860 corset draped on the mannequin reshaped to the corset's own girths (65 cm waist, 84 cm bust), from the avatar's left front
-](images/corsets/corset-1860-closed-front-on-the-mannequin-three_quarter_left.png)
+](images/corsets/corset-1860-on-the-mannequin-three_quarter_left.png)
 
 ![The same drape from the back: the eyelets and the cord laced spirally down the centre back
-](images/corsets/corset-1860-closed-front-on-the-mannequin-back.png)
+](images/corsets/corset-1860-on-the-mannequin-back.png)
 
-The draped block is kept beside its pattern (`write_the_1860_on_the_mannequin`, ignored): pictures
-from the front, a three-quarter view, the side and the back, and the draped mesh as an OBJ. The
+![The 1890 wasp-waist corset on the reshaped mannequin
+](images/corsets/corset-1890-wasp-on-the-mannequin-three_quarter_left.png)
+
+![The 1915 deep skirted corset on the reshaped mannequin
+](images/corsets/corset-1915-skirted-on-the-mannequin-three_quarter_left.png)
+
+Every block draped is kept beside its pattern (`write_every_block`, ignored): a three-quarter view
+and the back of each, and the 1860's draped mesh as an OBJ. The
 pictures are the headless software rasterizer's, flat-shaded and orthographic; the pale lines down
 the gores are the seams' few millimetres still open, with the avatar showing through.
 
@@ -658,7 +697,22 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   cord carries the 5 cm reduction and the seams take the strain; the reduction is not lost. The check reports "the
   bust shows" on the reshaped body (the cloth reaches 3 cm over the bust point where the check wants 5 for
   a bodice): the 1860 top edge rides just over the bust.
-- **Limits.** One block; stays (straps, tabs, front lacing) and the gusseted corsets are not built yet.
+- **Every block, measured (`every_block_compiles_is_sewn_cleanly_and_starts_clear`,
+  `every_block_drapes_laced_shut_on_the_mannequin`):** each block compiles on the mannequin and the
+  161 cm reshape, passes the sewing audit with a seam between neighbouring gores and the busk, all
+  exactly equal and none eased, starts clear of the avatar and sums to the reduced half waist. Cut
+  to the mannequin's own waist and draped with the editor's step (dt 1/60, 16 iterations) for
+  2.5 s, every block rests within 4 cm of where it was drafted (the riding corset 3.9 cm down, the
+  rest under 3 cm), its laced back 10.5–11.5 mm open on average (the rows of eyelets 1 cm apart),
+  the cord pulling 7–18 N at most, no cloth in the body, and its seams close to 5–7 mm but for the
+  1830's sheared third gore (11.6 mm) and the 1905's small back gore beside its wide second
+  (13.3 mm). Start rings: gores that overlap in the flat start on rings a gap apart, each deeper
+  than the base ring and, by a widening taper, wider toward the hem (as wide as the base at the
+  top, where the arm hangs beside the top corners); a plain ring could not start the 1915's skirt
+  clear of the legs, spread in the A-pose, so a ring may flare up to 9 cm toward the hem when it
+  must.
+- **Limits.** The gusseted corsets (the 1820 and the 1875, bust and hip gussets set into slits) and
+  the stays (bodice-cut with straps and tabs) are not built yet.
   The corset is not among `evals/garment-specs/bench.json`'s specs: `tests/crossing_lines.rs` pins
   that set's count and (on Linux) its meshes, and the corset's gores, whose waist line crosses
   their bone and eyelet channels, mesh on the crossing-lines path rather than the plain one that

@@ -54,8 +54,8 @@
 - **An Assistant that uses the AI you already have.** Claude Code, Codex (ChatGPT), Gemini CLI or
   Antigravity with your own login, an API key, or a local model, including parametric garment
   compilation (`garment_spec`) across dresses, tops, polos/shirts, outerwear, trousers, jumpsuits,
-  bodysuits, capes, underwear/swimwear and a historical corset (the 1860 closed-front block,
-  `kind: corset`, its back laced through eyelets: [lacing](docs/lacing.md)), plus **Body comfort (X-ray)** (`Alt+8`) checks. Every
+  bodysuits, capes, underwear/swimwear and historical corsets (eight blocks from 1830 to 1915,
+  `kind: corset`, laced at the back through eyelets: [lacing](docs/lacing.md)), plus **Body comfort (X-ray)** (`Alt+8`) checks. Every
   step it takes can be undone.
 - **Free and open.** MIT-licensed, on Windows, macOS and Linux, in English, Spanish, Brazilian
   Portuguese and Simplified Chinese.

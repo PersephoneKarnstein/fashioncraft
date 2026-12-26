@@ -127,7 +127,22 @@ fn whose(garment: &fashioncraft::garment::CompiledGarment, e: &str) -> String {
                 .panels
                 .iter()
                 .find(|p| p.triangles.contains(&f))
-                .map_or("the avatar".to_owned(), |p| p.id.clone())
+                .map_or("the avatar".to_owned(), |p| {
+                    let t = &garment.mesh.triangles[f];
+                    let c: DVec3 = t
+                        .vertices
+                        .iter()
+                        .map(|v| garment.initial_state.x[*v])
+                        .sum::<DVec3>()
+                        / 3.;
+                    format!(
+                        "{} at x {:.0} y {:.0} z {:.0} cm",
+                        p.id,
+                        c.x * 100.,
+                        c.y * 100.,
+                        c.z * 100.
+                    )
+                })
         })
         .collect();
     format!("{e} ({})", names.join(", "))
@@ -139,19 +154,26 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
         .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
 }
 
-/// A gore's width at a station: the distance between its back and front corners there.
+/// A gore's width at a station: at the waist the length of its waist line (an internal line
+/// from its back waist corner to its front one); at the bust the distance between its back
+/// and front bust corners (the start of `front-bust` and the end of `back-bust`).
 fn width(t: &GarmentTemplate, panel: &str, station: &str) -> f64 {
     let p = t.panels.iter().find(|p| p.id == panel).unwrap();
     let poly = p.polygon.as_ref().unwrap();
+    if station == "waist" {
+        let line = poly.lines.iter().find(|l| l.id == "waist").unwrap();
+        return line.points[0].distance(line.points[1]);
+    }
     // A segment is named for where it starts, so the back edge's segments (run upward) end
     // at the corner named: the next segment's point.
     let at = |edge: &str, next: usize| {
-        poly.points[poly
+        poly.points[(poly
             .edges
             .iter()
             .position(|e| e == edge)
             .unwrap_or_else(|| panic!("{panel} has {edge}"))
-            + next]
+            + next)
+            % poly.points.len()]
             .x
     };
     (at(&format!("front-{station}"), 0) - at(&format!("back-{station}"), 1)).abs()
@@ -544,101 +566,6 @@ fn corset_fields_are_refused_elsewhere_and_other_fields_on_a_corset() {
     assert!(c.notes.iter().any(|n| n.contains("silhouette")));
 }
 
-/// Writes the 1860 corset's pattern as an SVG into `docs/images/corsets/`, to look at and to
-/// show one block against another (`cargo test -- --ignored`).
-#[test]
-#[ignore = "rewrites docs/images/corsets/corset-1860-closed-front.svg"]
-fn write_the_1860_pattern() {
-    use std::io::Write;
-    let avatar = mannequin();
-    let c = build(&json!({"kind": "corset"}), &avatar);
-    let svg = fashioncraft::garment::export::pattern_svg(&c.template);
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("docs/images/corsets/corset-1860-closed-front.svg");
-    let mut f = std::fs::File::create(path).unwrap();
-    f.write_all(svg.as_bytes()).unwrap();
-    eprintln!("{}", c.summary);
-    for n in &c.notes {
-        eprintln!("note: {n}");
-    }
-}
-
-/// Pictures of the laced 1860 corset draped on the mannequin reshaped to the corset's own
-/// girths, from the front, a three-quarter view, the side and the back, and the draped mesh
-/// as an OBJ, into `docs/images/corsets/` (`cargo test -- --ignored`).
-#[test]
-#[ignore = "rewrites docs/images/corsets/corset-1860-closed-front-on-the-mannequin-*"]
-fn write_the_1860_on_the_mannequin() {
-    use fashioncraft::agent_headless::raster;
-    use std::io::Write;
-    let avatar = mannequin();
-    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
-    let s = body.scale();
-    let worn = corseted(&avatar, 0.05 * s, 0.02 * s);
-    let t = build(
-        &json!({"kind": "corset", "color_rgb": [120, 40, 30]}),
-        &avatar,
-    )
-    .template;
-    let (garment, state) = drape(&t, &worn, SECONDS, "pictures");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/images/corsets");
-    let mut tris = Vec::new();
-    for t in &worn.0.triangles {
-        tris.push(raster::Tri {
-            p: t.map(|i| worn.0.vertices[i]),
-            rgb: [214, 208, 204],
-        });
-    }
-    let x = &state.x;
-    for range in &garment.panels {
-        for t in &garment.mesh.triangles[range.triangles.clone()] {
-            if t.vertices.iter().all(|v| *v < x.len()) {
-                tris.push(raster::Tri {
-                    p: t.vertices.map(|v| x[v]),
-                    rgb: [120, 40, 30],
-                });
-            }
-        }
-    }
-    // The eyelets and the lacing cord, as the editor draws them on the cloth.
-    for tri in fashioncraft::garment::lacing::lacing_triangles(&t.lacings, &garment, x) {
-        tris.push(raster::Tri {
-            p: tri.points,
-            rgb: tri.color.map(|c| (c.clamp(0., 1.) * 255.).round() as u8),
-        });
-    }
-    let base = "corset-1860-closed-front-on-the-mannequin";
-    for (view, _) in raster::VIEWS.iter().filter(|(v, _)| {
-        matches!(*v, "front" | "three_quarter_left" | "left" | "back")
-    }) {
-        let (yaw, pitch) = raster::view_angles(view).unwrap();
-        let png = raster::png(
-            &tris,
-            &raster::Frame {
-                yaw_degrees: yaw,
-                pitch_degrees: pitch,
-                width: 720,
-                height: 960,
-            },
-        )
-        .unwrap();
-        let path = dir.join(format!("{base}-{view}.png"));
-        let mut f = std::fs::File::create(&path).unwrap();
-        f.write_all(&png).unwrap();
-        eprintln!("wrote {}", path.display());
-    }
-    let obj = fashioncraft::garment::export::obj(&garment, &state);
-    let path = dir.join(format!("{base}.obj"));
-    let mut f = std::fs::File::create(&path).unwrap();
-    f.write_all(obj.as_bytes()).unwrap();
-    eprintln!(
-        "wrote {} after {:.2} s, {} triangles",
-        path.display(),
-        state.time,
-        garment.mesh.triangles.len()
-    );
-}
-
 /// Drapes the corset cut to the mannequin's own waist on the mannequin as the editor does
 /// (dt 1/60, 16 iterations, its friction), writes pictures of the back with the lacing drawn
 /// where `CORSET_PROJECT_OUT` says, and prints how the laced back fares: a diagnostic for what
@@ -707,5 +634,204 @@ fn drape_the_project_like_the_editor() {
         let path = dir.join(format!("editor-drape-{view}.png"));
         std::fs::File::create(&path).unwrap().write_all(&png).unwrap();
         eprintln!("wrote {}", path.display());
+    }
+}
+
+/// Every block compiles on both avatars, is sewn cleanly (a seam between neighbouring gores
+/// and the busk, every seam exactly equal on both sides and none eased), starts clear of the
+/// avatar, is laced, and its gores sum to the block's reduced girths at the waist.
+#[test]
+fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
+    use fashioncraft::garment_spec::CorsetStyle;
+    for (name, avatar) in [("mannequin", mannequin()), ("petite", petite())] {
+        let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+        for style in CorsetStyle::ALL {
+            let key = serde_json::to_value(style).unwrap();
+            let what = format!("{} on {name}", style.name());
+            let c = build(&json!({"kind": "corset", "corset": key}), &avatar);
+            assert!(c.summary.contains(style.name()), "{what}: {}", c.summary);
+            let t = &c.template;
+            let gores = t.panels.len() / 2;
+            assert!(t.panels.len() % 2 == 0 && gores >= 4, "{what}: {} panels", t.panels.len());
+            let report = audit::report(t).unwrap();
+            assert!(report.valid, "{what}: {}", serde_json::to_string(&report.seams).unwrap());
+            assert_eq!(report.seams.len(), 2 * (gores - 1) + 1, "{what}: seams");
+            for sm in &report.seams {
+                assert!(sm.errors.is_empty(), "{what}: {} {:?}", sm.seam_id, sm.errors);
+                assert!(!sm.allow_ease, "{what}: {} is eased", sm.seam_id);
+                assert!(
+                    sm.intervals.iter().all(|i| !i.requires_easing),
+                    "{what}: {} would need easing",
+                    sm.seam_id
+                );
+            }
+            starts_clear(t, &avatar.0, &what);
+            assert_eq!(t.lacings.len(), 1, "{what}: laced");
+            assert!(t.lacings[0].eyelets.len() >= 10, "{what}: eyelets");
+            // The gores' waist widths sum to the reduced half waist: the waist line is an
+            // internal line of each gore from its back waist corner to its front one.
+            let waist: f64 = t
+                .panels
+                .iter()
+                .filter(|p| p.id.ends_with("-right"))
+                .filter_map(|p| p.polygon.as_ref())
+                .filter_map(|poly| poly.lines.iter().find(|l| l.id == "waist"))
+                .map(|l| l.points[0].distance(l.points[1]))
+                .sum();
+            let s = body.scale();
+            assert!(
+                (waist - (body.waist - 0.05 * s) / 2.).abs() < 2e-3,
+                "{what}: gores {:.1} cm wide at the waist, the block's {:.1}",
+                waist * 100.,
+                (body.waist - 0.05 * s) / 2. * 100.
+            );
+        }
+    }
+}
+
+/// Every block, cut to the mannequin's own waist, drapes on the mannequin as the editor does
+/// (its step, friction and iterations): it rests near where it was drafted, its seams close,
+/// no cloth ends inside the body, and the laced back holds shut to within a few millimetres
+/// of the rows' spacing.
+#[test]
+fn every_block_drapes_laced_shut_on_the_mannequin() {
+    use fashioncraft::garment_spec::CorsetStyle;
+    let avatar = mannequin();
+    let surface = Arc::new(avatar.0.clone());
+    let collider = MeshCollider::with_clearance(surface.clone(), 500_000.0, 0.0).unwrap();
+    for style in CorsetStyle::ALL {
+        let key = serde_json::to_value(style).unwrap();
+        let what = style.name();
+        let t = build(
+            &json!({"kind": "corset", "corset": key, "waist_reduction_cm": 0}),
+            &avatar,
+        )
+        .template;
+        let garment = Arc::new(t.compile().unwrap());
+        let mut state = garment.initial_state.clone();
+        let mut solver = VbdSolver::new(garment.clone(), Some(&surface), &state)
+            .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
+        let settings = VbdSettings {
+            dt: 1. / 60.,
+            friction: fashioncraft::vbd::EDITOR_FRICTION,
+            ..Default::default()
+        };
+        while state.time < 2.5 {
+            solver.step(&mut state, &settings, None).unwrap();
+        }
+        assert!(state.x.iter().all(|p| p.is_finite()), "{what}");
+        let start_y = garment.initial_state.x.iter().map(|p| p.y).sum::<f64>()
+            / garment.initial_state.x.len() as f64;
+        let mean_y = state.x.iter().map(|p| p.y).sum::<f64>() / state.x.len() as f64;
+        let (seams, worst) = garment
+            .seams
+            .iter()
+            .filter(|s| !s.is_lace())
+            .map(|s| (s.max_gap(&state.x), s.id.as_str()))
+            .fold((0., ""), |m, g| if g.0 > m.0 { g } else { m });
+        let back = back_opening(&t, &garment, &state);
+        let pull = t
+            .lacings
+            .iter()
+            .filter_map(|l| fashioncraft::garment::lacing::tensions(l, &garment, &state.x))
+            .flatten()
+            .fold(0., f64::max);
+        eprintln!(
+            "{what}: after {:.1} s rests {:.1} cm from its draft, widest seam gap {:.1} mm \
+             ({worst}), the back open {:.1} mm on average, the cord pulling {pull:.1} N at most",
+            state.time,
+            (mean_y - start_y) * 100.,
+            seams * 1000.,
+            back * 1000.
+        );
+        let report = agent_check::check(&agent_check::Input {
+            template: &t,
+            live: agent_ops::Live {
+                garment: &garment,
+                x: &state.x,
+                simulated: true,
+            },
+            v: &state.v,
+            body: Some(&collider),
+            pressure: None,
+            body_cm: None,
+        });
+        assert_eq!(
+            report["inside_body"].as_array().map_or(0, Vec::len),
+            0,
+            "{what}: {:#}",
+            report["inside_body"]
+        );
+        assert!(
+            (mean_y - start_y).abs() < 0.04,
+            "{what} rested {:.1} cm from where it was drafted",
+            (mean_y - start_y) * 100.
+        );
+        // Most blocks' seams close to 5–7 mm; the 1830's sheared third gore and the 1905's
+        // back gore (small beside its wide neighbour) stay 11–13 mm open.
+        assert!(seams <= 0.015, "{what}: a seam is {:.1} mm open", seams * 1000.);
+        assert!(back < 0.016, "{what}: the back is {:.1} mm open", back * 1000.);
+    }
+}
+
+/// Every block's pattern as an SVG and the block draped on the mannequin reshaped to its
+/// girths, from the avatar's left front with the lacing drawn, into `docs/images/corsets/`
+/// (`cargo test -- --ignored`): one picture per block, to show one against another.
+#[test]
+#[ignore = "rewrites docs/images/corsets/corset-<block>-*"]
+fn write_every_block() {
+    use fashioncraft::agent_headless::raster;
+    use fashioncraft::garment_spec::CorsetStyle;
+    use std::io::Write;
+    let avatar = mannequin();
+    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+    let s = body.scale();
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/images/corsets");
+    for style in CorsetStyle::ALL {
+        let key = serde_json::to_value(style).unwrap();
+        let slug = key.as_str().unwrap().replace('_', "-");
+        let c = build(
+            &json!({"kind": "corset", "corset": key, "color_rgb": [120, 40, 30]}),
+            &avatar,
+        );
+        let svg = fashioncraft::garment::export::pattern_svg(&c.template);
+        let path = dir.join(format!("{slug}.svg"));
+        std::fs::File::create(&path).unwrap().write_all(svg.as_bytes()).unwrap();
+        // The block's own reduction at the bust (2 or 3 cm) and the waist (5 cm).
+        let bust_reduction = if style == CorsetStyle::Corset1915Skirted { 0.03 } else { 0.02 };
+        let worn = corseted(&avatar, 0.05 * s, bust_reduction * s);
+        let t = c.template;
+        let (garment, state) = drape(&t, &worn, SECONDS, style.name());
+        let mut tris = Vec::new();
+        for tri in &worn.0.triangles {
+            tris.push(raster::Tri { p: tri.map(|i| worn.0.vertices[i]), rgb: [214, 208, 204] });
+        }
+        for range in &garment.panels {
+            for tri in &garment.mesh.triangles[range.triangles.clone()] {
+                tris.push(raster::Tri { p: tri.vertices.map(|v| state.x[v]), rgb: [120, 40, 30] });
+            }
+        }
+        for tri in fashioncraft::garment::lacing::lacing_triangles(&t.lacings, &garment, &state.x) {
+            tris.push(raster::Tri {
+                p: tri.points,
+                rgb: tri.color.map(|c| (c.clamp(0., 1.) * 255.).round() as u8),
+            });
+        }
+        if style == CorsetStyle::Corset1860 {
+            let obj = fashioncraft::garment::export::obj(&garment, &state);
+            let path = dir.join(format!("{slug}-on-the-mannequin.obj"));
+            std::fs::File::create(&path).unwrap().write_all(obj.as_bytes()).unwrap();
+        }
+        for view in ["three_quarter_left", "back"] {
+            let (yaw, pitch) = raster::view_angles(view).unwrap();
+            let png = raster::png(
+                &tris,
+                &raster::Frame { yaw_degrees: yaw, pitch_degrees: pitch, width: 540, height: 720 },
+            )
+            .unwrap();
+            let path = dir.join(format!("{slug}-on-the-mannequin-{view}.png"));
+            std::fs::File::create(&path).unwrap().write_all(&png).unwrap();
+        }
+        eprintln!("{}: wrote {slug}.svg and its pictures after {:.2} s", style.name(), state.time);
     }
 }

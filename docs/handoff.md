@@ -1,5 +1,36 @@
 # Repository handoff
 
+## Corsets: seven more gored blocks from both volumes (`feature/corset`) — 25 December 2026
+
+`kind: corset` now drafts eight blocks (`corset`: `corset_1860`, `corset_1830`,
+`corset_1890_riding`, `corset_1890_wasp`, `corset_1890_black`, `corset_1890_bridal`,
+`corset_1905_plunge`, `corset_1915_skirted`, with aliases such as `riding`, `wasp`, `bridal`,
+`plunge`, `skirted`), the table and what is measured in
+[garment-spec.md](garment-spec.md#corsets-25-december-2026).
+
+- **What changed:** `corset.rs`'s block table is generalised: a `Style` names the rows it
+  measures on (`Row`: bust, under-bust, lower mid-hip, high mid-hip, hip line), each gore's lean
+  about its guide line per row, and each corner's height (`At`/`Base`: beyond the row, toward the
+  bust or hip line, above the waist, toward the underarm, below the hip). The gore builder drops a
+  row corner the edge does not reach, caps side tops under the arm and 1 cm over the bust, falls
+  straight below the hip, runs each bone channel down the gore's middle as a polyline, and sews
+  every seam over whatever segments both gores have. Start rings: outer rings widen toward the hem
+  by a negative `PanelWrap.taper_per_m` (its range is now −10 to 10; the wrap's doc says what a
+  negative taper is) and the base ring may flare when a plain one cannot clear the legs. The
+  tables were read from Volume 1's text and Volume 2's table images and held as shares (every row
+  sums to one within rounding; `Style::sane`). `Body::girth_at` is `pub(super)`.
+- **Measured:** see the garment-spec section: all eight compile on both avatars, sew cleanly,
+  start clear and drape laced shut (seams 5–13 mm, backs 10.5–11.5 mm, within 4 cm of the draft).
+- **Tried and not kept:** the 1915's front slit sewn to the waist only (the front gaped 3 cm and
+  the skirt slid 8 cm); widening every outer ring at the top too (the 1860's side gores then
+  started in the arm); the skirt falling along the gores' edges (it flared as the hip does).
+- **Known limits:** corner heights are read off the books' instructions as near shares and
+  centimetres (a few are judgement calls: the 1830's high back, the 1905's front); the 1830's
+  straps, the 1915's suspenders and slit are not built; the gusseted 1820 and 1875 and the stays
+  are next.
+- **Tests:** `tests/garment_spec_corset.rs` (5 tests, about 90 s; `write_every_block` ignored
+  regenerates `docs/images/corsets/corset-<block>*`).
+
 ## Lacing: eyelets, a cord with rest lengths, the Lace mode and the corset laced (`feature/corset`) — 25 December 2026
 
 A new constraint beside the tacks, no file-format version change (an optional `lacings` field). The

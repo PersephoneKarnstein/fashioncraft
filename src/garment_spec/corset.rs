@@ -21,12 +21,17 @@
 //!
 //! Every gore is interfaced (strengthened cloth stands in for the bones or cording), starts bent
 //! round the body on one elliptical ring from the centre back round to the centre front, and
-//! carries its bone channel and waist line as internal lines. The back is laced shut: a named
-//! tack crosses the centre back at each pair of eyelets, as a polo's buttons are fastened to their
-//! buttonholes, so the corset is a closed tube (without it the bent start flattens out and slides
-//! off the body). The avatar does not compress, so a corset cut to its reduction closes only on
-//! an avatar reshaped to the corseted girths; `waist_reduction_cm: 0` cuts it to the body's own
-//! waist instead.
+//! carries its bone channel and waist line as internal lines. The back is laced shut with a cord
+//! through eyelets down the centre back (`crate::garment::lacing`), so the corset is a closed
+//! tube (without it the bent start flattens out and slides off the body). The avatar does not
+//! compress, so a corset cut to its reduction closes only on an avatar reshaped to the corseted
+//! girths; `waist_reduction_cm: 0` cuts it to the body's own waist instead.
+//!
+//! The blocks differ in where they measure (the bust or under it; the lower mid-hip, the high
+//! mid-hip or the hip line), in how each gore sits about its guide line, and in where each
+//! gore's corners lie above and below the rows: a [`Style`] holds all of that, and the gores are
+//! built the same way from it. Where a top or bottom corner lies inside the rows (the 1905's
+//! plunge front, the 1915's short front) the row corner is left out of the outline.
 use super::outerwear::sew_flat;
 use super::underwear::samples;
 use super::{Body, CorsetStyle, Draft, GarmentSpec, Piece, curved, mirror_path, seg};
@@ -38,14 +43,22 @@ use glam::{DVec2, DVec3};
 /// How far of the way from the waist line down to the hip line the gores' hip widths are set
 /// at: the books' "lower mid-hip line", three quarters of the way.
 const HIP_ROW: f64 = 0.75;
-/// Where a gore's top corners start above the fullest bust: a corset's top edge rides just
-/// over the bust, and under the armpit the arm hangs close beside the torso, so the top
-/// corners may not stand higher than [`TOP_MOST`] above it: what equalising an edge would add
-/// above that goes to its bottom corner instead.
-const TOP_START: f64 = 0.005;
+/// A corset's top edge rides just over the bust, and under the armpit the arm hangs close
+/// beside the torso, so equalising an edge may not raise a top corner higher than this above
+/// the bust (or above where the block itself put it): what it would add above that goes to
+/// the bottom corner instead.
 const TOP_MOST: f64 = 0.02;
 /// How much the top and bottom edges bow, metres.
 const EDGE_BOW: f64 = 0.004;
+/// How far from the centre back or centre front a top corner may stand above the underarm
+/// (the body is clear of the arms there), and how far under the arm the tops are kept
+/// elsewhere, on a 1.75 m body.
+const SIDE_TOP_REACH: f64 = 0.06;
+const SIDE_TOP_UNDER: f64 = 0.01;
+/// How far over the bust a top corner at the side may be set (equalising may still raise it
+/// to [`TOP_MOST`]): the armpit gap beside the torso is a few millimetres wide, so a side cut
+/// 2 cm over the bust (the 1915's) could not start clear of the arm.
+const SIDE_TOP_OVER_BUST: f64 = 0.01;
 /// How far apart, in depth, the rings neighbouring gores and the two halves start on, metres.
 const LAYER_GAP: f64 = 0.012;
 /// How far apart the lacing's eyelets are down the centre back, and how far in from the top and
@@ -75,80 +88,493 @@ const ARM_CLEARANCE: f64 = 0.005;
 /// ellipse curves forward along the back faster than a flat back does.
 const BACK_SHEAR: f64 = 0.12;
 
-/// A historical block: its gores' widths at the bust, waist and hip lines as shares of the half
-/// reduced girth there (centre back to centre front), what it takes off the body, and how its
-/// edges run.
+/// Where a block measures its gores on the body: a line's height and the girth laid on it.
+/// The books draft on a basic block whose lines lie at set shares of the body's heights; the
+/// avatar's own stations stand in for them.
+#[derive(Clone, Copy, PartialEq)]
+enum Row {
+    /// The fullest bust (the books' point-to-point line), the bust girth.
+    Bust,
+    /// Halfway from the bust down to the waist (the books' under-bust line), the torso's girth
+    /// there: the riding corset is cut under the bust.
+    UnderBust,
+    /// Three quarters of the way from the waist down to the hip (the books' lower mid-hip
+    /// line), the hip girth laid there.
+    LowerMidHip,
+    /// 2 cm above halfway from the waist to the hip (the books' high mid-hip line), the
+    /// torso's girth halfway (their mid-hip measurement).
+    HighMidHip,
+    /// The hip line, the hip girth.
+    Hip,
+}
+
+impl Row {
+    fn y(self, body: &Body) -> f64 {
+        let s = body.scale();
+        let drop = body.waist_y - body.hip_y;
+        match self {
+            Row::Bust => body.bust_y,
+            Row::UnderBust => (body.bust_y + body.waist_y) / 2.,
+            Row::LowerMidHip => body.waist_y - HIP_ROW * drop,
+            Row::HighMidHip => body.waist_y - drop / 2. + 0.02 * s,
+            Row::Hip => body.hip_y,
+        }
+    }
+    fn girth(self, body: &Body) -> f64 {
+        match self {
+            Row::Bust => body.bust,
+            Row::UnderBust => body.girth_at(self.y(body)),
+            Row::LowerMidHip | Row::Hip => body.hip,
+            Row::HighMidHip => body.girth_at((body.waist_y + body.hip_y) / 2.),
+        }
+    }
+}
+
+/// Where a gore's top or bottom corner lies: a base line and so many centimetres beyond it
+/// (up for a top corner, down for a bottom one), on a 1.75 m body. The corner lies on its
+/// edge's line through the waist and the measurement row, at that height.
+#[derive(Clone, Copy)]
+struct At(Base, f64);
+
+#[derive(Clone, Copy)]
+enum Base {
+    /// The gore's own measurement row: the top row for a top corner, the hip row for a bottom.
+    Row,
+    /// A top corner: so far up from the top row toward the bust line, as a share (1 is the
+    /// bust line); a bottom corner: so far down from the hip row toward the hip line.
+    Toward(f64),
+    /// A top corner: so far above the waist, as a share of the waist to the top row (a plunge
+    /// front's low centre).
+    AboveWaist(f64),
+    /// A top corner: so far from the bust line up toward the underarm, as a share (the books'
+    /// bust line of the basic block lies at the underarm, their point-to-point line at the
+    /// bust; a high back reaches toward the across-chest line above it).
+    TowardUnderarm(f64),
+    /// A bottom corner: so far down from the waist as a share of the waist-to-hip drop (the
+    /// books' mid-hip and lower mid-hip lines on a block whose hip row is the hip line).
+    WaistToHip(f64),
+    /// A bottom corner: so far below the hip line, as a share of the waist-to-hip drop (the
+    /// 1915's skirt reaches a whole drop below the hip, the books' "above knee line").
+    BelowHip(f64),
+}
+
+const ROW: At = At(Base::Row, 0.);
+
+/// A historical block: its gores' widths at its top, waist and hip rows as shares of the half
+/// reduced girth there (centre back to centre front), what it takes off the body, where each
+/// gore sits about its guide line and where its corners lie.
 struct Style {
     /// Its name, as the answer gives it.
     name: &'static str,
     /// The gores of one half.
     gores: usize,
+    /// The top row and the hip row; the waist lies between.
+    rows: [Row; 2],
     bust: &'static [f64],
     waist: &'static [f64],
     hip: &'static [f64],
-    /// Taken off the body's bust, waist and hip girths, on a 1.75 m body.
+    /// Taken off the body's top-row, waist and hip-row girths, on a 1.75 m body.
     reduction: [f64; 3],
-    /// Each gore's bottom corners below the hip line it is measured at, as a share of the
-    /// distance from there to the hip line; the centre front corner of the last gore.
-    bottom: &'static [f64],
-    cf_bottom: f64,
+    /// What the top row's half girth is short by at the centre front, on a 1.75 m body: a
+    /// plunge front's gap between the fronts.
+    front_gap: f64,
+    /// Each gore's share of its width lying toward the centre back of its guide line, at the
+    /// top row, the waist and the hip row (the books distribute a width "two-thirds to the left
+    /// of line A"); the end gores lie against their centre lines whatever this says.
+    lean: &'static [[f64; 3]],
+    /// Each gore's top corners, `[back, front]`.
+    top: &'static [[At; 2]],
+    /// Each gore's bottom corners, `[back, front]`.
+    bottom: &'static [[At; 2]],
+    /// The front seam (the last two gores') is sewn only down to the waist: a slit lets the
+    /// wearer of a deep-skirted corset walk (the block's runs to just above the hip).
+    front_slit: bool,
     /// What the books say of the garment, in a line.
     description: &'static str,
+    /// What the block has that is not built (straps tied across the arms), in a line.
+    not_built: Option<&'static str>,
 }
 
 const CORSET_1860: Style = Style {
     name: "1860 closed-front corset",
     gores: 5,
+    rows: [Row::Bust, Row::LowerMidHip],
     bust: &[0.197, 0.188, 0.177, 0.23, 0.208],
     waist: &[0.263, 0.216, 0.195, 0.137, 0.188],
     hip: &[0.263, 0.274, 0.244, 0.091, 0.127],
     reduction: [0.02, 0.05, 0.02],
-    bottom: &[0.4, 0.0, 0.1, 0.45, 0.65],
-    cf_bottom: 1.0,
+    front_gap: 0.,
+    lean: &[[0.5; 3]; 5],
+    top: &[[At(Base::Row, 0.5); 2]; 5],
+    bottom: &[
+        [At(Base::Toward(0.4), 0.); 2],
+        [At(Base::Toward(0.), 0.); 2],
+        [At(Base::Toward(0.1), 0.); 2],
+        [At(Base::Toward(0.45), 0.); 2],
+        [At(Base::Toward(0.65), 0.), At(Base::Toward(1.), 0.)],
+    ],
+    front_slit: false,
     description: "ten panels, closed at the front by a wooden busk and laced at the back, its \
                   front longer than its back",
+    not_built: None,
+};
+
+/// The 1830–45 buff corded corset (Volume 2): four panels a side, corded rather than boned,
+/// its back cut high toward the across-chest line with straps tied at the front across the
+/// tops of the arms, for the wide necklines of the period.
+const CORSET_1830: Style = Style {
+    name: "1830–45 corded corset",
+    gores: 4,
+    rows: [Row::Bust, Row::LowerMidHip],
+    bust: &[0.3, 0.22, 0.25, 0.23],
+    waist: &[0.349, 0.218, 0.201, 0.231],
+    hip: &[0.312, 0.248, 0.242, 0.198],
+    reduction: [0.02, 0.05, 0.],
+    front_gap: 0.,
+    lean: &[[0.5; 3], [0.5, 0., 0.5], [0.75, 1., 0.], [0.5; 3]],
+    top: &[
+        [At(Base::TowardUnderarm(1.), 3.5), At(Base::TowardUnderarm(0.9), 0.)],
+        [At(Base::TowardUnderarm(0.9), 0.), ROW],
+        [ROW, At(Base::TowardUnderarm(1.), 5.)],
+        [At(Base::TowardUnderarm(1.), 5.), At(Base::TowardUnderarm(1.), 3.5)],
+    ],
+    bottom: &[
+        [At(Base::Toward(0.5), 0.), At(Base::Row, 0.5)],
+        [At(Base::Row, 0.5), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Row, 2.5)],
+        [At(Base::Row, 2.5), At(Base::Toward(1.), -1.3)],
+    ],
+    front_slit: false,
+    description: "eight panels, corded, long in the body with a high back for the wide \
+                  necklines of its day, a busk at the front and laced at the back",
+    not_built: Some("its straps, sewn inside the back and tied at the front across the arms"),
+};
+
+/// The 1890 riding corset (Volume 1): fourteen panels cut under the bust and high on the hip
+/// for riding and sport, measured at the under-bust, waist and mid-hip.
+const CORSET_1890_RIDING: Style = Style {
+    name: "1890 riding corset",
+    gores: 7,
+    rows: [Row::UnderBust, Row::HighMidHip],
+    bust: &[0.191, 0.128, 0.128, 0.133, 0.102, 0.128, 0.191],
+    waist: &[0.203, 0.129, 0.136, 0.141, 0.113, 0.12, 0.158],
+    hip: &[0.172, 0.127, 0.168, 0.173, 0.128, 0.122, 0.11],
+    reduction: [0.02, 0.05, 0.],
+    front_gap: 0.,
+    lean: &[
+        [0.5; 3],
+        [0.5, 0.5, 0.667],
+        [0.5; 3],
+        [0.5; 3],
+        [0.5, 0.5, 0.333],
+        [0.5; 3],
+        [0.5; 3],
+    ],
+    top: &[
+        [At(Base::Toward(0.5), 0.), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), ROW],
+        [ROW, At(Base::Row, 0.5)],
+        [At(Base::Row, 0.5), At(Base::Row, 0.5)],
+        [At(Base::Row, 0.5), ROW],
+        [ROW, At(Base::Row, 1.5)],
+        [At(Base::Row, 1.5), At(Base::Toward(1.), 0.)],
+    ],
+    bottom: &[
+        [At(Base::Toward(0.5), 0.), At(Base::Row, 2.)],
+        [At(Base::Row, 2.), ROW],
+        [ROW, At(Base::Row, 0.5)],
+        [At(Base::Row, 0.5), ROW],
+        [ROW, At(Base::Row, 2.)],
+        [At(Base::Row, 2.), At(Base::Row, 3.5)],
+        [At(Base::Row, 3.5), At(Base::Toward(0.5), 0.)],
+    ],
+    front_slit: false,
+    description: "fourteen panels cut under the bust and high on the hip, lightly boned, a \
+                  split busk at the front and laced at the back: a corset for riding and sport",
+    not_built: None,
+};
+
+/// The 1890 wasp-waist corset (Volume 1, Symington collection): fourteen panels shaped to an
+/// hour-glass with a spoon busk, heavily boned and corded.
+const CORSET_1890_WASP: Style = Style {
+    name: "1890 wasp-waist corset",
+    gores: 7,
+    rows: [Row::Bust, Row::LowerMidHip],
+    bust: &[0.159, 0.095, 0.213, 0.108, 0.17, 0.19, 0.066],
+    waist: &[0.215, 0.125, 0.241, 0.115, 0.097, 0.097, 0.11],
+    hip: &[0.221, 0.173, 0.293, 0.081, 0.066, 0.066, 0.099],
+    reduction: [0.02, 0.05, 0.02],
+    front_gap: 0.,
+    lean: &[
+        [0.5; 3],
+        [0.667, 0.5, 0.5],
+        [0.333, 0.5, 0.5],
+        [0.5; 3],
+        [0.5; 3],
+        [0.5; 3],
+        [0.5; 3],
+    ],
+    top: &[
+        [At(Base::TowardUnderarm(1.), 0.), At(Base::TowardUnderarm(0.5), 0.)],
+        [At(Base::TowardUnderarm(0.5), 0.), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Row, 1.5)],
+        [At(Base::Row, 1.5), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), ROW],
+        [ROW, At(Base::Row, 1.)],
+    ],
+    bottom: &[
+        [At(Base::Row, 1.5), At(Base::Row, 1.5)],
+        [At(Base::Row, 1.5), At(Base::Row, 2.5)],
+        [At(Base::Row, 2.5), At(Base::Row, 2.5)],
+        [At(Base::Row, 2.5), ROW],
+        [ROW, At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Toward(0.5), 0.)],
+        [At(Base::Toward(0.5), 0.), At(Base::Toward(1.), 0.)],
+    ],
+    front_slit: false,
+    description: "fourteen panels shaped to an hour-glass, heavily boned and corded, with a \
+                  spoon busk at the front and laced at the back",
+    not_built: None,
+};
+
+/// The 1890 black cotton corset (Volume 2, Hereford): only eight panels, lightly boned, a
+/// generic mid-to-late Victorian shape, its hips measured on the hip line itself.
+const CORSET_1890_BLACK: Style = Style {
+    name: "1890 black cotton corset",
+    gores: 4,
+    rows: [Row::Bust, Row::Hip],
+    bust: &[0.248, 0.308, 0.217, 0.227],
+    waist: &[0.316, 0.355, 0.161, 0.169],
+    hip: &[0.335, 0.422, 0.123, 0.119],
+    reduction: [0.02, 0.05, 0.],
+    front_gap: 0.,
+    lean: &[[0.5; 3], [0.8, 0.5, 0.4], [0.4, 0., 0.], [0.5; 3]],
+    top: &[
+        [At(Base::TowardUnderarm(0.5), 0.), At(Base::Row, 0.6)],
+        [At(Base::Row, 0.6), At(Base::Row, 1.6)],
+        [At(Base::Row, 1.6), At(Base::Row, 0.6)],
+        [At(Base::Row, 0.6), At(Base::Row, 0.6)],
+    ],
+    bottom: &[
+        [At(Base::WaistToHip(0.875), 0.), At(Base::WaistToHip(0.75), 0.6)],
+        [At(Base::WaistToHip(0.75), 0.6), At(Base::WaistToHip(0.75), 0.6)],
+        [At(Base::WaistToHip(0.75), 0.6), At(Base::WaistToHip(0.917), 0.)],
+        [At(Base::WaistToHip(0.917), 0.), At(Base::WaistToHip(1.), 0.)],
+    ],
+    front_slit: false,
+    description: "eight panels only, lightly boned, cinched at the waist, a busk at the front \
+                  and laced at the back: a simple corset of the mid to late nineteenth century",
+    not_built: None,
+};
+
+/// The 1890 Celebrated C.B. Bridal Corset (Volume 2, Hampshire): twelve panels, steam
+/// moulded, a spoon busk, bust panels that give the effect of gussets.
+const CORSET_1890_BRIDAL: Style = Style {
+    name: "1890 C.B. bridal corset",
+    gores: 6,
+    rows: [Row::Bust, Row::LowerMidHip],
+    bust: &[0.179, 0.154, 0.141, 0.141, 0.166, 0.219],
+    waist: &[0.232, 0.168, 0.168, 0.151, 0.116, 0.164],
+    hip: &[0.223, 0.212, 0.204, 0.161, 0.083, 0.115],
+    reduction: [0.02, 0.05, 0.02],
+    front_gap: 0.,
+    lean: &[
+        [0.5; 3],
+        [0.5, 1., 0.833],
+        [0.5, 1., 0.667],
+        [0.5, 0., 0.],
+        [0.5; 3],
+        [0.5; 3],
+    ],
+    top: &[
+        [At(Base::TowardUnderarm(1.), 1.5), At(Base::Row, 2.)],
+        [At(Base::Row, 2.), ROW],
+        [At(Base::Row, 0.7), ROW],
+        [At(Base::Row, 0.7), ROW],
+        [ROW, At(Base::TowardUnderarm(0.5), 0.)],
+        [At(Base::TowardUnderarm(0.5), 0.), At(Base::Row, 0.5)],
+    ],
+    bottom: &[
+        [ROW, At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::WaistToHip(0.625), 0.)],
+        [At(Base::WaistToHip(0.625), 0.), At(Base::Row, 1.3)],
+        [At(Base::Row, 1.3), ROW],
+        [ROW, At(Base::Toward(0.333), 0.)],
+        [At(Base::Toward(0.333), 0.), At(Base::Toward(0.667), 0.)],
+    ],
+    front_slit: false,
+    description: "twelve panels, steam moulded to an hour-glass, with a spoon busk at the \
+                  front and laced at the back",
+    not_built: None,
+};
+
+/// The 1905 plunge front corset (Volume 2, Symington): eight panels, a short busk beginning
+/// under the bust, the front dipping low in a V between the bust and the waist.
+const CORSET_1905_PLUNGE: Style = Style {
+    name: "1905 plunge front corset",
+    gores: 4,
+    rows: [Row::Bust, Row::LowerMidHip],
+    bust: &[0.253, 0.501, 0.232, 0.],
+    waist: &[0.182, 0.434, 0.266, 0.115],
+    hip: &[0.192, 0.442, 0.202, 0.164],
+    reduction: [0.02, 0.05, 0.02],
+    front_gap: 0.02,
+    lean: &[[0.5; 3], [0.5, 0.5, 0.6], [0., 1., 0.], [0.5; 3]],
+    top: &[
+        [At(Base::Row, 1.6), At(Base::Row, -1.)],
+        [At(Base::Row, -1.), At(Base::Row, 0.5)],
+        [At(Base::Row, 0.5), At(Base::AboveWaist(0.5), -1.)],
+        [At(Base::AboveWaist(0.5), -1.), At(Base::AboveWaist(0.5), -1.)],
+    ],
+    bottom: &[
+        [At(Base::WaistToHip(0.5), 0.6), At(Base::WaistToHip(0.667), 0.)],
+        [At(Base::WaistToHip(0.667), 0.), At(Base::Row, -0.5)],
+        [At(Base::Row, -0.5), At(Base::WaistToHip(0.625), 0.)],
+        [At(Base::WaistToHip(0.625), 0.), At(Base::Toward(1.), -1.2)],
+    ],
+    front_slit: false,
+    description: "eight panels that nip the waist, scoop over the hips and dip low at the \
+                  front, with a short busk under the bust and laced at the back",
+    not_built: None,
+};
+
+/// The 1915 deep skirted corset (Volume 2, Symington): fourteen panels, short above the waist
+/// and reaching almost to the knees, its hips measured on the hip line, the front seam left
+/// open below the hip.
+const CORSET_1915_SKIRTED: Style = Style {
+    name: "1915 deep skirted corset",
+    gores: 7,
+    rows: [Row::Bust, Row::Hip],
+    bust: &[0.157, 0.138, 0.129, 0.098, 0.095, 0.135, 0.249],
+    waist: &[0.183, 0.125, 0.145, 0.121, 0.116, 0.088, 0.222],
+    hip: &[0.147, 0.135, 0.189, 0.189, 0.114, 0.063, 0.162],
+    reduction: [0.03, 0.05, 0.],
+    front_gap: 0.,
+    lean: &[
+        [0.5; 3],
+        [0.4, 0.5, 0.5],
+        [0.6, 0.5, 0.6],
+        [0., 0., 0.333],
+        [0.5; 3],
+        [0.5; 3],
+        [0.5; 3],
+    ],
+    top: &[
+        [At(Base::Row, 1.5), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Row, 1.5)],
+        [At(Base::Row, 1.5), At(Base::Row, 2.)],
+        [At(Base::Row, 2.), At(Base::Row, 2.)],
+        [At(Base::Row, 2.), At(Base::Row, 1.8)],
+        [At(Base::Row, 1.8), At(Base::Row, 1.2)],
+        [At(Base::Row, 1.2), At(Base::AboveWaist(0.75), 0.)],
+    ],
+    bottom: &[
+        [At(Base::BelowHip(0.375), 0.), At(Base::BelowHip(0.583), 0.)],
+        [At(Base::BelowHip(0.583), 0.), At(Base::BelowHip(1.), -1.5)],
+        [At(Base::BelowHip(1.), -1.5), At(Base::BelowHip(1.), -2.5)],
+        [At(Base::BelowHip(1.), -2.5), At(Base::BelowHip(0.583), 0.)],
+        [At(Base::BelowHip(0.583), 0.), At(Base::BelowHip(0.167), 0.)],
+        [At(Base::BelowHip(0.167), 0.), At(Base::Row, 5.)],
+        [At(Base::Row, 5.), At(Base::WaistToHip(0.8), 0.)],
+    ],
+    // Sewn only to the waist the front seam gaped 3 cm and the skirt slid 8 cm: sewn whole.
+    front_slit: false,
+    description: "fourteen panels, short above the waist and skirted almost to the knees for \
+                  the narrow skirts of its day, a busk at the front and laced at the back",
+    not_built: Some("its six suspenders, and the front seam's slit below the hip"),
 };
 
 fn style_of(style: CorsetStyle) -> &'static Style {
     match style {
         CorsetStyle::Corset1860 => &CORSET_1860,
+        CorsetStyle::Corset1830 => &CORSET_1830,
+        CorsetStyle::Corset1890Riding => &CORSET_1890_RIDING,
+        CorsetStyle::Corset1890Wasp => &CORSET_1890_WASP,
+        CorsetStyle::Corset1890Black => &CORSET_1890_BLACK,
+        CorsetStyle::Corset1890Bridal => &CORSET_1890_BRIDAL,
+        CorsetStyle::Corset1905Plunge => &CORSET_1905_PLUNGE,
+        CorsetStyle::Corset1915Skirted => &CORSET_1915_SKIRTED,
     }
+}
+
+/// Every block, for the tests.
+pub(super) const ALL: [CorsetStyle; 8] = [
+    CorsetStyle::Corset1860,
+    CorsetStyle::Corset1830,
+    CorsetStyle::Corset1890Riding,
+    CorsetStyle::Corset1890Wasp,
+    CorsetStyle::Corset1890Black,
+    CorsetStyle::Corset1890Bridal,
+    CorsetStyle::Corset1905Plunge,
+    CorsetStyle::Corset1915Skirted,
+];
+
+/// The block's name, as the answer gives it.
+pub(super) fn name_of(style: CorsetStyle) -> &'static str {
+    style_of(style).name
 }
 
 impl Style {
-    /// Whether the shares of each row sum to one: a table transcribed wrong does not.
+    /// Whether the shares of each row sum to one (the 1905's bust row to one less its front
+    /// gap's share, so a little under) and every table has a gore's worth of entries: a table
+    /// transcribed wrong does not.
     fn sane(&self) -> bool {
-        [self.bust, self.waist, self.hip]
-            .iter()
-            .all(|row| row.len() == self.gores && (row.iter().sum::<f64>() - 1.).abs() < 5e-3)
-            && self.bottom.len() == self.gores
+        let n = self.gores;
+        let row_ok = |row: &[f64], low: f64| {
+            let sum: f64 = row.iter().sum();
+            row.len() == n && sum > low && sum < 1.005
+        };
+        row_ok(self.bust, if self.front_gap > 0. { 0.9 } else { 0.995 })
+            && row_ok(self.waist, 0.995)
+            && row_ok(self.hip, 0.995)
+            && self.lean.len() == n
+            && self.top.len() == n
+            && self.bottom.len() == n
     }
 }
 
-/// A gore's corners, in the frame (x from the centre back, y down): its top, bust, waist, hip
-/// and bottom corners on each side, `[back, front]`, and the directions its top and bottom
-/// corners move along when its edges are lengthened.
+/// A gore's corners, in the frame (x from the centre back, y down): its top, top-row, waist,
+/// hip-row and bottom corners on each side, `[back, front]` (the top-row and hip-row corners
+/// absent where the top or bottom corner lies inside the rows), the directions its top and
+/// bottom corners move along when its edges are lengthened, and the highest its top corners
+/// may be moved to.
 struct Gore {
     t: [DVec2; 2],
-    b: [DVec2; 2],
+    b: [Option<DVec2>; 2],
     w: [DVec2; 2],
-    h: [DVec2; 2],
+    h: [Option<DVec2>; 2],
     e: [DVec2; 2],
     up: [DVec2; 2],
     down: [DVec2; 2],
+    cap: [f64; 2],
 }
 
 impl Gore {
     /// The length of an edge above the waist corner, and below it.
     fn parts(&self, side: usize) -> (f64, f64) {
-        let (t, b, w, h, e) = (
-            self.t[side],
-            self.b[side],
-            self.w[side],
-            self.h[side],
-            self.e[side],
-        );
-        (t.distance(b) + b.distance(w), w.distance(h) + h.distance(e))
+        let above = match self.b[side] {
+            Some(b) => self.t[side].distance(b) + b.distance(self.w[side]),
+            None => self.t[side].distance(self.w[side]),
+        };
+        let below = match self.h[side] {
+            Some(h) => self.w[side].distance(h) + h.distance(self.e[side]),
+            None => self.w[side].distance(self.e[side]),
+        };
+        (above, below)
+    }
+    /// The extent of the gore across the frame.
+    fn extent(&self) -> [f64; 2] {
+        let xs = self
+            .t
+            .iter()
+            .chain(&self.w)
+            .chain(&self.e)
+            .chain(self.b.iter().flatten())
+            .chain(self.h.iter().flatten());
+        xs.fold([f64::INFINITY, f64::NEG_INFINITY], |e, p| {
+            [e[0].min(p.x), e[1].max(p.x)]
+        })
     }
 }
 
@@ -183,12 +609,16 @@ pub(super) fn draft(
     if drop < 0.08 {
         return Err("This avatar's hip is too close to its waist for a corset".into());
     }
-    let rows = [body.bust_y, body.waist_y, body.waist_y - HIP_ROW * drop];
+    let [top_row, hip_row] = st.rows;
+    let rows = [top_row.y(body), body.waist_y, hip_row.y(body)];
     let half = [
-        (body.bust - st.reduction[0] * s) / 2.,
+        (top_row.girth(body) - st.reduction[0] * s) / 2. - st.front_gap * s,
         (body.waist - reduction) / 2.,
-        (body.hip - st.reduction[2] * s) / 2.,
+        (hip_row.girth(body) - st.reduction[2] * s) / 2.,
     ];
+    if half.iter().any(|h| *h < 0.1) {
+        return Err(format!("This avatar is too small for the {} block", st.name));
+    }
     let frame = half.iter().copied().fold(0., f64::max);
     let n = st.gores;
     // Each row's shares are divided by their sum: the tables are rounded, and the row must
@@ -203,49 +633,113 @@ pub(super) fn draft(
         .zip(sums)
         .map(|(row, sum)| row.iter().map(|w| w / sum).collect())
         .collect();
-    let centres = centres(st, &half, frame, &shares[1]);
+    let centres = centres(n, half[1], frame, &shares[1]);
     let laid = |row: usize, k: usize| -> [f64; 2] {
         let w = shares[row][k] * half[row];
         match k {
             0 => [0., w],
             k if k == n - 1 => [frame - w, frame],
-            _ => [centres[k] - w / 2., centres[k] + w / 2.],
+            _ => {
+                let left = centres[k] - st.lean[k][row] * w;
+                [left, left + w]
+            }
         }
     };
     let x = laid;
-    // The frame's origin: the top of the corset, above the bust; material y runs down from it.
-    let top_y = body.bust_y + TOP_START * s;
+    // The frame's origin: the highest any top corner is asked for, above the top row;
+    // material y runs down from it.
+    let height_of = |at: At, top: bool| -> f64 {
+        let At(base, cm) = at;
+        let beyond = cm / 100. * s;
+        if top {
+            let from = match base {
+                Base::Row => rows[0],
+                Base::Toward(f) => rows[0] + f * (body.bust_y - rows[0]),
+                Base::AboveWaist(f) => body.waist_y + f * (rows[0] - body.waist_y),
+                Base::TowardUnderarm(f) => body.bust_y + f * (body.underarm_y - body.bust_y),
+                Base::WaistToHip(_) | Base::BelowHip(_) => rows[0],
+            };
+            from + beyond
+        } else {
+            let from = match base {
+                Base::Row => rows[2],
+                Base::Toward(f) => rows[2] - f * (rows[2] - body.hip_y),
+                Base::WaistToHip(f) => body.waist_y - f * drop,
+                Base::BelowHip(f) => body.hip_y - f * drop,
+                Base::AboveWaist(_) | Base::TowardUnderarm(_) => rows[2],
+            };
+            from - beyond
+        }
+    };
+    let highest = (0..n)
+        .flat_map(|k| st.top[k].iter().map(|at| height_of(*at, true)))
+        .fold(rows[0], f64::max);
+    let top_y = highest + 0.002;
     let p = |world: f64| top_y - world;
     let mut gores: Vec<Gore> = Vec::with_capacity(n);
     for k in 0..n {
         let corner = |row: usize, side: usize| DVec2::new(x(row, k)[side], p(rows[row]));
+        let b = [corner(0, 0), corner(0, 1)];
+        let w = [corner(1, 0), corner(1, 1)];
+        let h = [corner(2, 0), corner(2, 1)];
         let mut g = Gore {
             t: [DVec2::ZERO; 2],
-            b: [corner(0, 0), corner(0, 1)],
-            w: [corner(1, 0), corner(1, 1)],
-            h: [corner(2, 0), corner(2, 1)],
+            b: [None; 2],
+            w,
+            h: [None; 2],
             e: [DVec2::ZERO; 2],
             up: [DVec2::ZERO; 2],
             down: [DVec2::ZERO; 2],
+            cap: [0.; 2],
         };
         for side in 0..2 {
-            // The top corner `TOP_START` up the edge, the bottom corner where the block sets it.
-            let u = (g.b[side] - g.w[side]).normalize_or_zero();
-            let v = (g.h[side] - g.w[side]).normalize_or_zero();
+            // The edge's line runs from the waist corner through the row corners; the top and
+            // bottom corners lie on it at the heights the block sets, the row corners kept
+            // only when the edge reaches past them.
+            let u = (b[side] - w[side]).normalize_or_zero();
+            let v = (h[side] - w[side]).normalize_or_zero();
+            let u = if u.y.abs() < 1e-9 { DVec2::new(0., -1.) } else { u };
+            let v = if v.y.abs() < 1e-9 { DVec2::new(0., 1.) } else { v };
             g.up[side] = u;
             g.down[side] = v;
-            g.t[side] = g.b[side] + u * TOP_START * s;
-            let below = match (k, side) {
-                (k, 1) if k == n - 1 => st.cf_bottom,
-                _ => st.bottom[k],
-            } * (1. - HIP_ROW)
-                * drop;
-            g.e[side] = g.h[side] + v * (below / v.y.max(1e-9));
+            // A top asked for above the underarm is kept only near the centre lines, where
+            // the body is clear of the arms: at the sides the A-pose arms hang close beside
+            // the torso, so a high neckline (the 1830's, cut toward the across-chest line and
+            // held by straps over the arms) dips to just under the arm there.
+            let mut top_height = height_of(st.top[k][side], true);
+            let from_centre = b[side].x.min(frame - b[side].x);
+            if from_centre > SIDE_TOP_REACH * s {
+                top_height = top_height
+                    .min(body.underarm_y - SIDE_TOP_UNDER * s)
+                    .min(body.bust_y + SIDE_TOP_OVER_BUST * s);
+            }
+            let ty = p(top_height);
+            g.t[side] = w[side] + u * ((ty - w[side].y) / u.y);
+            if ty < b[side].y - 1e-6 {
+                g.b[side] = Some(b[side]);
+            }
+            let ey = p(height_of(st.bottom[k][side], false));
+            if matches!(st.bottom[k][side].0, Base::BelowHip(_)) {
+                // A skirt below the hip falls straight: along the gore's edge it would flare
+                // as the hip flares from the waist.
+                g.down[side] = DVec2::new(0., 1.);
+                g.e[side] = DVec2::new(h[side].x, ey);
+            } else {
+                g.e[side] = w[side] + v * ((ey - w[side].y) / v.y);
+            }
+            if ey > h[side].y + 1e-6 {
+                g.h[side] = Some(h[side]);
+            }
+            // Equalising may raise a top corner to the bust and a little over, or to where the
+            // block itself put it, whichever is higher: under the armpit the arm hangs close
+            // beside the torso.
+            g.cap[side] = p(body.bust_y + TOP_MOST * s).min(ty);
         }
         gores.push(g);
     }
     // Equalise neighbouring edges above and below the waist corner, lengthening the shorter at
-    // its top or bottom corner along its edge, so the waist corners meet when they are sewn.
+    // its top or bottom corner along its edge, so the waist corners meet when they are sewn
+    // (the books "transfer" each edge's length to the next panel).
     for k in 0..n - 1 {
         let (ua, la) = gores[k].parts(1);
         let (ub, lb) = gores[k + 1].parts(0);
@@ -253,12 +747,11 @@ pub(super) fn draft(
         let de = lb - la;
         let (front, back) = gores.split_at_mut(k + 1);
         let (a, b) = (&mut front[k], &mut back[0]);
-        // Lengthen the shorter edge at its top corner as far as [`TOP_MOST`] allows, the rest
-        // of the way at its bottom corner.
-        let top_room =
-            |g: &Gore, side: usize| (g.t[side].y - (p(body.bust_y) - TOP_MOST * s)).max(0.);
+        // Lengthen the shorter edge at its top corner as far as its cap allows, the rest of
+        // the way at its bottom corner.
         let grow = |g: &mut Gore, side: usize, amount: f64| {
-            let up = amount.min(top_room(g, side));
+            let room = ((g.t[side].y - g.cap[side]) / -g.up[side].y).max(0.);
+            let up = amount.min(room);
             g.t[side] += g.up[side] * up;
             g.e[side] += g.down[side] * (amount - up);
         };
@@ -282,24 +775,29 @@ pub(super) fn draft(
     for k in 0..n {
         let g = &gores[k];
         let [tb, tf] = g.t;
-        let [bb, bf] = g.b;
         let [wb, wf] = g.w;
-        let [hb, hf] = g.h;
         let [eb, ef] = g.e;
         let [ct, cb] = bow(tb, tf, -1.);
         let [ce, cf] = bow(ef, eb, 1.);
-        let outline = vec![
-            curved(tb, "top", ct, cb),
-            seg(tf.x, tf.y, "front-top"),
-            seg(bf.x, bf.y, "front-bust"),
-            seg(wf.x, wf.y, "front-waist"),
-            seg(hf.x, hf.y, "front-hip"),
-            curved(ef, "bottom", ce, cf),
-            seg(eb.x, eb.y, "back-hip"),
-            seg(hb.x, hb.y, "back-waist"),
-            seg(wb.x, wb.y, "back-bust"),
-            seg(bb.x, bb.y, "back-top"),
-        ];
+        // A segment is named for the corner it starts at, walking the outline clockwise: the
+        // front edge down from the top, the back edge up from the bottom.
+        let mut outline = vec![curved(tb, "top", ct, cb), seg(tf.x, tf.y, "front-top")];
+        if let Some(bf) = g.b[1] {
+            outline.push(seg(bf.x, bf.y, "front-bust"));
+        }
+        outline.push(seg(wf.x, wf.y, "front-waist"));
+        if let Some(hf) = g.h[1] {
+            outline.push(seg(hf.x, hf.y, "front-hip"));
+        }
+        outline.push(curved(ef, "bottom", ce, cf));
+        outline.push(seg(eb.x, eb.y, "back-hip"));
+        if let Some(hb) = g.h[0] {
+            outline.push(seg(hb.x, hb.y, "back-waist"));
+        }
+        outline.push(seg(wb.x, wb.y, "back-bust"));
+        if let Some(bb) = g.b[0] {
+            outline.push(seg(bb.x, bb.y, "back-top"));
+        }
         let id = format!("panel-{}-right", k + 1);
         let left = format!("panel-{}-left", k + 1);
         let name = format!("panel {} right", k + 1);
@@ -313,33 +811,40 @@ pub(super) fn draft(
         ));
     }
     // The gores sewn to each other, front edge to back edge, and the busk at the centre front.
+    // A slit front seam stops at the waist (the block's at the hip row, where the two gores'
+    // edges run on to different widths and would not match).
+    let front_names: &[&str] = &["front-top", "front-bust", "front-waist", "front-hip"];
+    let back_names: &[&str] = &["back-hip", "back-waist", "back-bust", "back-top"];
     for k in 0..n - 1 {
+        let slit = st.front_slit && k == n - 2;
         for side in ["right", "left"] {
             let a = format!("panel-{}-{side}", k + 1);
             let b = format!("panel-{}-{side}", k + 2);
-            let chain = |piece: String, names: [&str; 4]| chain_in_order(d, &piece, &names);
+            let front: Vec<&str> = front_names
+                .iter()
+                .copied()
+                .filter(|e| !(slit && matches!(*e, "front-hip" | "front-waist")))
+                .collect();
+            let back: Vec<&str> = back_names
+                .iter()
+                .copied()
+                .filter(|e| !(slit && matches!(*e, "back-hip" | "back-waist")))
+                .collect();
             sew_flat(
                 d,
                 &format!("seam-{side}-{}", k + 1),
-                chain(a, ["front-top", "front-bust", "front-waist", "front-hip"]),
-                chain(b, ["back-hip", "back-waist", "back-bust", "back-top"]),
+                chain_in_order(d, &a, &front),
+                chain_in_order(d, &b, &back),
                 false,
             );
         }
     }
     let front = format!("panel-{n}-");
-    let busk = |piece: String| {
-        chain_in_order(
-            d,
-            &piece,
-            &["front-top", "front-bust", "front-waist", "front-hip"],
-        )
-    };
     sew_flat(
         d,
         "busk",
-        busk(format!("{front}right")),
-        busk(format!("{front}left")),
+        chain_in_order(d, &format!("{front}right"), front_names),
+        chain_in_order(d, &format!("{front}left"), front_names),
         false,
     );
     // Bone channels down each gore's middle, the waist line across it, and the busk and eyelet
@@ -353,20 +858,33 @@ pub(super) fn draft(
     };
     for k in 0..n {
         let g = &gores[k];
-        let cx = centres[k].clamp(x(1, k)[0] + CHANNEL, x(1, k)[1] - CHANNEL);
-        let top = g.t.iter().map(|t| t.y).fold(f64::INFINITY, f64::min) + CHANNEL + EDGE_BOW * s;
-        let bottom = g.e.iter().map(|e| e.y).fold(0., f64::max) - CHANNEL - EDGE_BOW * s;
+        // The bone runs down the gore's middle: from the middle of its top edge through the
+        // middle of its waist to the middle of its bottom edge (a gore sheared about its guide
+        // line, as the 1830's third is, has no vertical line inside it), ending a little
+        // inside the edges.
+        if g.w[1].x - g.w[0].x < 2.5 * CHANNEL {
+            continue;
+        }
+        let inset = CHANNEL + EDGE_BOW * s;
+        let wm = (g.w[0] + g.w[1]) / 2.;
+        let tm = (g.t[0] + g.t[1]) / 2.;
+        let em = (g.e[0] + g.e[1]) / 2.;
+        let top = tm + (wm - tm).normalize_or_zero() * inset;
+        let bottom = em + (wm - em).normalize_or_zero() * inset;
+        if bottom.y <= top.y + 0.02 {
+            continue;
+        }
         let waist = line("waist", vec![g.w[0], g.w[1]]);
+        let flipped = |q: DVec2| DVec2::new(-q.x, q.y);
         let mut lines = vec![(
             format!("panel-{}-right", k + 1),
-            line("bone", vec![DVec2::new(cx, top), DVec2::new(cx, bottom)]),
+            line("bone", vec![top, wm, bottom]),
         )];
         lines.push((format!("panel-{}-right", k + 1), waist.clone()));
-        let flipped = |q: DVec2| DVec2::new(-q.x, q.y);
         let left = format!("panel-{}-left", k + 1);
         lines.push((
             left.clone(),
-            line("bone", vec![DVec2::new(-cx, top), DVec2::new(-cx, bottom)]),
+            line("bone", vec![flipped(top), flipped(wm), flipped(bottom)]),
         ));
         lines.push((
             left,
@@ -488,12 +1006,7 @@ pub(super) fn draft(
         .fold(f64::INFINITY, f64::min);
     // The ring each gore starts on: the first on which it overlaps none before it (two gores
     // that overlap from the centre back must not share a ring).
-    let extent = |k: usize| {
-        (0..3).fold([f64::INFINITY, f64::NEG_INFINITY], |e, row| {
-            let [lo, hi] = x(row, k);
-            [e[0].min(lo), e[1].max(hi)]
-        })
-    };
+    let extent = |k: usize| gores[k].extent();
     let mut rings = vec![0usize; n];
     for k in 1..n {
         let e = extent(k);
@@ -508,8 +1021,8 @@ pub(super) fn draft(
     wrap(d, body, vertices, top_y, lowest, &rings)?;
 
     d.built.push(format!(
-        "{}: {}, its {} gores cut {:.0} cm under the waist, {:.0} cm under the bust and \
-         {:.0} cm under the hip, sewn round the torso and strengthened like interfaced cloth; \
+        "{}: {}, its {} gores cut {:.0} cm under the waist, {:.0} cm under the {} and \
+         {:.0} cm under the {}, sewn round the torso and strengthened like interfaced cloth; \
          the centre back laced shut spirally through {} pairs of eyelets (untie the lace \
          to open it)",
         st.name,
@@ -517,9 +1030,20 @@ pub(super) fn draft(
         2 * n,
         reduction * 100.,
         st.reduction[0] * s * 100.,
+        match top_row {
+            Row::UnderBust => "under-bust",
+            _ => "bust",
+        },
         st.reduction[2] * s * 100.,
+        match hip_row {
+            Row::HighMidHip => "mid-hip",
+            _ => "hip",
+        },
         count,
     ));
+    if let Some(what) = st.not_built {
+        d.notes.push(format!("Not built: {what}"));
+    }
     if reduction > 0. {
         d.notes.push(format!(
             "The avatar does not compress: to see the fit, reshape it to a {:.0} cm waist and \
@@ -537,22 +1061,15 @@ pub(super) fn draft(
     Ok(())
 }
 
-/// A chain of a piece's segments named `names`, in the piece's own outline order: a mirrored
-/// gore runs its edges the other way round, and a seam's direction is read from where its
-/// chain's ends lie.
-fn chain_in_order(d: &Draft, piece: &str, names: &[&str; 4]) -> Vec<(String, String)> {
+/// A chain of a piece's segments named `names` (those the piece has: a gore whose top or
+/// bottom lies inside its rows lacks a corner's segment), in the piece's own outline order:
+/// a mirrored gore runs its edges the other way round, and a seam's direction is read from
+/// where its chain's ends lie.
+fn chain_in_order(d: &Draft, piece: &str, names: &[&str]) -> Vec<(String, String)> {
     let outline = &d.piece(piece).outline;
     let mut chain: Vec<(usize, &str)> = names
         .iter()
-        .map(|e| {
-            (
-                outline
-                    .iter()
-                    .position(|s| s.name == *e)
-                    .unwrap_or_else(|| panic!("{piece} has {e}")),
-                *e,
-            )
-        })
+        .filter_map(|e| outline.iter().position(|s| s.name == *e).map(|i| (i, *e)))
         .collect();
     chain.sort_by_key(|(i, _)| *i);
     chain
@@ -561,13 +1078,12 @@ fn chain_in_order(d: &Draft, piece: &str, names: &[&str; 4]) -> Vec<(String, Str
         .collect()
 }
 
-/// Where each gore's middle lies along the waist line, between the back gore against the
+/// Where each gore's guide line lies along the waist line, between the back gore against the
 /// centre back and the front gore against the centre front: those two where their widths put
 /// them, the middle one (with an odd count) on the frame's centre line, the rest evenly
 /// between their neighbours' inner waist corners.
-fn centres(st: &Style, half: &[f64; 3], frame: f64, waist: &[f64]) -> Vec<f64> {
-    let n = st.gores;
-    let w = |k: usize| waist[k] * half[1];
+fn centres(n: usize, half_waist: f64, frame: f64, waist: &[f64]) -> Vec<f64> {
+    let w = |k: usize| waist[k] * half_waist;
     let mut c = vec![0.; n];
     c[0] = w(0) / 2.;
     c[n - 1] = frame - w(n - 1) / 2.;
@@ -646,13 +1162,18 @@ fn wrap(
         .collect();
     // Where the ring starts, behind the back: a clearance, and more as it deepens.
     let back_of = |b: f64| k - CLEARANCE - BACK_SHEAR * b;
-    let clear = |a: f64, b: f64| {
+    let height = (top - bottom).max(0.1);
+    // A ring may flare toward the hem (a negative taper, growing by `flare` over the corset's
+    // height): the arms allow it no wider at the top, and a skirt reaching the thighs needs
+    // more room below them than the legs, spread in the A-pose, leave a plain ring.
+    let taper_for = |a: f64, flare: f64| (flare > 0.).then_some(-(flare / (a * height)));
+    let clear = |a: f64, b: f64, flare: f64| {
         let wr = PanelWrap {
             axis_x_m: 0.,
             radius_m: -b,
             max_angle_degrees: 180.,
             half_width_m: Some(a),
-            taper_per_m: None,
+            taper_per_m: taper_for(a, flare),
         };
         let back = back_of(b);
         samples.iter().all(|(o, pts)| {
@@ -665,22 +1186,70 @@ fn wrap(
         })
     };
     let mut found = None;
-    'rings: for j in 0..=((a_max - a0) / 0.005) as usize {
-        let a = a0 + 0.005 * j as f64;
-        let mut b = (f - k) / 2. + 2. * CLEARANCE;
-        while b <= 0.6 {
-            if clear(a, b) {
-                found = Some((a, b));
-                break 'rings;
+    'rings: for flare in [0., 0.03, 0.06, 0.09] {
+        for j in 0..=((a_max - a0) / 0.005) as usize {
+            let a = a0 + 0.005 * j as f64;
+            let mut b = (f - k) / 2. + 2. * CLEARANCE;
+            while b <= 0.6 {
+                if clear(a, b, flare) {
+                    found = Some((a, b, flare));
+                    break 'rings;
+                }
+                b += 0.005;
             }
-            b += 0.005;
         }
     }
-    let Some((a, b)) = found else {
+    let Some((a, b, flare)) = found else {
+        // The ring that came closest to clearing the body, and where it still met it: for
+        // the error.
+        let mut best: Option<(f64, f64, f64, DVec3)> = None;
+        for j in 0..=((a_max - a0) / 0.005) as usize {
+            let a = a0 + 0.005 * j as f64;
+            let mut b = (f - k) / 2. + 2. * CLEARANCE;
+            while b <= 0.6 {
+                let wr = PanelWrap {
+                    axis_x_m: 0.,
+                    radius_m: -b,
+                    max_angle_degrees: 180.,
+                    half_width_m: Some(a),
+                    taper_per_m: None,
+                };
+                let back = back_of(b);
+                let mut worst = (f64::INFINITY, DVec3::ZERO);
+                for (o, pts) in &samples {
+                    for q in pts {
+                        let bent = wr.bend(DVec3::new(q.x, -q.y, 0.));
+                        let world = DVec3::new(bent.x, o.y + bent.y, back + bent.z);
+                        let d = near
+                            .iter()
+                            .map(|n| n.distance(world))
+                            .fold(f64::INFINITY, f64::min);
+                        if d < worst.0 {
+                            worst = (d, world);
+                        }
+                    }
+                }
+                if best.as_ref().is_none_or(|(d, ..)| worst.0 > *d) {
+                    best = Some((worst.0, a, b, worst.1));
+                }
+                b += 0.01;
+            }
+        }
+        let (d, a, b, at) = best.unwrap_or((0., a0, 0., DVec3::ZERO));
         return Err(format!(
             "The corset's gores could not be started clear of this avatar's torso inside \
-             its arms (the ring would be {:.0} cm wide at most)",
-            a_max * 2. * 100.
+             its arms (the ring would be {:.0} cm wide at most, from {:.0} cm up to {:.0} cm; \
+             a ring {:.0} cm wide and {:.0} cm deep came closest, within {:.0} mm of the body \
+             at x {:.0} y {:.0} z {:.0} cm)",
+            a_max * 2. * 100.,
+            lo * 100.,
+            hi * 100.,
+            a * 2. * 100.,
+            b * 2. * 100.,
+            d * 1000.,
+            at.x * 100.,
+            at.y * 100.,
+            at.z * 100.
         ));
     };
     for p in d.pieces.iter_mut() {
@@ -701,10 +1270,13 @@ fn wrap(
             _ => (0, false),
         };
         let g = LAYER_GAP * (rings[k] + usize::from(left)) as f64;
-        // Deeper, not wider: the gores overlap at the back and the side, where the ring's
-        // surface faces front and back, and the arm beside the top corners leaves no width to
-        // spare. The left half starts a ring of its own, so the halves meet apart at the
-        // centre front and centre back.
+        // Gores that overlap in the flat start on rings a gap apart. An outer ring is deeper
+        // than the base ring all the way down, and as wide as it at the top, where the arm
+        // hangs beside the top corners and leaves no width to spare, growing wider by the gap
+        // toward the hem (a negative taper): two ellipses as wide as each other touch at the
+        // sides, and a gore sheared about its guide line, as the 1830's third is, overlaps
+        // its neighbours there. The left half starts a ring of its own, so the halves meet
+        // apart at the centre front and centre back.
         p.origin.z = back_of(b) - g;
         d.wraps.push((
             p.id.clone(),
@@ -713,7 +1285,7 @@ fn wrap(
                 radius_m: -(b + g),
                 max_angle_degrees: 180.,
                 half_width_m: Some(a),
-                taper_per_m: None,
+                taper_per_m: taper_for(a, flare + g),
             },
         ));
     }

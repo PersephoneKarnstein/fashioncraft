@@ -471,7 +471,9 @@ pub struct PanelWrap {
     pub half_width_m: Option<f64>,
     /// A cone rather than a cylinder: the fraction of its radius (and half width) the section
     /// loses per metre down the panel (local −y), about the same axis, so a sleeve narrows from
-    /// its cap toward the wrist round the arm; absent for none. Clamped to keep a tenth of it.
+    /// its cap toward the wrist round the arm; negative, the section grows down the panel (a
+    /// corset's outer start rings widen toward the hips, clear of the arms above); absent for
+    /// none. Clamped to keep between a tenth and ten times it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taper_per_m: Option<f64>,
 }
@@ -492,9 +494,9 @@ impl PanelWrap {
         }
         if self
             .taper_per_m
-            .is_some_and(|k| !k.is_finite() || !(0.0..=10.0).contains(&k))
+            .is_some_and(|k| !k.is_finite() || !(-10.0..=10.0).contains(&k))
         {
-            return Err("A panel wrap's taper must be between 0 and 10 per metre".into());
+            return Err("A panel wrap's taper must be between -10 and 10 per metre".into());
         }
         Ok(())
     }
@@ -502,7 +504,7 @@ impl PanelWrap {
     /// How much of its radius the section keeps at local `y` (down the panel is −y).
     fn taper_scale(&self, y: f64) -> f64 {
         self.taper_per_m
-            .map_or(1., |k| (1. + k * y.min(0.)).clamp(0.1, 1.))
+            .map_or(1., |k| (1. + k * y.min(0.)).clamp(0.1, 10.))
     }
 
     /// Bend a local point `(u, −v, 0)` around the wrap axis.
