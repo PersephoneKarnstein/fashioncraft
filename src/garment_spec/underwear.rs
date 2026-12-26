@@ -114,6 +114,13 @@ pub(super) fn draft(
             }
             bralette(d, body, vertices, e)?;
         }
+        UnderwearStyle::Bra => {
+            if spec.pouch.is_some() || spec.leg_cut.is_some() {
+                d.notes
+                    .push("A bra has no pouch or leg openings: pouch and leg_cut left out".into());
+            }
+            super::lingerie::bra(d, spec, body, vertices, e)?;
+        }
         UnderwearStyle::Bikini => {
             bralette(d, body, vertices, e)?;
             bottom(
@@ -194,25 +201,30 @@ pub(super) fn samples_at(outline: &[Seg], step: f64) -> Vec<DVec2> {
 /// Pieces that start wrapped together half round the body, front and back, between heights
 /// `lo` and `hi` (world). `side` is how far the body reaches to either side there (arms left
 /// out) when the avatar's vertices are unknown or as the limit of what counts as its trunk.
-struct Wrap<'a> {
-    front: &'a [&'a str],
-    back: &'a [&'a str],
-    lo: f64,
-    hi: f64,
+pub(super) struct Wrap<'a> {
+    pub(super) front: &'a [&'a str],
+    pub(super) back: &'a [&'a str],
+    pub(super) lo: f64,
+    pub(super) hi: f64,
     /// Only vertices within this distance of the centre line count as the body's trunk (the
     /// hands and arms beyond it are left out of the wrap's width).
-    trunk: f64,
+    pub(super) trunk: f64,
     /// The trunk's half width without vertices.
-    side: f64,
+    pub(super) side: f64,
     /// Heights (world) between which the front starts clear of a groin bulge too.
-    bulge: Option<[f64; 2]>,
+    pub(super) bulge: Option<[f64; 2]>,
 }
 
 /// Bends each piece of `w` round the body: front and back on half an elliptical cylinder each
 /// about the centre line, meeting at the sides; each half deepened until a quarter of it is
 /// longer than its pieces' half widths and every point of them starts [`CLEARANCE`] clear of
 /// the avatar's vertices (and of a groin bulge in front).
-fn wrap(d: &mut Draft, body: &Body, vertices: Option<&[DVec3]>, w: &Wrap) -> Result<(), String> {
+pub(super) fn wrap(
+    d: &mut Draft,
+    body: &Body,
+    vertices: Option<&[DVec3]>,
+    w: &Wrap,
+) -> Result<(), String> {
     let v = vertices.unwrap_or_default();
     let trunk: Vec<DVec3> = v
         .iter()
@@ -311,7 +323,7 @@ fn wrap(d: &mut Draft, body: &Body, vertices: Option<&[DVec3]>, w: &Wrap) -> Res
 
 /// The control points of a cubic from `a` to `b` bowed sideways by `bow` at its widest, toward
 /// +x when `toward` is positive, its widest point about `at` of the way along.
-fn bowed(a: DVec2, b: DVec2, toward: f64, bow: f64, at: f64) -> [DVec2; 2] {
+pub(super) fn bowed(a: DVec2, b: DVec2, toward: f64, bow: f64, at: f64) -> [DVec2; 2] {
     let ch = b - a;
     let mut n = DVec2::new(-ch.y, ch.x).normalize_or_zero();
     if n.x * toward < 0. {

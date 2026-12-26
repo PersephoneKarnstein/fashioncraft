@@ -200,8 +200,12 @@ fn styles_named_as_the_kind_fill_in_underwear_fields() {
         ("panties", UnderwearStyle::Briefs, Some(Pouch::Flat)),
         ("bikini_bottom", UnderwearStyle::Briefs, Some(Pouch::Flat)),
         ("bralette", UnderwearStyle::Bralette, None),
-        ("bra", UnderwearStyle::Bralette, None),
         ("bikini_top", UnderwearStyle::Bralette, None),
+        // The underwired bra (tests/garment_spec_lingerie.rs), no longer a word for the bralette.
+        ("bra", UnderwearStyle::Bra, None),
+        ("strapless_bra", UnderwearStyle::Bra, None),
+        ("long_line_bra", UnderwearStyle::Bra, None),
+        ("bustier", UnderwearStyle::Bra, None),
         ("bikini", UnderwearStyle::Bikini, Some(Pouch::Flat)),
         ("underwear_set", UnderwearStyle::Bikini, Some(Pouch::Flat)),
         ("underwear", UnderwearStyle::Briefs, Some(Pouch::Flat)),

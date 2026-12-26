@@ -16,7 +16,7 @@ Every field is optional; a spec says only what it knows.
 
 | Field | Values | Default |
 |---|---|---|
-| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bra`, `bikini_top`, `bikini`, `underwear_set`), `polo` (`polo_shirt`, `shirt`, `button_up`), `corset` (`stays`, `pair_of_bodies`; `1860` and `closed_front` name its block: see [Corsets](#corsets-25-december-2026)) | `dress` |
+| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bikini_top`, `bikini`, `underwear_set`, `bra`, `strapless_bra`, `long_line_bra`), `polo` (`polo_shirt`, `shirt`, `button_up`), `corset` (`stays`, `pair_of_bodies`; `1860` and `closed_front` name its block: see [Corsets](#corsets-25-december-2026)) | `dress` |
 | `silhouette` | `fitted` (close, straight skirt), `a_line`, `fit_and_flare` (full skirt), `shift` (loose) | `a_line` |
 | `length` | tops: `crop`, `waist`, `hip`; dresses and skirts: `mini`, `knee`, `midi`, `ankle`, `floor` | `hip` for tops, `knee` otherwise |
 | `length_cm` | instead of `length`: the skirt from the waist down, or a top from the shoulder | |
@@ -44,7 +44,8 @@ Every field is optional; a spec says only what it knows.
 | `placket` | polos: `{depth_cm, width_cm, buttons}` | 13 cm (scaled), 3 cm, 2 buttons; buttoned to the hem: 3.5 cm, a button about every 9 cm |
 | `tipping_stripes` | polos: 1 to 3 `{color_rgb, width_mm, offset_mm}`, 8 to 15 mm wide, 0 to 30 mm in from the collar's and cuffs' outer edge; at the edge or 8 mm or more in from it, and 8 mm or more apart | none |
 | `pockets` | `none`, `patch`, `cargo` (see below); jackets: `welt` | `none` |
-| `underwear` | which underwear `kind: underwear` is: `boxer_briefs`, `briefs`, `bralette`, `bikini` (see below) | `briefs` |
+| `underwear` | which underwear `kind: underwear` is: `boxer_briefs`, `briefs`, `bralette`, `bikini`, `bra` (see below and [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `briefs` |
+| `bra` | which underwired bra `underwear: bra` is: `full`, `strapless`, `long_line` | `full` |
 | `pouch` | boxer briefs and briefs: `flat`, `contoured`, `full` | `contoured` for boxer briefs, `flat` for briefs |
 | `corset` | which historical block a `corset` is: `corset_1860` (an 1860 closed-front corset) | `corset_1860` |
 | `waist_reduction_cm` | a corset's waist taken in below the body's waist girth, 0 to 25 | the block's own reduction, 5 cm on a 1.75 m body |
@@ -73,7 +74,10 @@ canonical kind with those fields:
 | `underwear` | `underwear: briefs` unless given, `fabric: stretch`, `pouch` (`contoured` for boxer briefs, `flat` otherwise) |
 | `boxer_briefs`, `boxers`, `trunks` | `underwear`, `underwear: boxer_briefs`, `fabric: stretch`, `pouch: contoured` |
 | `briefs`, `panties`, `bikini_bottom` | `underwear`, `underwear: briefs`, `fabric: stretch`, `pouch: flat` |
-| `bralette`, `bra`, `bikini_top` | `underwear`, `underwear: bralette`, `fabric: stretch` |
+| `bralette`, `bikini_top` | `underwear`, `underwear: bralette`, `fabric: stretch` |
+| `bra`, `underwired_bra` | `underwear`, `underwear: bra`, `bra: full`, `fabric: stretch` |
+| `strapless_bra` | `underwear`, `underwear: bra`, `bra: strapless`, `fabric: stretch` |
+| `long_line_bra`, `longline_bra`, `bustier` | `underwear`, `underwear: bra`, `bra: long_line`, `fabric: stretch` |
 | `bikini`, `underwear_set` | `underwear`, `underwear: bikini`, `fabric: stretch`, `pouch: flat` |
 | `polo`, `polo_shirt` | `polo`, `collar: polo_rib`, `front_opening: placket`, `fabric: jersey`, `straps: short_sleeves`, `cuffs: rib` |
 | `shirt`, `button_up` | `polo`, `collar: shirt_collar`, `front_opening: single_breasted`, `fabric: cotton`, `straps: long_sleeves` |
@@ -1120,6 +1124,110 @@ tests now also drape from seeded starts fixed beforehand (seeds 1–8, uniform n
   the lapels and upper collar with the existing 10x stiffening settled them on all 34 starts but
   held more seams open and broke the blazer's guard, so it was not kept (`docs/handoff.md`).
 
+## Lingerie: the underwired bra (26 December 2026)
+
+`kind: bra` (`src/garment_spec/lingerie.rs`, reached through `kind: underwear` with
+`underwear: bra`) drafts an underwired bra from the avatar's own measurements, after the bra
+chapter of Pamela Powell's *Lingerie Design: A Complete Course* (Laurence King, 2016), re-expressed
+in original code: the book's constructions are followed in their principles and the geometry is
+drafted from the body; no text, table or figure of it is copied. Three blocks: `bra` (also
+`underwired_bra`; `bra: full`), `strapless_bra` (`bra: strapless`) and `long_line_bra`
+(`longline_bra`, `bustier`; `bra: long_line`). Each is cut from `stretch` unless `fabric` says
+otherwise, 6 % under the body's girths as the other underwear is.
+
+![The full bra's pieces as drafted for the 1.75 m mannequin](images/lingerie/bra.svg)
+
+![The full bra draped on the mannequin, from its left front
+](images/lingerie/bra-on-the-mannequin-three_quarter_left.png)
+
+**Sizing.** The book sizes the band from the underbust (the inch measure brought up to an even
+band size) and the cup from the bust less the underbust, an inch a cup from A, and takes the
+underwire those sizes wear: a size for each cup over a B, so a 34B, a 32C and a 36A share a wire.
+The avatars' torsos narrow smoothly from the bust to the waist with no crease to find, so the
+underbust is read 7.5 cm (at 1.75 m, scaled) under the bust line; the mannequin measures 85.9 cm
+over 75.1 cm and is cut a 34D on a 129 mm wire (the wire's inside diameter is the trade's rule of
+thumb, about 97 mm for a 30 wire and 4 mm more a size; the book's wire table is not reproduced).
+The summary says the size. Across the six-figure sweep the blocks run from a 32DD (80/62/84 at
+1.55 m) to a 48DD (124/104/130 at 1.90 m); the apple figure, whose bust stands 3.5 cm over its
+underbust, is a 44A.
+
+**The cup** is three pieces a side, drawn from the wire's circle (radius `r`) about the bust
+point, which lies 9 cm from the centre line at 1.75 m, further on a full bust, measured along the
+body's contour at the bust line by rays from the front:
+
+- `lower-front-cup` and `lower-side-cup`: the two quarters under the bust line, each spread half
+  the breast's width increase `w` along the bust line (`w` is a quarter of the bust less a quarter
+  of the underbust, the book's rule; 2.7 cm on the mannequin), their `centre` seams bowed out by
+  as much: two convex edges sewn together stand out as a dome, as the corsets' gores and the boxer
+  briefs' pouch do. Their `wire` arcs are the circle's own quarters.
+- `top-cup`: the two upper quarters, their centres `w` apart, joined across the apex (a notch
+  there matches the lower cups' centre seam); its `wire-bridge` edge rises 1.3 cm off the bust
+  line at the front and its `wire-side` arc runs up to the wire's tail at the side, 36° above the
+  bust line (the book's limit, beyond which the wire digs in). A strap tab 1.5 cm wide rises 2 cm
+  off the circle 55° above the bust line on the side quarter; the `neckline` slopes from the tab
+  down to the bridge, bowed out a tenth of its length, and the `armhole` scoops from the tab to
+  the tail. The strapless block rounds the top cup off instead: a neckline rising to a point near
+  the side quarter's top and falling to the tail.
+
+**The band** (`band-front`, symmetric about the centre front, and `band-back`, about the centre
+back) is built round the circle as the book builds it from the wire: the cups' circles are cut
+out of the front, the bridge between them (what the contour length to the bust point leaves of
+the wire's radius, kept between 1.2 and 3 cm: 2.2 cm on the mannequin) rising 1.3 cm over the
+bust line, the wings beside them level with the wire's tails, the quarter bust along the top out
+to the side seam and the quarter underbust along the bottom, which dips a centimetre under the
+wire and rises half a centimetre at the side seam and one at the centre front. The quarters are
+measured from the centre front with the bridge inside them (the book lays them out from the
+wire's circle and takes the knit's stretch off; here the knit's 6 % negative ease is the band's
+whole girth, so it grips as the briefs' waist does: a first draft with the bridge added on top
+of the quarters gave the knit its ease back, and the band sat a centimetre off the body with a
+percent of stretch). The back repeats
+the quarter bust and quarter underbust from the side seam to the centre back; its top edge runs
+level from the side seam to the strap seat (1.5 cm, centred where the straps fall) and curves down
+to the hooks, 5 cm up the centre back from the bottom. The hooks are not modelled: the back is one
+piece and closes. The long-line block runs both pieces down to the waist (or at least 4 cm under
+the wire on a figure whose waist lies no lower), the quarter girth there along the bottom, and
+its hooks 8 cm tall.
+
+**Straps** (the full block) are strips 1.5 cm wide laid flat over the avatar's shoulders, as the
+stays' are: as long as the path from the back seat up over the shoulder and down to the tab,
+measured on the avatar by rays, plus 2 cm, their ends sewn to the tab's top and the seat. They
+fall six tenths of the way along the shoulder from the neck, or over the tab when that is nearer.
+
+**Start.** The band starts bent half round the ribcage on the underwear's elliptical cylinder
+(front and back, 2 cm clear of the avatar); the cups start on concentric rings outside its front,
+the top cup and the lower front cup two layers (2.4 cm) out, the lower side cup, which overlaps
+the lower front cup across the apex when flat, a layer further, and the left cups a layer outside
+the right ones (the top cups, opened by `w`, reach past the bridge toward the centre front); the
+lower front cup starts 4 mm under the top cup, which shares its ring; every cup is checked 4 mm
+clear of the avatar's surface and pushed out a layer at a time if not.
+
+**Measured** (`tests/garment_spec_lingerie.rs`): the three blocks compile on the 1.75 m mannequin
+and on the mannequin reshaped to 161 cm with the pieces above (ten with straps, eight without),
+twenty seams (sixteen) each exactly as long on both sides and none eased, and start clear of the
+avatar; and they draft on the six figures of the corsets' sweep. Draped on the mannequin as the
+editor drapes (1/120 s, 24 iterations, friction 0.3, up to 2.5 s), the full bra closes every seam
+to 0.5 mm or less with no cloth in the body; its top cups rest centred 2.2 cm over the bust line
+and reach forward to the body's front, its straps' seams close to 0.6 mm. The strapless bra closes its seams to 0.9 mm but slides 22 cm
+down the torso, the long-line bra (seams 0.5 mm) 8 cm, to where the hips widen: held by nothing but
+the band's grip, on a rigid body whose girth narrows from the bust to the waist. The sliding
+diagnostic (`how_the_strapless_bra_slides`, `LINGERIE_FRICTION`) shows the band tight (2–6 % hoop
+stretch after it lands) and still sliding at friction 0.3, 0.5, 0.6 and 0.8, holding at 3; the
+three fabric–skin measurements the owner supplied (see [fabrics.md](fabrics.md#friction-against-the-skin-26-december-2026))
+put a knit on dry skin at 0.3–0.6, so no coefficient within evidence holds it. Why the solver's hold
+falls short of Coulomb's estimate (the drive down the taper over the friction is the taper's slope
+over μ, about 0.24 over 0.8 at worst) is open; the band rests 8–12 mm off the surface while in
+contact. A stiffer band fabric (an elastic or powernet band, as a real one is) is the next thing to
+try.
+
+**Limits.** The strapless and long-line blocks slide on the rigid mannequin (above). The cup is
+drafted for a body whose breast the wire's circle fits: the avatars are rigid, so the cup lies on
+the chest's shape rather than lifting it, and the dome the lower cups give stands or folds as the
+knit settles. Underwires, hooks, elastic edges, padding, power bars,
+collars, the bridge's stabiliser and the fabric's stretch direction are not modelled; the band's
+girths are the knit's 6 % under the body, not the book's stretch deductions. The soft cup, demi,
+balconette, triangle, bullet and sports blocks, the partial band and the slips, briefs and
+foundations of the other chapters are not built yet.
+
 ## Underwear and swimwear
 
 `kind: underwear` (or one of its words, see the style table above) builds boxer briefs, briefs,
@@ -1296,6 +1404,7 @@ below were read for ideas; no code or data was copied from any of them.
 | [ChatGarment](https://github.com/biansy000/ChatGarment) | Apache-2.0 (code); weights and data state none | Ideas only: a vision-language model fills a structured garment description that a program then builds and simulates. |
 | [FreeSewing](https://github.com/freesewing/freesewing) | MIT | For the dresses: nothing; its blocks (Bella for darts, Diana for a draped neck) were read about but their drafting code was not read. For underwear (`underwear.rs`): the part structure and proportions of `bruce` (boxer briefs: pouch, insets, gusset), `uma` and `umbra` (briefs with a gusset; umbra's bulge) and `bee` (a bikini top's cups), read in their MIT source and re-expressed; no code, SVG or pattern file copied. |
 | Mandy Barrington, *Stays and Corsets: Historical Patterns Translated for the Modern Body* (Focal Press, 2016) and *Stays and Corsets Volume 2* (Routledge, 2019) | All rights reserved (books, not code) | For the corset: the drafting *method* (gores measured against girths taken in, laid out as wedges from the centre back to the centre front, edges equalised by transferred measurements, the back laced and the front closed by a busk) and the 1860 block's proportions, read as shares of the girth; re-expressed in original code. No text, table, figure or photograph reproduced. |
+| Pamela Powell, *Lingerie Design: A Complete Course* (Laurence King, 2016) | All rights reserved (a book, not code) | For the bra (`lingerie.rs`): the drafting *method* (the band and cup sized from the underbust and the bust, the wire chosen by them, the lower cup drawn from the wire's circle and spread by the breast's width increase, the band built round the circle with a bridge, the quarter bust and quarter underbust to the side seam and the centre back, the back's top curving down to the hooks), re-expressed in original code from the avatar's measurements; its size and wire tables are not reproduced, the wire's diameter is the trade's rule of thumb. No text, table, figure or photograph reproduced. |
 
 The drafting itself (blocks with ease, darts from the bust–waist difference, slash and spread for
 a cowl, ease-gathered seams for ruching) is textbook pattern making.

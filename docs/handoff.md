@@ -1,5 +1,41 @@
 # Repository handoff
 
+## Lingerie: the underwired bra (`feature/corset`) — 26 December 2026
+
+`kind: bra` (`strapless_bra`, `long_line_bra`; `kind: underwear` with `underwear: bra` and the
+`bra` field) drafts an underwired bra after the bra chapter of Powell's *Lingerie Design* (2016),
+built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is measured in
+[garment-spec.md](garment-spec.md#lingerie-the-underwired-bra-26-december-2026).
+
+- **What changed:** a bra engine (band and cup sized from the underbust and the bust, the wire from
+  them, three-piece cups drawn from the wire's circle, the band built round it with a bridge, straps
+  over the shoulders as the stays'), `UnderwearStyle::Bra` and `BraStyle` (`full`, `strapless`,
+  `long_line`), the kind word `bra` now the underwired bra (it was an alias of `bralette`; `bralette`
+  and `bikini_top` still build the bralette), the underwear wrap, its `Wrap` and `bowed` shared with
+  the new module, the cups started on concentric rings outside the band's front.
+- **Measured:** see the garment-spec section. The full bra holds on the mannequin (seams under
+  1 mm, cups over the bust). The strapless and long-line blocks slide down the mannequin's taper
+  under the bust (22 cm and 8 cm in 2.5 s, seams closed to a millimetre): held by nothing but the band's grip on a rigid body. A diagnostic
+  (`how_the_strapless_bra_slides`, `LINGERIE_FRICTION`) shows the band tight (2–6 % hoop stretch)
+  and still sliding at friction 0.3 to 0.8, holding at 3; the owner's three fabric–skin friction
+  papers (summarised in [fabrics.md](fabrics.md#friction-against-the-skin-26-december-2026)) put a
+  knit on dry skin at 0.3–0.6, so a coefficient alone will not hold it. Open: why the solver's hold
+  falls short of Coulomb's slope-over-μ estimate on this taper (the band sits 8–12 mm off the
+  surface while "in contact"); a stiffer band fabric (elastic, powernet) is the next thing to try.
+- **Tried and not kept:** the bridge added on top of the quarter girths (the book's layout from the
+  wire's circle): it gave the knit its 6 % ease back, and the band sat a centimetre off the body at a
+  percent of stretch; the underbust as the narrowest girth under the bust (it found the waist on
+  these avatars: no ribcage crease), now read 7.5 cm under the bust line; the bust point as the
+  contour's most forward point (the mannequin's chest is flattest at the centre), now the bodice
+  blocks' 9 cm scaled by the bust.
+- **Known limits:** the strapless blocks' slide above; underwires, hooks, elastic edges, padding and
+  stretch direction not modelled; the soft, demi, triangle and sports cups, the partial band and the
+  book's other chapters (briefs family, slips, teddies, petticoats, foundations) not built yet. Next:
+  those chapters, then the two tailoring books.
+- **Tests:** `tests/garment_spec_lingerie.rs` (compile on both avatars, six-figure sweep, drape on
+  the mannequin; `write_every_bra` regenerates `docs/images/lingerie/`, `how_the_strapless_bra_slides`
+  prints the slide by friction). The assistant's catalogue test now prints its sizes.
+
 ## Stays: eight bodice-cut blocks of 1598–1793 (`feature/corset`) — 26 December 2026
 
 `kind: corset` drafts eighteen blocks: the eight stays and corset bodices of both volumes
