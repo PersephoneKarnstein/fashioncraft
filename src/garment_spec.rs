@@ -325,6 +325,31 @@ pub enum BraStyle {
     LongLine,
 }
 
+/// Which brief a [`UnderwearStyle::Briefs`] is: the brief family of Powell's *Lingerie
+/// Design*, on the briefs block (see `lingerie.rs`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BriefStyle {
+    /// The low-rise brief (the waist 45 % of the way from the hip to the waist), the block's
+    /// own and the default; its leg openings as `leg_cut` says.
+    #[default]
+    Hipster,
+    /// The basic brief at the natural waist, its leg openings low.
+    Classic,
+    /// The bikini brief: the waist 10 cm under the natural waist, high-cut legs.
+    Bikini,
+    /// The thong: the waist 4 cm under the natural waist, side seams 2.5 cm long and the back
+    /// a V-shaped strip to the crotch.
+    Thong,
+    /// The tanga (G-string): as the thong, with a T-shaped back, a strip of the crotch's width
+    /// up to the waist.
+    Tanga,
+    /// Boy shorts: legs 3 cm below the crotch, low on the hip, an elastic waist.
+    BoyShorts,
+    /// French knickers (tap pants): boy shorts flared at the hem, at the natural waist.
+    FrenchKnickers,
+}
+
 /// How the front of boxer briefs or briefs takes the groin's shape.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -717,6 +742,10 @@ pub struct GarmentSpec {
     /// Which underwired bra `underwear: bra` is: full (the default), strapless or long_line.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bra: Option<BraStyle>,
+    /// Which brief `underwear: briefs` is: hipster (the default), classic, bikini, thong,
+    /// tanga, boy_shorts or french_knickers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brief: Option<BriefStyle>,
     /// A polo's placket (or a shirt's buttoned front): depth, width and buttons.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub placket: Option<PlacketSpec>,
@@ -930,6 +959,58 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
             "underwear",
             vec![("underwear", "bralette"), ("fabric", "stretch")],
         ),
+        "thong" | "brazilian" => (
+            "underwear",
+            vec![
+                ("underwear", "briefs"),
+                ("fabric", "stretch"),
+                ("pouch", "flat"),
+                ("brief", "thong"),
+            ],
+        ),
+        "tanga" | "g_string" => (
+            "underwear",
+            vec![
+                ("underwear", "briefs"),
+                ("fabric", "stretch"),
+                ("pouch", "flat"),
+                ("brief", "tanga"),
+            ],
+        ),
+        "boy_shorts" | "boyshorts" => (
+            "underwear",
+            vec![
+                ("underwear", "briefs"),
+                ("fabric", "stretch"),
+                ("pouch", "flat"),
+                ("brief", "boy_shorts"),
+            ],
+        ),
+        "french_knickers" | "tap_pants" => (
+            "underwear",
+            vec![
+                ("underwear", "briefs"),
+                ("fabric", "stretch"),
+                ("pouch", "flat"),
+                ("brief", "french_knickers"),
+            ],
+        ),
+        "hipster" | "bikini_brief" | "classic_brief" => (
+            "underwear",
+            vec![
+                ("underwear", "briefs"),
+                ("fabric", "stretch"),
+                ("pouch", "flat"),
+                (
+                    "brief",
+                    match word.as_str() {
+                        "hipster" => "hipster",
+                        "bikini_brief" => "bikini",
+                        _ => "classic",
+                    },
+                ),
+            ],
+        ),
         "bra" | "underwired_bra" => (
             "underwear",
             vec![("underwear", "bra"), ("fabric", "stretch"), ("bra", "full")],
@@ -991,7 +1072,7 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
 /// tool's).
 pub fn schema_properties() -> Value {
     json!({
-        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875"], "description": "corset (stays): historical, the block in corset. polo (polo_shirt): a knit polo with set-in sleeves, a ribbed collar folded at its roll line (collar polo_rib) and a buttoned placket (front_opening placket), short sleeves and jersey unless given; shirt (button_up): the same block with a two-piece shirt collar (stand and fall) buttoned all down the front (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom: leg_cut low, classic or high), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (underwired; field bra). bodysuit: a close one-piece from the shoulders to the crotch, legs bare (bodysuits, gymnastics and dance leotards, one-piece swimsuits); cut from stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber (cropped, zip, ribbed neck band, cuffs and hem), hoodie (hood, ribbed cuffs and hem, jersey), coat (knee length, zip), blazer (hip length unless given, single_breasted with notched lapels, welt pockets, wool), trench (knee length, double_breasted with notched lapels, belt, welt pockets, cotton) and peacoat (hip length, double_breasted with notched lapels, wool) fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
+        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875"], "description": "corset (stays): historical, the block in corset. polo (polo_shirt): a knit polo with set-in sleeves, a ribbed collar folded at its roll line (collar polo_rib) and a buttoned placket (front_opening placket), short sleeves and jersey unless given; shirt (button_up): the same block with a two-piece shirt collar (stand and fall) buttoned all down the front (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (underwired; field bra). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, one-piece swimsuits); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber (cropped, zip, ribbed neck band, cuffs and hem), hoodie (hood, ribbed cuffs and hem, jersey), coat (knee length, zip), blazer (hip length unless given, single_breasted with notched lapels, welt pockets, wool), trench (knee length, double_breasted with notched lapels, belt, welt pockets, cotton) and peacoat (hip length, double_breasted with notched lapels, wool) fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
         "silhouette": {"type": "string", "enum": ["fitted", "a_line", "fit_and_flare", "shift"], "description": "fitted: close, straight skirt; a_line (default); fit_and_flare: full skirt; shift: loose"},
         "length": {"type": "string", "enum": ["crop", "waist", "hip", "mini", "knee", "midi", "ankle", "floor"], "description": "crop/waist/hip for tops and jackets (hip by default); knee by default for dresses and skirts; trousers: mini (shorts), knee, midi or ankle (default)"},
         "length_cm": {"type": "number", "description": "Instead of length: the skirt or trousers from the waist down, or a top, jacket or cape from the shoulder"},
@@ -1014,7 +1095,7 @@ pub fn schema_properties() -> Value {
         "closure": {"type": "string", "enum": ["none", "back_zip", "side_zip", "front_buttons"]},
         "fabric": {"type": "string", "description": "cotton, jersey, wool, denim, leather, silk, linen, nylon, stretch; satin, charmeuse, chiffon or crepe are cut from silk"},
         "color_rgb": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3},
-        "leg_cut": {"type": "string", "enum": ["low", "classic", "high"], "description": "A bodysuit's leg openings at the side: classic (default) at the hip, high toward the waist, low toward the crotch"},
+        "leg_cut": {"type": "string", "enum": ["low", "classic", "high"], "description": "Leg openings at the side: classic (hip), high (toward the waist), low (toward the crotch)"},
         "style_cuts": {
             "type": "array",
             "maxItems": style::MAX_CUTS,
@@ -1047,6 +1128,7 @@ pub fn schema_properties() -> Value {
         "pockets": {"type": "string", "enum": ["none", "patch", "cargo", "welt"], "description": "patch: on a jacket's fronts or the trousers' back; cargo: larger, on a jacket's fronts or over the trousers' thighs; welt: a narrow welt on each of a jacket's or coat's lower fronts"},
         "underwear": {"type": "string", "enum": ["boxer_briefs", "briefs", "bralette", "bikini", "bra"], "description": "Which underwear (briefs by default); the kind's own words set it"},
         "bra": {"type": "string", "enum": ["full", "strapless", "long_line"], "description": "full, strapless or long_line"},
+        "brief": {"type": "string", "enum": ["hipster", "classic", "bikini", "thong", "tanga", "boy_shorts", "french_knickers"], "description": "The brief's cut"},
         "pouch": {"type": "string", "enum": ["flat", "contoured", "full"], "description": "Boxer briefs and briefs: flat (a plain front), contoured (a pouch set in along curved seams; boxer briefs' default) or full (more room)"},
         "corset": {"type": "string", "enum": ["corset_1860", "corset_1830", "corset_1890_riding", "corset_1890_wasp", "corset_1890_black", "corset_1890_bridal", "corset_1905_plunge", "corset_1915_skirted", "corset_1820", "corset_1875", "stays_1598", "stays_1680", "stays_1735", "stays_1760_brocade", "stays_1760_strapless", "stays_1776", "stays_1785", "stays_1793"], "description": "The block: corset_1860 (the default), corset_1830, corset_1890_riding, corset_1890_wasp, corset_1890_black, corset_1890_bridal, corset_1905_plunge, corset_1915_skirted, corset_1820 and corset_1875 (gusseted); stays with straps and tabs: stays_1598, stays_1680, stays_1735 (a stomacher), stays_1760_brocade, stays_1760_strapless, stays_1776, stays_1785, stays_1793"},
         "waist_reduction_cm": {"type": "number", "minimum": 0, "maximum": 25, "description": "Corsets: cm taken in at the waist (5 by default; 0 cuts it to the body's own girths)"}
@@ -1875,6 +1957,7 @@ pub fn compile(
         (spec.underwear.is_some(), "underwear"),
         (spec.pouch.is_some(), "pouch"),
         (spec.bra.is_some(), "bra"),
+        (spec.brief.is_some(), "brief"),
     ] {
         if given && spec.kind != Kind::Underwear {
             return Err(format!(

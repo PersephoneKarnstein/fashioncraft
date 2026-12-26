@@ -46,6 +46,7 @@ Every field is optional; a spec says only what it knows.
 | `pockets` | `none`, `patch`, `cargo` (see below); jackets: `welt` | `none` |
 | `underwear` | which underwear `kind: underwear` is: `boxer_briefs`, `briefs`, `bralette`, `bikini`, `bra` (see below and [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `briefs` |
 | `bra` | which underwired bra `underwear: bra` is: `full`, `strapless`, `long_line` | `full` |
+| `brief` | which brief `underwear: briefs` is: `hipster`, `classic`, `bikini`, `thong`, `tanga`, `boy_shorts`, `french_knickers` (see [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `hipster` |
 | `pouch` | boxer briefs and briefs: `flat`, `contoured`, `full` | `contoured` for boxer briefs, `flat` for briefs |
 | `corset` | which historical block a `corset` is: `corset_1860` (an 1860 closed-front corset) | `corset_1860` |
 | `waist_reduction_cm` | a corset's waist taken in below the body's waist girth, 0 to 25 | the block's own reduction, 5 cm on a 1.75 m body |
@@ -78,6 +79,11 @@ canonical kind with those fields:
 | `bra`, `underwired_bra` | `underwear`, `underwear: bra`, `bra: full`, `fabric: stretch` |
 | `strapless_bra` | `underwear`, `underwear: bra`, `bra: strapless`, `fabric: stretch` |
 | `long_line_bra`, `longline_bra`, `bustier` | `underwear`, `underwear: bra`, `bra: long_line`, `fabric: stretch` |
+| `thong`, `brazilian` | `underwear`, `underwear: briefs`, `brief: thong`, `fabric: stretch`, `pouch: flat` |
+| `tanga`, `g_string` | `underwear`, `underwear: briefs`, `brief: tanga`, `fabric: stretch`, `pouch: flat` |
+| `boy_shorts`, `boyshorts` | `underwear`, `underwear: briefs`, `brief: boy_shorts`, `fabric: stretch`, `pouch: flat` |
+| `french_knickers`, `tap_pants` | `underwear`, `underwear: briefs`, `brief: french_knickers`, `fabric: stretch`, `pouch: flat` |
+| `hipster`, `bikini_brief`, `classic_brief` | `underwear`, `underwear: briefs`, `brief: hipster` / `bikini` / `classic`, `fabric: stretch`, `pouch: flat` |
 | `bikini`, `underwear_set` | `underwear`, `underwear: bikini`, `fabric: stretch`, `pouch: flat` |
 | `polo`, `polo_shirt` | `polo`, `collar: polo_rib`, `front_opening: placket`, `fabric: jersey`, `straps: short_sleeves`, `cuffs: rib` |
 | `shirt`, `button_up` | `polo`, `collar: shirt_collar`, `front_opening: single_breasted`, `fabric: cotton`, `straps: long_sleeves` |
@@ -1219,14 +1225,51 @@ over μ, about 0.24 over 0.8 at worst) is open; the band rests 8–12 mm off the
 contact. A stiffer band fabric (an elastic or powernet band, as a real one is) is the next thing to
 try.
 
-**Limits.** The strapless and long-line blocks slide on the rigid mannequin (above). The cup is
+### The brief family
+
+`underwear: briefs` with `brief` (or the words `thong`, `tanga`, `boy_shorts`, `french_knickers`,
+`hipster`, `bikini_brief`, `classic_brief`) cuts the briefs block (`underwear.rs`, `bottom`) to the
+brief family of the book's second chapter, re-expressed on the block's own grid (the gusset, the
+side seams, the leg curves scooped in front and fuller behind, the elliptical start) rather than
+the book's: the book draws each brief on a box of the crotch depth by half the hip, the waist and
+top-hip quarters marked on it, the crotch split a third to the front and two thirds to the back,
+and derives the family from that sloper by moving its waist, its leg curves and its back.
+
+- **Hipster** (the default, and what `briefs` built before): the waist 45 % of the way from the hip
+  to the natural waist, leg openings as `leg_cut` says (classic at the hip).
+- **Classic**: the basic brief at the natural waist (the body's girth there), low leg openings.
+- **Bikini**: the waist 10 cm (scaled) under the natural waist, high-cut leg openings.
+- **Thong**: the waist 4 cm under the natural waist, side seams 2.5 cm long, the front's leg edges
+  cut high to the gusset, and the back hollowed to a V: from the side seam's end its edge runs in
+  almost along the waist, then turns down to the gusset's width at the crotch.
+- **Tanga** (G-string): the same waist and side seams, the back a T: a band as deep as the side
+  seam and a strip of the gusset's width straight down to the crotch.
+- **Boy shorts**: the boxer-briefs block (side fronts with the fronts of the legs, a back with the
+  backs of the legs, the gusset, an interfaced elastic waistband) with the waist 60 % of the way up
+  from the hip and the legs 3.3 cm below the crotch.
+- **French knickers** (tap pants): boy shorts at the natural waist, the legs 5 cm below the crotch
+  and a third wider, as the book's slash-and-spread flares them.
+
+![The thong draped on the mannequin, from behind](images/lingerie/thong-on-the-mannequin-back.png)
+
+The thong's and tanga's backs hold, respectively, 56 % and 37 % of the hipster's back area on the
+mannequin (the test flattens the curved edges to measure them). All seven compile on both avatars
+and on the six figures of the sweep, sew cleanly and start clear. Draped on the mannequin as the editor drapes (up to 2.5 s), each
+closes its seams to 0.6 mm (the legged blocks' waistband seams to 2.2 mm) with no cloth in the
+body and rests within 2.5 cm of the waist it was drafted for (the gusset and the hips hold it; the
+tanga settles the most, 2.3 cm).
+
+**Limits.** The strapless and long-line blocks slide on the rigid mannequin (above). The briefs'
+elastic edges, the thong's string waist and the French knickers' gathers are not modelled: the
+waist is the knit's own edge, or an interfaced band on the legged blocks. The cup is
 drafted for a body whose breast the wire's circle fits: the avatars are rigid, so the cup lies on
 the chest's shape rather than lifting it, and the dome the lower cups give stands or folds as the
 knit settles. Underwires, hooks, elastic edges, padding, power bars,
 collars, the bridge's stabiliser and the fabric's stretch direction are not modelled; the band's
 girths are the knit's 6 % under the body, not the book's stretch deductions. The soft cup, demi,
-balconette, triangle, bullet and sports blocks, the partial band and the slips, briefs and
-foundations of the other chapters are not built yet.
+balconette, triangle, bullet and sports blocks, the partial band, the brief with added fullness,
+the retro thong, the body-shaper leggings, and the slips, teddies, petticoats and foundations of
+the other chapters are not built yet.
 
 ## Underwear and swimwear
 

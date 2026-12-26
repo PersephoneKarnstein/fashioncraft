@@ -1,6 +1,6 @@
 # Repository handoff
 
-## Lingerie: the underwired bra (`feature/corset`) — 26 December 2026
+## Lingerie: the underwired bra and the brief family (`feature/corset`) — 26 December 2026
 
 `kind: bra` (`strapless_bra`, `long_line_bra`; `kind: underwear` with `underwear: bra` and the
 `bra` field) drafts an underwired bra after the bra chapter of Powell's *Lingerie Design* (2016),
@@ -13,6 +13,11 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   `long_line`), the kind word `bra` now the underwired bra (it was an alias of `bralette`; `bralette`
   and `bikini_top` still build the bralette), the underwear wrap, its `Wrap` and `bowed` shared with
   the new module, the cups started on concentric rings outside the band's front.
+- **The brief family** (same day): `brief` on `underwear: briefs` (`BriefStyle`: hipster, the
+  old default; classic at the waist; bikini; thong with a hollowed V back; tanga with a T back;
+  boy shorts and French knickers on the boxer-briefs block) and the words that set it; the brief
+  test measures back areas with curved edges flattened, waist heights and hem widths. The
+  crate's `recursion_limit` is 256: the schema's `json!` literal recurses once per field.
 - **Measured:** see the garment-spec section. The full bra holds on the mannequin (seams under
   1 mm, cups over the bust). The strapless and long-line blocks slide down the mannequin's taper
   under the bust (22 cm and 8 cm in 2.5 s, seams closed to a millimetre): held by nothing but the band's grip on a rigid body. A diagnostic
@@ -30,11 +35,25 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   blocks' 9 cm scaled by the bust.
 - **Known limits:** the strapless blocks' slide above; underwires, hooks, elastic edges, padding and
   stretch direction not modelled; the soft, demi, triangle and sports cups, the partial band and the
-  book's other chapters (briefs family, slips, teddies, petticoats, foundations) not built yet. Next:
-  those chapters, then the two tailoring books.
-- **Tests:** `tests/garment_spec_lingerie.rs` (compile on both avatars, six-figure sweep, drape on
-  the mannequin; `write_every_bra` regenerates `docs/images/lingerie/`, `how_the_strapless_bra_slides`
-  prints the slide by friction). The assistant's catalogue test now prints its sizes.
+  book's other chapters (briefs family, slips, teddies, petticoats, foundations) not built yet.
+- **Next, from the seven books the owner supplied on 26 December 2026** (a representative sample,
+  not every pattern; texts extracted to the session scratchpad, Poulin OCR'd): the rest of Powell
+  (the brief family on a basic brief grid, the bias slip and camisole, the teddy, the half-slip,
+  the waspie and girdle on the corset engines); menswear from Aldrich's *Metric Pattern Cutting for
+  Menswear* (5th ed.) with Jungclaus's *Modern Men's Tailoring* and Poulin's *Tailoring Suits, the
+  Professional Way* (the classic suit jacket block with its two-piece sleeve, the waistcoat, the
+  classic trouser and shirt blocks, an overcoat); womenswear from Aldrich's *Metric Pattern Cutting
+  for Women's Wear* (6th ed.) and Armstrong's *Patternmaking for Fashion Design* (5th ed.) (the
+  fitted skirt block and its adaptations, the fitted trouser block, the tailored jacket, Armstrong's
+  strapless foundation and bias-cut dress); childrenswear from Aldrich's *Metric Pattern Cutting
+  for Children's Wear and Babywear* (4th ed.) and Armstrong's part II (the 'flat' body, trouser and
+  sleepsuit blocks and the classic bodice, sized by height: these need a child avatar, which the
+  mannequin's reshape only approximates); and Rustin's *How to Draft a Pattern* (2014) for its
+  made-to-measure adjustments by figure (broad, corpulent, swayed back, curved spine), read with
+  Aldrich's chapters on individual figures.
+- **Tests:** `tests/garment_spec_lingerie.rs` (bras and briefs: compile on both avatars, the
+  six-figure sweep, a drape on the mannequin; `write_every_lingerie_block` regenerates
+  `docs/images/lingerie/`, `how_the_strapless_bra_slides` prints the slide by friction). The assistant's catalogue test now prints its sizes.
 
 ## Stays: eight bodice-cut blocks of 1598–1793 (`feature/corset`) — 26 December 2026
 

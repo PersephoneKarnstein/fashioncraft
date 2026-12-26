@@ -166,6 +166,170 @@ const BRAS: [(&str, &str); 3] = [
     ("long_line_bra", "the long-line bra"),
 ];
 
+/// The brief family by the word that names each, and the pieces each is cut in.
+const BRIEFS: [(&str, &str, &[&str]); 7] = [
+    ("hipster", "the hipster", &["front", "back", "gusset"]),
+    (
+        "classic_brief",
+        "the classic brief",
+        &["front", "back", "gusset"],
+    ),
+    (
+        "bikini_brief",
+        "the bikini brief",
+        &["front", "back", "gusset"],
+    ),
+    ("thong", "the thong", &["front", "back", "gusset"]),
+    ("tanga", "the tanga", &["front", "back", "gusset"]),
+    (
+        "boy_shorts",
+        "boy shorts",
+        &[
+            "front-right",
+            "front-left",
+            "back",
+            "gusset",
+            "waistband-front",
+            "waistband-back",
+        ],
+    ),
+    (
+        "french_knickers",
+        "French knickers",
+        &[
+            "front-right",
+            "front-left",
+            "back",
+            "gusset",
+            "waistband-front",
+            "waistband-back",
+        ],
+    ),
+];
+
+/// Every brief of the family compiles on both avatars into its pieces, is sewn cleanly and
+/// starts clear; the thong's back (a V hollowed to the crotch) has less than two thirds of
+/// the hipster's area and the tanga's (a T) less than half, the bikini brief sits lower than the classic brief and the
+/// classic brief at the waist, and French knickers' hems are wider than boy shorts'.
+#[test]
+fn every_brief_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
+    for (name, avatar) in [("mannequin", mannequin()), ("petite", petite())] {
+        let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+        let mut back_area = std::collections::BTreeMap::new();
+        let mut waist_y = std::collections::BTreeMap::new();
+        let mut hem_width = std::collections::BTreeMap::new();
+        for (kind, label, pieces) in BRIEFS {
+            let what = format!("{label} on the {name}");
+            let c = build(&json!({"kind": kind}), &avatar);
+            let t = &c.template;
+            let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
+            for id in pieces {
+                assert!(ids.contains(id), "{what}: no {id} among {ids:?}");
+            }
+            sewn_cleanly(t, &what);
+            starts_clear(t, &avatar.0, &what);
+            let panel = |id: &str| t.panels.iter().find(|p| p.id == id).unwrap();
+            let poly = |id: &str| panel(id).polygon.as_ref().unwrap().points.clone();
+            // The outline's area with its curved edges flattened (the polygon's points are
+            // the edges' ends; a deep concave leg edge holds far less cloth than its chord).
+            let area = |id: &str| {
+                let poly = panel(id).polygon.as_ref().unwrap();
+                let n = poly.points.len();
+                let mut ring: Vec<glam::DVec2> = Vec::new();
+                for i in 0..n {
+                    let (a, b) = (poly.points[i], poly.points[(i + 1) % n]);
+                    match poly.curves.get(&poly.edges[i]) {
+                        Some([c1, c2]) => {
+                            for k in 0..16 {
+                                let t = k as f64 / 16.;
+                                let u = 1. - t;
+                                ring.push(
+                                    a * (u * u * u)
+                                        + *c1 * (3. * u * u * t)
+                                        + *c2 * (3. * u * t * t)
+                                        + b * (t * t * t),
+                                );
+                            }
+                        }
+                        None => ring.push(a),
+                    }
+                }
+                let m = ring.len();
+                (0..m)
+                    .map(|i| {
+                        let (a, b) = (ring[i], ring[(i + 1) % m]);
+                        a.x * b.y - b.x * a.y
+                    })
+                    .sum::<f64>()
+                    .abs()
+                    / 2.
+            };
+            back_area.insert(kind, area("back"));
+            // The waist line, world: the back panel's top edge.
+            let back = panel("back");
+            let top = poly("back")
+                .iter()
+                .map(|p| p.y)
+                .fold(f64::INFINITY, f64::min);
+            waist_y.insert(kind, back.placement.translation.y - top);
+            if pieces.contains(&"front-right") {
+                let fr = poly("front-right");
+                let hem = panel("front-right")
+                    .polygon
+                    .as_ref()
+                    .unwrap()
+                    .edges
+                    .iter()
+                    .position(|e| e == "hem")
+                    .unwrap();
+                hem_width.insert(kind, fr[hem].distance(fr[(hem + 1) % fr.len()]));
+            }
+            if std::env::var_os("LINGERIE_DEBUG").is_some() {
+                eprintln!("{what}: {}", c.summary);
+            }
+        }
+        let a = |k: &str| back_area[k];
+        eprintln!(
+            "{name}: backs, hipster {:.3} m², thong {:.3}, tanga {:.3}",
+            a("hipster"),
+            a("thong"),
+            a("tanga")
+        );
+        // The thong's back is a V from the waist to the crotch, the tanga's a T.
+        assert!(
+            a("thong") < 0.65 * a("hipster"),
+            "{name}: thong back {:.4} m²",
+            a("thong")
+        );
+        assert!(
+            a("tanga") < 0.5 * a("hipster"),
+            "{name}: tanga back {:.4} m²",
+            a("tanga")
+        );
+        let w = |k: &str| waist_y[k];
+        assert!(
+            w("classic_brief") > w("bikini_brief") + 0.05 && w("bikini_brief") > w("hipster"),
+            "{name}: waists classic {:.2} bikini {:.2} hipster {:.2} m",
+            w("classic_brief"),
+            w("bikini_brief"),
+            w("hipster")
+        );
+        // The back's top is the waist line plus the start's 8 cm lift and the back's 3 cm raise.
+        assert!(
+            (w("classic_brief") - 0.11 - body.waist_y).abs() < 0.03,
+            "{name}: the classic brief's waist at {:.2} m, the body's {:.2}",
+            w("classic_brief") - 0.11,
+            body.waist_y
+        );
+        assert!(
+            hem_width["french_knickers"] > 1.2 * hem_width["boy_shorts"],
+            "{name}: hems {:.3} and {:.3} m",
+            hem_width["french_knickers"],
+            hem_width["boy_shorts"]
+        );
+    }
+}
+
 /// Every bra block compiles on both avatars into the pieces the book's construction gives
 /// (three cup pieces a side, a front band and a back band, straps on the full bra), is sewn
 /// cleanly and starts clear, and its summary says the size it was cut to.
@@ -224,11 +388,11 @@ fn every_bra_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
     }
 }
 
-/// Every bra block drafts on figures across the size range: the smallest and largest of the
-/// corset tables at 1.55 and 1.90 m, a figure with no waist to speak of and one with wide
-/// hips. Each compiles, is sewn cleanly and starts clear of its avatar.
+/// Every bra and brief block drafts on figures across the size range: the smallest and
+/// largest of the corset tables at 1.55 and 1.90 m, a figure with no waist to speak of and
+/// one with wide hips. Each compiles, is sewn cleanly and starts clear of its avatar.
 #[test]
-fn every_bra_drafts_across_the_size_range() {
+fn every_lingerie_block_drafts_across_the_size_range() {
     let figures = [
         ("size 80/62/84 at 1.55 m", 1.55, 0.80, 0.62, 0.84),
         ("size 94/76/100 at 1.68 m", 1.68, 0.94, 0.76, 1.00),
@@ -248,7 +412,11 @@ fn every_bra_drafts_across_the_size_range() {
             eprintln!("{name}: the mannequin would not reshape to it");
             continue;
         };
-        for (kind, label) in BRAS {
+        let blocks = BRAS
+            .iter()
+            .map(|(k, l)| (*k, *l))
+            .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)));
+        for (kind, label) in blocks {
             if only.as_deref().is_some_and(|o| o != kind) {
                 continue;
             }
@@ -262,7 +430,7 @@ fn every_bra_drafts_across_the_size_range() {
             drafted += 1;
         }
     }
-    assert!(drafted >= 15, "{drafted} bras drafted across the figures");
+    assert!(drafted >= 50, "{drafted} blocks drafted across the figures");
 }
 
 fn drape(
@@ -300,13 +468,14 @@ fn drape(
     (garment, state)
 }
 
-/// Every bra block, draped on the mannequin as the editor does, closes every seam to within a
-/// centimetre and a half with no cloth in the body; the full bra rests with its cups over the
-/// bust (each top cup centred within 6 cm of the bust line's height and reaching forward to
-/// within 2 cm of the body's front), the strapless blocks' slide is reported. `LINGERIE_ONLY`
-/// picks a block, `LINGERIE_SECONDS` the time.
+/// Every bra and brief block, draped on the mannequin as the editor does, closes every seam
+/// to within a centimetre and a half with no cloth in the body; the full bra rests with its
+/// cups over the bust (each top cup centred within 6 cm of the bust line's height and
+/// reaching forward to within 2 cm of the body's front), the strapless blocks' slide is
+/// reported, and each brief's waist rests within 8 cm of its line. `LINGERIE_ONLY` picks a
+/// block, `LINGERIE_SECONDS` the time.
 #[test]
-fn the_bra_drapes_on_the_mannequin() {
+fn every_lingerie_block_drapes_on_the_mannequin() {
     let avatar = mannequin();
     let body = Body::measure(&avatar.0, &avatar.1).unwrap();
     let surface = Arc::new(avatar.0.clone());
@@ -316,12 +485,17 @@ fn the_bra_drapes_on_the_mannequin() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2.5);
-    for (kind, what) in BRAS {
+    let blocks = BRAS
+        .iter()
+        .map(|(k, l)| (*k, *l))
+        .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)));
+    for (kind, what) in blocks {
         if only.as_deref().is_some_and(|o| o != kind) {
             continue;
         }
         let t = build(&json!({"kind": kind}), &avatar).template;
         let (garment, state) = drape(&t, &avatar, seconds, what);
+        let is_bra = BRAS.iter().any(|(k, _)| *k == kind);
         let (gap, worst) = garment
             .seams
             .iter()
@@ -341,6 +515,69 @@ fn the_bra_drapes_on_the_mannequin() {
             c.z = front;
             c
         };
+        if !is_bra {
+            // A brief: its back's waist rests near the line it was drafted for (the gusset
+            // and the hips hold it), every seam closes and no cloth is in the body.
+            let back = garment.panels.iter().find(|p| p.id == "back").unwrap();
+            let waist = back
+                .triangles
+                .clone()
+                .flat_map(|f| garment.mesh.triangles[f].vertices)
+                .map(|i| state.x[i].y)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let drafted = t
+                .panels
+                .iter()
+                .find(|p| p.id == "back")
+                .map(|p| {
+                    p.placement.translation.y
+                        - p.polygon
+                            .as_ref()
+                            .unwrap()
+                            .points
+                            .iter()
+                            .map(|q| q.y)
+                            .fold(f64::INFINITY, f64::min)
+                })
+                .unwrap();
+            let report = agent_check::check(&agent_check::Input {
+                template: &t,
+                live: agent_ops::Live {
+                    garment: &garment,
+                    x: &state.x,
+                    simulated: true,
+                },
+                v: &state.v,
+                body: Some(&collider),
+                pressure: None,
+                body_cm: None,
+            });
+            eprintln!(
+                "{what}: after {:.1} s, widest seam gap {:.1} mm ({worst}); the back's waist \
+                 rests at {:.1} cm, drafted at {:.1} (lifted 8 cm to start)",
+                state.time,
+                gap * 1000.,
+                waist * 100.,
+                (drafted - 0.08) * 100.
+            );
+            assert_eq!(
+                report["inside_body"].as_array().map_or(0, Vec::len),
+                0,
+                "{what}: {:#}",
+                report["inside_body"]
+            );
+            assert!(
+                gap <= 0.015,
+                "{what}: {worst} is {:.1} mm open",
+                gap * 1000.
+            );
+            assert!(
+                (waist - (drafted - 0.08)).abs() < 0.08,
+                "{what}: the waist rests {:.1} cm from its line",
+                (waist - drafted + 0.08) * 100.
+            );
+            continue;
+        }
         let cups = [cup_at("top-cup-right"), cup_at("top-cup-left")];
         if std::env::var_os("LINGERIE_DEBUG").is_some() {
             for sm in &garment.seams {
@@ -411,11 +648,11 @@ fn the_bra_drapes_on_the_mannequin() {
     }
 }
 
-/// The bra blocks' patterns as SVGs and the blocks draped on the mannequin, from the avatar's
-/// left front, into `docs/images/lingerie/` (`cargo test -- --ignored`).
+/// The lingerie blocks' patterns as SVGs and the blocks draped on the mannequin, from the
+/// avatar's left front and behind, into `docs/images/lingerie/` (`cargo test -- --ignored`).
 #[test]
-#[ignore = "rewrites docs/images/lingerie/bra-*"]
-fn write_every_bra() {
+#[ignore = "rewrites docs/images/lingerie/*"]
+fn write_every_lingerie_block() {
     use fashioncraft::agent_headless::raster;
     use std::io::Write;
     let avatar = mannequin();
@@ -426,7 +663,11 @@ fn write_every_bra() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2.5);
-    for (kind, what) in BRAS {
+    let blocks = BRAS
+        .iter()
+        .map(|(k, l)| (*k, *l))
+        .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)));
+    for (kind, what) in blocks {
         if only.as_deref().is_some_and(|o| o != kind) {
             continue;
         }
