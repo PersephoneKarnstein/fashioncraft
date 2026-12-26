@@ -585,6 +585,12 @@ replaces the waist's), and nothing is copied from the books (they give the width
 size; the shares hold to a percent or so across every size). The blueprint's earlier sketch of a corset
 (`cathrin`-motivated, six princess panels) is superseded by this block.
 
+![The 1860 closed-front corset's gores as drafted for the 1.75 m mannequin, laid out as cut
+](images/corsets/corset-1860-closed-front.svg)
+
+Each block's pattern is kept in `docs/images/corsets/` (`tests/garment_spec_corset.rs`,
+`write_the_1860_pattern`, ignored) to show one against another.
+
 - **Gores.** Five gores a side (`panel-1-right`… `panel-5-right`, the centre back to the centre front,
   and their `-left` mirrors), laid out on a frame as wide as the widest half-girth (the hip): the back
   gore against the centre back, the front gore against the centre front, the others centred on their own

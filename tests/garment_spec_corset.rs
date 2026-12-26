@@ -417,15 +417,18 @@ fn corset_fields_are_refused_elsewhere_and_other_fields_on_a_corset() {
     assert!(c.notes.iter().any(|n| n.contains("silhouette")));
 }
 
-/// Writes the 1860 corset's pattern as an SVG to look at (`cargo test -- --ignored`).
+/// Writes the 1860 corset's pattern as an SVG into `docs/images/corsets/`, to look at and to
+/// show one block against another (`cargo test -- --ignored`).
 #[test]
-#[ignore = "writes /tmp/corset-1860.svg for the eye"]
+#[ignore = "rewrites docs/images/corsets/corset-1860-closed-front.svg"]
 fn write_the_1860_pattern() {
     use std::io::Write;
     let avatar = mannequin();
     let c = build(&json!({"kind": "corset"}), &avatar);
     let svg = fashioncraft::garment::export::pattern_svg(&c.template);
-    let mut f = std::fs::File::create("/tmp/corset-1860.svg").unwrap();
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("docs/images/corsets/corset-1860-closed-front.svg");
+    let mut f = std::fs::File::create(path).unwrap();
     f.write_all(svg.as_bytes()).unwrap();
     eprintln!("{}", c.summary);
     for n in &c.notes {
