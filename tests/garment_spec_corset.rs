@@ -2,9 +2,10 @@
 //! It compiles on the 1.75 m mannequin and on the mannequin reshaped to 161 cm, is sewn cleanly
 //! with every seam exactly as long on both sides, starts clear of the avatar, and its gores are
 //! as wide at the waist and the bust as the block says (the body's girths, taken in). Laced
-//! shut, it closes on an avatar reshaped to the corseted girths and rests where it was drafted;
-//! on the avatar as it is the lacing stays further open: the body does not compress, so the
-//! reduction is not lost. Everything here runs on the CPU.
+//! shut spirally through the eyelets down its back, it closes on an avatar reshaped to the
+//! corseted girths and rests where it was drafted; on the avatar as it is the lacing stays
+//! further open: the body does not compress, so the reduction is not lost. Everything here
+//! runs on the CPU.
 use fashioncraft::{
     agent_check, agent_ops,
     avatar::{MeshCollider, SurfaceMesh, diagnostics::check_vbd_initialization},
@@ -156,8 +157,51 @@ fn width(t: &GarmentTemplate, panel: &str, station: &str) -> f64 {
     (at(&format!("front-{station}"), 0) - at(&format!("back-{station}"), 1)).abs()
 }
 
+/// The lacing's eyelets paired across the centre back, right and left, from the top down:
+/// each pair's material points.
+fn back_eyelets(t: &GarmentTemplate) -> Vec<[fashioncraft::garment::template::TackPoint; 2]> {
+    let mut rows: [Vec<fashioncraft::garment::template::TackPoint>; 2] = [vec![], vec![]];
+    for l in &t.lacings {
+        for e in &l.eyelets {
+            let row = if e.panel.ends_with("-right") { 0 } else { 1 };
+            if !rows[row].iter().any(|q| q.uv.distance(e.uv) < 1e-9) {
+                rows[row].push(e.clone());
+            }
+        }
+    }
+    for row in &mut rows {
+        row.sort_by(|a, b| a.uv.y.total_cmp(&b.uv.y));
+    }
+    assert_eq!(rows[0].len(), rows[1].len(), "as many eyelets a side");
+    let [r, l] = rows;
+    r.into_iter().zip(l).map(|(a, b)| [a, b]).collect()
+}
+
+/// How far open the laced back is at each pair of eyelets across it, from the top down.
+fn back_openings(t: &GarmentTemplate, garment: &CompiledGarment, state: &State) -> Vec<f64> {
+    let at = |p: &fashioncraft::garment::template::TackPoint| -> DVec3 {
+        garment
+            .material_point(&p.panel, p.uv)
+            .unwrap()
+            .iter()
+            .map(|(v, w)| state.x[*v] * *w)
+            .sum()
+    };
+    back_eyelets(t)
+        .iter()
+        .map(|[a, b]| at(a).distance(at(b)))
+        .collect()
+}
+
+/// How far open the laced back is: the mean distance between paired eyelets across it (the
+/// pairs at the ends, held by one strand's diagonal alone, splay a little wider).
+fn back_opening(t: &GarmentTemplate, garment: &CompiledGarment, state: &State) -> f64 {
+    let openings = back_openings(t, garment, state);
+    openings.iter().sum::<f64>() / openings.len().max(1) as f64
+}
+
 /// Drapes `t` on `avatar` on the CPU until it rests or `seconds`, and checks it: the widest
-/// gap of its sewn seams (the lacing's tacks aside), the widest gap of the lacing's tacks, the
+/// gap of its sewn seams, how far open the laced back is at its widest pair of eyelets, the
 /// mean height it rests at, the check and the simulated time.
 /// Drapes `t` on `avatar` on the CPU until it rests or `seconds`: the compiled garment and
 /// its state.
@@ -196,25 +240,54 @@ fn check_or_set(
     avatar: &Avatar,
     seconds: f64,
     what: &str,
-) -> (f64, f64, f64, Value, f64) {
+) -> (f64, f64, f64, f64, Value, f64) {
     let body = Body::measure(&avatar.0, &avatar.1).unwrap();
     let (garment, state) = drape(t, avatar, seconds, what);
     let surface = Arc::new(avatar.0.clone());
     // The window's collider (FittingProject's contact stiffness, no clearance).
     let collider = MeshCollider::with_clearance(surface.clone(), 500_000.0, 0.0).unwrap();
-    let gaps = |tacks: bool| {
-        garment
-            .seams
-            .iter()
-            .filter(|s| s.id.starts_with("tack:") == tacks)
-            .map(|s| s.max_gap(&state.x))
-            .fold(0., f64::max)
-    };
-    let (seams, lacing) = (gaps(false), gaps(true));
+    let seams = garment
+        .seams
+        .iter()
+        .filter(|s| !s.is_lace())
+        .map(|s| s.max_gap(&state.x))
+        .fold(0., f64::max);
+    let lacing = back_opening(t, &garment, &state);
+    let openings: Vec<String> = back_openings(t, &garment, &state)
+        .iter()
+        .map(|o| format!("{:.0}", o * 1000.))
+        .collect();
+    eprintln!("{what}: the back open, pair by pair from the top, mm: {}", openings.join(" "));
+    if std::env::var_os("CORSET_LACE_DUMP").is_some() {
+        for l in &t.lacings {
+            let lengths = fashioncraft::garment::lacing::current_lengths(l, &garment, &state.x).unwrap();
+            let pulls = fashioncraft::garment::lacing::tensions(l, &garment, &state.x).unwrap();
+            let rows: Vec<String> = lengths
+                .iter()
+                .zip(&l.rest_m)
+                .zip(&pulls)
+                .map(|((len, rest), pull)| format!("{:.1}/{:.1}:{pull:.1}N", len * 1000., rest * 1000.))
+                .collect();
+            eprintln!("{what}: {} stretches length/rest mm: {}", l.id, rows.join(" "));
+        }
+        let at = |p: &fashioncraft::garment::template::TackPoint| -> DVec3 {
+            garment.material_point(&p.panel, p.uv).unwrap().iter().map(|(v, w)| state.x[*v] * *w).sum()
+        };
+        for [a, b] in back_eyelets(t) {
+            let (pa, pb) = (at(&a), at(&b));
+            eprintln!("{what}: pair right {:.3?} left {:.3?} d={:.1} dy={:.1}", pa.to_array(), pb.to_array(), pa.distance(pb) * 1000., (pa.y - pb.y) * 1000.);
+        }
+    }
+    let pull = t
+        .lacings
+        .iter()
+        .filter_map(|l| fashioncraft::garment::lacing::tensions(l, &garment, &state.x))
+        .flatten()
+        .fold(0., f64::max);
     let mean_y = state.x.iter().map(|p| p.y).sum::<f64>() / state.x.len() as f64;
     eprintln!(
-        "{what}: after {:.2} s at {:.1} cm mean height, widest seam gap {:.1} mm, widest \
-         lacing tack {:.1} mm",
+        "{what}: after {:.2} s at {:.1} cm mean height, widest seam gap {:.1} mm, the back \
+         open {:.1} mm on average across its eyelets, the cord pulling {pull:.1} N at most",
         state.time,
         mean_y * 100.,
         seams * 1000.,
@@ -239,7 +312,7 @@ fn check_or_set(
             0.,
         ]),
     });
-    (seams, lacing, mean_y, report, state.time)
+    (seams, lacing, pull, mean_y, report, state.time)
 }
 
 /// Most simulated seconds of a drape.
@@ -268,13 +341,18 @@ fn the_1860_corset_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
                     .all(|p| t.strengthened_panels.contains(&p.id)),
                 "{what}: every gore interfaced"
             );
-            // The lacing: a tack across the centre back at every eyelet.
-            let lacing = t
-                .tacks
-                .iter()
-                .filter(|k| k.id.starts_with("lacing-"))
-                .count();
-            assert!(lacing >= 8, "{what}: {lacing} lacing tacks");
+            // The lacing: one cord spiralling through the eyelets down the centre back, no
+            // tacks, every stretch with the cord it needs when the edges touch.
+            assert!(t.tacks.is_empty(), "{what}: the back is laced, not tacked");
+            assert_eq!(t.lacings.len(), 1, "{what}: one cord");
+            for l in &t.lacings {
+                assert!(l.eyelets.len() >= 16, "{what}: {} eyelets", l.eyelets.len());
+                assert_eq!(l.rest_m.len(), l.stretches(), "{what}: a cord length per stretch");
+                assert!(l.tied);
+                assert!(l.validate(|_| true).is_ok());
+            }
+            let eyelets = back_eyelets(&t);
+            assert!(eyelets.len() >= 8, "{what}: {} pairs of eyelets", eyelets.len());
             let reduction = match what {
                 "not reduced" => 0.,
                 _ => 0.05 * s,
@@ -330,25 +408,35 @@ fn the_1860_corset_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
 }
 
 #[test]
-fn the_corset_closes_on_the_reshaped_avatar_it_was_cut_for_and_stays_open_on_one_that_is_not() {
+fn the_corset_closes_on_the_reshaped_avatar_it_was_cut_for_and_its_lace_pulls_harder_on_one_that_is_not()
+{
     let avatar = mannequin();
     let body = Body::measure(&avatar.0, &avatar.1).unwrap();
     let s = body.scale();
     let t = build(&json!({"kind": "corset"}), &avatar).template;
     let worn = corseted(&avatar, 0.05 * s, 0.02 * s);
-    let (seams, lacing, mean_y, report, time) = check_or_set(&t, &worn, SECONDS, "reshaped avatar");
+    let (seams, lacing, pull, mean_y, report, time) =
+        check_or_set(&t, &worn, SECONDS, "reshaped avatar");
     eprintln!(
         "1860 corset on the avatar reshaped to its girths: check ok {}, strain spots {}, inside \\
          body {}, problems {}",
         report["ok"], report["strain_over_limit"], report["inside_body"], report["problems"]
     );
     assert!(seams <= 0.006, "a seam is {:.1} mm open", seams * 1000.);
+    // The back laced shut: the rows of eyelets 1 cm apart (the two insets), the centre-back
+    // edges meeting, the cord barely pulling on the body it was cut for.
+    assert!(
+        lacing < 0.013,
+        "the back is {:.1} mm open on average across its eyelets",
+        lacing * 1000.
+    );
+    assert!(pull < 12., "the cord pulls {pull:.1} N on the avatar it was cut for");
     assert_eq!(
         report["inside_body"].as_array().map_or(0, Vec::len),
         0,
         "{report:#}"
     );
-    // A lacing tack loads one mesh vertex, so the triangle at each eyelet strains (a point
+    // The cord loads one mesh vertex at each eyelet, so the triangle there strains (a point
     // load on a 2.5 cm mesh); it must stay a spot, under 1 % of its piece.
     for spot in report["strain_over_limit"].as_array().into_iter().flatten() {
         assert!(
@@ -370,20 +458,49 @@ fn the_corset_closes_on_the_reshaped_avatar_it_was_cut_for_and_stays_open_on_one
         (mean_y - start_y) * 100.
     );
     let _ = time;
-    // The same corset laced on the avatar as it is: the body does not give, so the lacing
-    // cannot close as far, and the corset strains: the reduction is not lost.
-    let (_, lacing_open, _, report, _) = check_or_set(&t, &avatar, SECONDS, "avatar as it is");
+    // The same corset laced on the avatar as it is: the body does not give, so the cord
+    // carries the difference (pulling at least twice as hard, the back no further shut) and
+    // the corset strains at its seams: the reduction is not lost.
+    let (_, lacing_open, pull_open, _, report, _) =
+        check_or_set(&t, &avatar, SECONDS, "avatar as it is");
     eprintln!(
         "1860 corset on the avatar as it is: strain spots {}, problems {}",
         report["strain_over_limit"], report["problems"]
     );
     assert!(
-        lacing_open > lacing + 0.004,
-        "the lacing closed as far on the unreduced avatar ({:.1} mm) as on the reshaped one \\
-         ({:.1} mm): the waist reduction did nothing",
+        pull_open > 2. * pull && lacing_open > lacing - 0.001,
+        "the lace pulls {pull_open:.1} N on the unreduced avatar against {pull:.1} N on the \
+         reshaped one, the back {:.1} mm open against {:.1} mm: the waist reduction did nothing",
         lacing_open * 1000.,
         lacing * 1000.
     );
+}
+
+/// Writes the 1860 corset, cut to the mannequin's own waist, as a fitting project beside the
+/// mannequin for the editor to open (`CORSET_PROJECT_OUT=<dir> cargo test -- --ignored`).
+#[test]
+#[ignore = "writes a project where CORSET_PROJECT_OUT says"]
+fn write_the_1860_project() {
+    let Some(dir) = std::env::var_os("CORSET_PROJECT_OUT") else {
+        return;
+    };
+    let avatar = mannequin();
+    let c = build(
+        &json!({"kind": "corset", "waist_reduction_cm": 0, "color_rgb": [120, 40, 30]}),
+        &avatar,
+    );
+    let mannequin_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/makehuman/mannequin.obj");
+    let mut project = fashioncraft::fitting::FittingProject::empty(mannequin_path);
+    project.template = c.template;
+    project.simulation = Some(VbdSettings {
+        dt: 1. / 60.,
+        friction: fashioncraft::vbd::EDITOR_FRICTION,
+        ..Default::default()
+    });
+    let path = PathBuf::from(dir).join("corset-1860-laced.json");
+    project.save_json(&path).unwrap();
+    eprintln!("wrote {}", path.display());
 }
 
 #[test]
@@ -483,6 +600,13 @@ fn write_the_1860_on_the_mannequin() {
             }
         }
     }
+    // The eyelets and the lacing cord, as the editor draws them on the cloth.
+    for tri in fashioncraft::garment::lacing::lacing_triangles(&t.lacings, &garment, x) {
+        tris.push(raster::Tri {
+            p: tri.points,
+            rgb: tri.color.map(|c| (c.clamp(0., 1.) * 255.).round() as u8),
+        });
+    }
     let base = "corset-1860-closed-front-on-the-mannequin";
     for (view, _) in raster::VIEWS.iter().filter(|(v, _)| {
         matches!(*v, "front" | "three_quarter_left" | "left" | "back")
@@ -513,4 +637,75 @@ fn write_the_1860_on_the_mannequin() {
         state.time,
         garment.mesh.triangles.len()
     );
+}
+
+/// Drapes the corset cut to the mannequin's own waist on the mannequin as the editor does
+/// (dt 1/60, 16 iterations, its friction), writes pictures of the back with the lacing drawn
+/// where `CORSET_PROJECT_OUT` says, and prints how the laced back fares: a diagnostic for what
+/// the editor shows (`CORSET_PROJECT_OUT=<dir> cargo test -- --ignored`).
+#[test]
+#[ignore = "writes pictures where CORSET_PROJECT_OUT says"]
+fn drape_the_project_like_the_editor() {
+    use fashioncraft::agent_headless::raster;
+    use std::io::Write;
+    let Some(dir) = std::env::var_os("CORSET_PROJECT_OUT") else {
+        return;
+    };
+    let avatar = mannequin();
+    let t = build(&json!({"kind": "corset", "waist_reduction_cm": 0}), &avatar).template;
+    let garment = Arc::new(t.compile().unwrap());
+    let surface = Arc::new(avatar.0.clone());
+    let mut state = garment.initial_state.clone();
+    let mut solver = VbdSolver::new(garment.clone(), Some(&surface), &state).unwrap();
+    let settings = VbdSettings {
+        dt: 1. / 60.,
+        friction: fashioncraft::vbd::EDITOR_FRICTION,
+        ..Default::default()
+    };
+    let seconds: f64 = std::env::var("CORSET_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(4.);
+    let at = |p: &fashioncraft::garment::template::TackPoint, x: &[DVec3]| -> DVec3 {
+        garment.material_point(&p.panel, p.uv).unwrap().iter().map(|(v, w)| x[*v] * *w).sum()
+    };
+    let report = |state: &State, when: &str| {
+        let pairs = back_eyelets(&t);
+        let openings: Vec<String> = pairs.iter().map(|[a, b]| format!("{:.0}", at(a, &state.x).distance(at(b, &state.x)) * 1000.)).collect();
+        let along = |row: usize| -> Vec<String> {
+            pairs.windows(2).map(|w| format!("{:.0}", at(&w[0][row], &state.x).distance(at(&w[1][row], &state.x)) * 1000.)).collect()
+        };
+        let seams = garment.seams.iter().filter(|s| !s.is_lace()).map(|s| s.max_gap(&state.x)).fold(0., f64::max);
+        let pull = t.lacings.iter().filter_map(|l| fashioncraft::garment::lacing::tensions(l, &garment, &state.x)).flatten().fold(0., f64::max);
+        eprintln!("{when} t={:.2}: pairs across mm: {}", state.time, openings.join(" "));
+        eprintln!("{when}: right row along mm: {}", along(0).join(" "));
+        eprintln!("{when}: left row along mm: {}", along(1).join(" "));
+        eprintln!("{when}: widest seam gap {:.1} mm, cord pull {pull:.1} N at most", seams * 1000.);
+    };
+    report(&state, "start");
+    let mut next = 1.;
+    while state.time < seconds {
+        solver.step(&mut state, &settings, None).unwrap();
+        if state.time >= next {
+            report(&state, "drape");
+            next += 1.;
+        }
+    }
+    let dir = PathBuf::from(dir);
+    let mut tris = Vec::new();
+    for tri in &avatar.0.triangles {
+        tris.push(raster::Tri { p: tri.map(|i| avatar.0.vertices[i]), rgb: [214, 208, 204] });
+    }
+    for range in &garment.panels {
+        for tri in &garment.mesh.triangles[range.triangles.clone()] {
+            tris.push(raster::Tri { p: tri.vertices.map(|v| state.x[v]), rgb: [120, 40, 30] });
+        }
+    }
+    for tri in fashioncraft::garment::lacing::lacing_triangles(&t.lacings, &garment, &state.x) {
+        tris.push(raster::Tri { p: tri.points, rgb: tri.color.map(|c| (c.clamp(0., 1.) * 255.).round() as u8) });
+    }
+    for (view, _) in raster::VIEWS.iter().filter(|(v, _)| matches!(*v, "back" | "three_quarter_left")) {
+        let (yaw, pitch) = raster::view_angles(view).unwrap();
+        let png = raster::png(&tris, &raster::Frame { yaw_degrees: yaw, pitch_degrees: pitch, width: 900, height: 1200 }).unwrap();
+        let path = dir.join(format!("editor-drape-{view}.png"));
+        std::fs::File::create(&path).unwrap().write_all(&png).unwrap();
+        eprintln!("wrote {}", path.display());
+    }
 }

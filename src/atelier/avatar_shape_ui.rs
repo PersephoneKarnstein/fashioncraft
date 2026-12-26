@@ -1092,6 +1092,7 @@ impl Atelier {
                 garment_spec::Kind::Cape => "cape",
                 garment_spec::Kind::Underwear => "underwear",
                 garment_spec::Kind::Polo => "polo",
+                garment_spec::Kind::Corset => "corset",
             };
             let done = self.wear_over(built.template, word)?;
             return Ok(format!("{text}. {done}"));

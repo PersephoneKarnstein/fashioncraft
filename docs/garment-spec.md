@@ -594,6 +594,9 @@ Each block's pattern is kept in `docs/images/corsets/` (`tests/garment_spec_cors
 ![The laced 1860 corset draped on the mannequin reshaped to the corset's own girths (65 cm waist, 84 cm bust), from the avatar's left front
 ](images/corsets/corset-1860-closed-front-on-the-mannequin-three_quarter_left.png)
 
+![The same drape from the back: the eyelets and the cord laced spirally down the centre back
+](images/corsets/corset-1860-closed-front-on-the-mannequin-back.png)
+
 The draped block is kept beside its pattern (`write_the_1860_on_the_mannequin`, ignored): pictures
 from the front, a three-quarter view, the side and the back, and the draped mesh as an OBJ. The
 pictures are the headless software rasterizer's, flat-shaded and orthographic; the pale lines down
@@ -617,12 +620,19 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   shut (`busk`).
 - **Channels and the lacing.** Each gore carries a bone channel down its middle and its waist line as
   internal lines; the centre-back gores carry a 1 cm eyelet channel at the edge with an `eyelets` line
-  through the eyelet positions, the front gores a `busk` channel line. **The back is laced shut**: a named
-  tack (`lacing-N`, one across each pair of eyelets, every 2.5 cm down the back from 3 cm under the top
-  edge) crosses the centre back, as a polo's buttons are fastened to their buttonholes, so the corset
-  is a closed tube; unfasten the tacks to open it. Without the lacing the start, bent round the body, is
-  a sheet that flattens out and slides off the body (observed: with the back open, the centre-back gore
-  swung round to the side within a second and the corset fell in front of the avatar).
+  through the eyelet positions, the front gores a `busk` channel line. **The back is laced shut** with a
+  [lacing](lacing.md) (`back-lacing`): one cord through the eyelets (every 2.5 cm down the back from 3 cm
+  under the top edge, 5 mm in from each centre-back edge, so every eyelet is a mesh vertex) laced
+  spirally, a bar straight across at each pair and a diagonal up to the next, tied with just the cord
+  each stretch needs when the two centre-back edges touch (1 cm across the rows, the pitch along), the
+  cord 5000 N/m per stretch. The bars hold the back shut pair by pair; the cord pulls only as the back
+  opens further, so the corset is a closed tube; untie the lace (Lace mode, or `tied: false`) to open it.
+  Without the lacing the start, bent round the body, is a sheet that flattens out and slides off the body
+  (observed: with the back open, the centre-back gore swung round to the side within a second and the
+  corset fell in front of the avatar). Laced criss-cross instead (two strands of diagonals and no bars,
+  the helper's default for a boot or a bodice), the lower back, where the edge curls round the hip, opened
+  to 20 mm with every diagonal at its rest length: a diagonal's cord spans the pitch along the edge as
+  well as the gap across it, and a curled edge shortens the chord it spans. Not kept for the corset.
 - **Reduction and the avatar.** The avatar mesh does not compress: a corset cut 5 cm under the waist
   closes only on an avatar reshaped to the corseted girths, and the answer says so (a 65 cm waist and an
   84 cm bust for the 1.75 m mannequin; `waist_reduction_cm: 0` cuts it to the body's own waist instead).
@@ -640,11 +650,12 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   ellipse), and the seams close it onto the body.
 - **Measured (`tests/garment_spec_corset.rs`, CPU, 24 iterations, 1.75 m mannequin):** on the mannequin
   reshaped to a 65 cm waist and 84 cm bust the 1860 corset rests after 1.25 simulated seconds where it was
-  drafted (mean height within 3 cm), every sewn seam closed to 4.9 mm and no cloth in the body; the
-  lacing's tacks rest at 10 mm (a tack holds its points 1 cm apart, and the topmost pair stays widest).
-  Its strain spots are single triangles at the lacing's eyelets on the centre-back gores (35 % and 32 %,
-  a tack's point load on a 2.5 cm mesh, under 0.1 % of the pieces). On the mannequin as it is the lacing
-  stays 23 mm open at its widest against 10 mm: the 5 cm reduction is not lost. The check reports "the
+  drafted (mean height within 3 cm), every sewn seam closed to 4.6 mm and no cloth in the body; the
+  laced back rests 10 mm open on average across its pairs of eyelets (the two rows 1 cm apart, the edges
+  meeting), the cord pulling 7 N at most, and no strain spot (with tacks in place of the lace, before 25
+  December, the eyelets' triangles strained 35 %). On the mannequin as it is the cord pulls 17 N and the
+  back stays 11 mm open while the gore seams and the busk open to 9 mm: the body does not give, so the
+  cord carries the 5 cm reduction and the seams take the strain; the reduction is not lost. The check reports "the
   bust shows" on the reshaped body (the cloth reaches 3 cm over the bust point where the check wants 5 for
   a bodice): the 1860 top edge rides just over the bust.
 - **Limits.** One block; stays (straps, tabs, front lacing) and the gusseted corsets are not built yet.
@@ -654,11 +665,12 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   set guards. Ending the waist line short of each channel puts them on the plain path but moves
   the mesh vertices along the waist, and with them the drape (a seam then stayed 11 mm open and
   the corset slid 3 cm): the crossing lines are kept.
-  Bones are stood in for by the interfacing and drawn as channels only; the lacing cords are tacks, not
-  cords. The ring start is loose and relies on the lacing to hold the tube shut; the side gores' top
+  Bones are stood in for by the interfacing and drawn as channels only; the lacing cord keeps the
+  length it was tied with between each pair of eyelets (it does not slide through them). The ring start is loose and relies on the lacing to hold the tube shut; the side gores' top
   corners start a few millimetres inside the upper arms' inner surfaces (the A-pose arms hang close
-  beside the torso just above the bust). A general lacing helper (a command that laces two edges or a
-  path of eyelets with tacks in one step) is planned; the corset's lacing is built in its compiler.
+  beside the torso just above the bust). The corset's lacing is built in its compiler from the eyelet
+  positions; the general helper (`LaceEdges`, and the Lace mode's click-through-the-eyelets) is in
+  [lacing](lacing.md).
 
 ## Polos and shirts (Pattern Compiler P1, 30 November 2026)
 

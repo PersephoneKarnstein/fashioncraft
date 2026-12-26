@@ -1583,6 +1583,8 @@ struct Draft {
     /// Tacks with names of their own (a placket's box tack, buttons fastened to their holes),
     /// each point in its piece's centred frame.
     named_tacks: Vec<NamedTack>,
+    /// Laces (a corset's back), each eyelet in its piece's centred frame.
+    lacings: Vec<crate::garment::lacing::Lacing>,
     /// Buttons and buttonholes, in their pieces' centred frames.
     trims: Vec<DraftTrim>,
     /// Internal lines, each in its piece's centred frame, and the folds along them.
@@ -3923,6 +3925,21 @@ fn into_template(
                 uv: *b + shifts[pb],
             },
         }));
+    t.lacings = d
+        .lacings
+        .iter()
+        .map(|l| crate::garment::lacing::Lacing {
+            eyelets: l
+                .eyelets
+                .iter()
+                .map(|e| TackPoint {
+                    panel: e.panel.clone(),
+                    uv: e.uv + shifts[&e.panel],
+                })
+                .collect(),
+            ..l.clone()
+        })
+        .collect();
     for trim in &d.trims {
         use crate::garment::trims::{Trim, TrimKind};
         let shift = shifts[&trim.piece];

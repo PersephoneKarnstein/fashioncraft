@@ -55,7 +55,7 @@
   Antigravity with your own login, an API key, or a local model, including parametric garment
   compilation (`garment_spec`) across dresses, tops, polos/shirts, outerwear, trousers, jumpsuits,
   bodysuits, capes, underwear/swimwear and a historical corset (the 1860 closed-front block,
-  `kind: corset`), plus **Body comfort (X-ray)** (`Alt+8`) checks. Every
+  `kind: corset`, its back laced through eyelets: [lacing](docs/lacing.md)), plus **Body comfort (X-ray)** (`Alt+8`) checks. Every
   step it takes can be undone.
 - **Free and open.** MIT-licensed, on Windows, macOS and Linux, in English, Spanish, Brazilian
   Portuguese and Simplified Chinese.

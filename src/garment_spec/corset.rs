@@ -31,7 +31,8 @@ use super::outerwear::sew_flat;
 use super::underwear::samples;
 use super::{Body, CorsetStyle, Draft, GarmentSpec, Piece, curved, mirror_path, seg};
 use crate::garment::domain::InternalLine;
-use crate::garment::template::PanelWrap;
+use crate::garment::lacing::Lacing;
+use crate::garment::template::{PanelWrap, TackPoint};
 use glam::{DVec2, DVec3};
 
 /// How far of the way from the waist line down to the hip line the gores' hip widths are set
@@ -51,6 +52,10 @@ const LAYER_GAP: f64 = 0.012;
 /// bottom edges the first and last lie, on a 1.75 m body.
 const LACING_SPACING: f64 = 0.025;
 const LACING_END: f64 = 0.03;
+/// Stiffness of the lacing cord, N/m per stretch: stiffer than a new lace's, as a corset's
+/// cord holds the back shut against a body the corset is cut smaller than (see
+/// `docs/garment-spec.md`, Corsets).
+const LACE_STIFFNESS: f64 = 5000.;
 /// How wide a bone channel is, and how far in from the centre lines the first runs.
 const CHANNEL: f64 = 0.007;
 const EYELET_CHANNEL: f64 = 0.01;
@@ -416,13 +421,13 @@ pub(super) fn draft(
         ));
     }
     // The lacing: an eyelet in the middle of each eyelet channel every LACING_SPACING down the
-    // centre back, each pair laced across the gap by a tack (as a polo's buttons are fastened
-    // to their buttonholes), so the corset is a closed tube that stays round on the body. The
-    // eyelets lie on an internal line each, so every tack meets mesh vertices. Unfasten the
-    // tacks to open the back.
-    // An eyelet in the middle of a 1 cm channel: 5 mm from the edge, so a tack (which holds its
-    // two points 1 cm apart) laced across brings the two centre-back edges exactly together,
-    // as wide as the gores were cut for.
+    // centre back, and one cord laced spirally through them (a bar across each pair, a
+    // diagonal up to the next), tied with just the cord each stretch needs when the two
+    // centre-back edges touch, so the corset is a closed tube that stays round on the body
+    // and the cord pulls only as the back opens (`crate::garment::lacing`). The eyelets lie on an internal line each, so every stretch
+    // of cord meets mesh vertices. Untie the lace to open the back.
+    // An eyelet in the middle of a 1 cm channel: 5 mm from the edge, so the two rows are 1 cm
+    // apart when the centre-back edges meet, as wide as the gores were cut for.
     let eyelet_x = EYELET_CHANNEL / 2. * s;
     let lace_top = gores[0].t[0].y + LACING_END * s;
     let lace_bottom = gores[0].e[0].y - LACING_END * s;
@@ -447,12 +452,34 @@ pub(super) fn draft(
             ),
         ));
     }
-    for (k, y) in ys.iter().enumerate() {
-        d.named_tacks.push((
-            format!("lacing-{}", k + 1),
-            ("panel-1-right".into(), DVec2::new(eyelet_x, *y)),
-            ("panel-1-left".into(), DVec2::new(-eyelet_x, *y)),
-        ));
+    if count >= 2 {
+        let eyelet = |right: bool, k: usize| TackPoint {
+            panel: if right { "panel-1-right" } else { "panel-1-left" }.into(),
+            uv: DVec2::new(if right { eyelet_x } else { -eyelet_x }, ys[k]),
+        };
+        // The cord between two eyelets with the edges touching: the rows' 1 cm apart across,
+        // the eyelets' spacing along.
+        let cord = |a: &TackPoint, b: &TackPoint| {
+            let across = if a.panel == b.panel { 0. } else { 2. * eyelet_x };
+            (across * across + (a.uv.y - b.uv.y).powi(2)).sqrt()
+        };
+        let strand = |id: &str, order: Vec<TackPoint>| {
+            let rest_m = order.windows(2).map(|w| cord(&w[0], &w[1])).collect();
+            Lacing {
+                rest_m,
+                stiffness: LACE_STIFFNESS,
+                ..Lacing::new(id, order)
+            }
+        };
+        // Spiral: one cord, a bar straight across at every pair of eyelets and a diagonal up
+        // to the next pair on the other side. The bars hold the back shut pair by pair
+        // whatever the edge does between them; laced criss-cross (two strands of
+        // diagonals, no bars) the lower back, where the edge curls round the hip, opened
+        // to 20 mm with every diagonal at its rest length.
+        let order: Vec<TackPoint> = (0..count)
+            .flat_map(|k| [eyelet(true, k), eyelet(false, k)])
+            .collect();
+        d.lacings.push(strand("back-lacing", order));
     }
     let lowest = gores
         .iter()
@@ -483,8 +510,8 @@ pub(super) fn draft(
     d.built.push(format!(
         "{}: {}, its {} gores cut {:.0} cm under the waist, {:.0} cm under the bust and \
          {:.0} cm under the hip, sewn round the torso and strengthened like interfaced cloth; \
-         the centre back laced shut by {} tacks across the eyelet channels (unfasten them to \
-         open it)",
+         the centre back laced shut spirally through {} pairs of eyelets (untie the lace \
+         to open it)",
         st.name,
         st.description,
         2 * n,
@@ -503,7 +530,8 @@ pub(super) fn draft(
     }
     d.notes.push(
         "Bones are stood in for by the interfacing and drawn as channels only; the lacing \
-         cords are the tacks across the eyelets, not cords"
+         cord keeps the length it was tied with between each pair of eyelets (it does not \
+         slide through them)"
             .into(),
     );
     Ok(())

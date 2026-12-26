@@ -1,6 +1,67 @@
 # Repository handoff
 
+## Lacing: eyelets, a cord with rest lengths, the Lace mode and the corset laced (`feature/corset`) — 25 December 2026
+
+A new constraint beside the tacks, no file-format version change (an optional `lacings` field). The
+documentation is [lacing.md](lacing.md); the corset's use of it is in
+[garment-spec.md](garment-spec.md#corsets-25-december-2026).
+
+- **What changed:** `GarmentTemplate.lacings: Vec<Lacing>` (`src/garment/lacing.rs`): the eyelets a
+  cord runs through, in order, as material points of pieces, a cord length per stretch (`rest_m`,
+  empty = pulled tight), the cord's stiffness (N/m), `tied` and the eyelets' drawn size. Compiled, a
+  tied lace is one `lace:<id>` seam with a stitch per stretch carrying `StitchSample.rest_m`; the stitch
+  law is `½·k·max(0, |g| − rest)²` (`StitchPoint::energy` / `element`, exact Hessian, PSD), the sewn
+  law unchanged at `rest = 0`. Carried through CPU VBD (`Stitch.rest`, `local`, `set_garment`), the GPU
+  (kind-2 terms' `b.y`, both the term kernel and the energy probe in `vbd.wgsl`), the Newton reference,
+  `audit_energy`, the contact exclusions and the seam ramp mask (laces at `1.0×` with the tacks).
+  `CompiledSeam::tensions`, `lacing::tensions` and `current_lengths` give the pull and the stretch
+  lengths. Commands `AddLacing`, `SetLacing`, `RemoveLacings` and `LaceEdges` (rows of eyelets down two
+  edges, criss-cross, spiral or ladder, cord lengths from the edges' geometry held `gap_m` apart);
+  `prepare_lacing_tie_edit` ties a lace where the cloth hangs. Eyelets follow pieces through topology
+  edits (`Carried::Eyelet`), grading, the clipboard and pruning. The editor: a Lace mode beside Pin and
+  Tack in the Grab capsule (click the eyelets in order, Tie here / Pull tight, Enter / Escape; pick a
+  lace by its eyelet; Tighten / Loosen by a step, Tie here, Untie, stiffness, Remove, its pull and
+  widest stretch), a "Lace these edges instead" section on the sewing card, eyelet rings and the cord
+  drawn with the trims in 3D (`lacing_triangles`, darker the harder a stretch pulls) and on the 2D
+  board; laces are not drawn as seam ribbons. `garment_spec` drafts emit `Draft.lacings`; the 1860
+  corset's back is now laced spirally (`back-lacing`, 5000 N/m) instead of tacked. Also fixed on the
+  branch: the desktop binaries did not build (`avatar_shape_ui.rs` lacked the `Kind::Corset` arm).
+- **Measured:** `tests/lacing.rs` (CPU): the stitch law against central finite differences (gradient
+  to 1e-6 relative, Hessian to 1e-5, symmetric, PSD on sampled directions, nothing while slack); two
+  weightless squares laced across a 5 cm gap close to a 3 cm cord and no further, pulled tight they meet,
+  untied they stay apart; tied where the cloth hangs nothing moves (under 0.1 mm) and tightened by 2 cm
+  every stretch shortens by over 1.2 cm; the commands, validation, serialization and the laced-edges
+  helper. `tests/gpu_lacing.rs` (opt-in, `--features desktop -- --ignored`, run once on this Mac's
+  GPU): the GPU's local gradients match the f64 terms to 3e-5 N over 480 steps and the squares close to
+  the cord as on the CPU. The corset (`tests/garment_spec_corset.rs`): on the mannequin reshaped to its
+  girths the back rests 10 mm open on average (the rows 1 cm apart), the cord pulling 7 N at most, every
+  seam closed to 4.6 mm, no strain spot (35 % at the eyelets with tacks before); on the mannequin as it
+  is the cord pulls 17 N, the back 11 mm, the seams 9 mm open. With the editor's own step (dt 1/60, 16
+  iterations) on the unreduced corset the back closes the same (10–12 mm per pair, seams 4.8 mm, the
+  rows' spacing kept but for one pair at the waist); the owner confirmed the drape in the editor on the
+  GPU after the shader fix below.
+- **What was tried and not kept:** the corset laced criss-cross (two strands of diagonals): the lower
+  back, where the edge curls round the hip, opened to 20 mm with every diagonal at its rest length, the
+  cord pulling under 7 N; a diagonal spans the pitch along the edge, and a curled edge shortens the chord
+  it spans. The GPU's energy probe (the line search) at first kept the zero-rest law for lace terms
+  while its term kernel had the rest length: steps were accepted against a wrong energy and the corset's
+  top eyelets knotted together in the editor; the opt-in GPU test caught it as an energy mismatch.
+- **Known limits:** the cord does not slide through the eyelets (one length per stretch, no equalised
+  tension, no single cord-length knob); eyelets are points of the cloth, not holes, and an eyelet inside
+  a triangle is reduced to four vertices on the GPU as a tack is (lossy; specs put eyelets on internal
+  lines); no knot, bow, aglets or cord–cloth contact; no agent cm-tool (the generic `edit` runs the
+  commands). The corset's seams open to 9 mm on the unreduced mannequin with the stiff cord where the
+  soft tacks left the back 23 mm open instead. The lace's stiffness is a document value; tightening is
+  a physical change and resets the simulation.
+- **Tests:** `tests/lacing.rs` (4 tests, CPU, about 14 s), `src/garment/lacing.rs` (2 unit tests),
+  `tests/gpu_lacing.rs` (opt-in GPU), `tests/garment_spec_corset.rs` updated (3 tests, about 30 s;
+  `write_the_1860_project` and `drape_the_project_like_the_editor` ignored diagnostics writing to
+  `CORSET_PROJECT_OUT`), the corset's pictures regenerated with the lacing drawn.
+
 ## Corsets: `kind: corset`, the 1860 closed-front block (`feature/corset`) — 25 December 2026
+
+*The lacing follow-up above supersedes this section's tacks: the back is laced, not tacked, since the
+same day.*
 
 A new GarmentSpec kind, no physics, solver or file-format change. Drafted from the avatar's own
 measurements to a historical block, with its back laced shut by tacks. The documentation is

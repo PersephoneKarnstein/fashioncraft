@@ -185,6 +185,7 @@ pub fn basic(kind: GarmentKind, subdivisions: u32) -> GarmentTemplate {
         uv_layout: Default::default(),
         steam: vec![],
         tacks: vec![],
+        lacings: vec![],
         line_folds: vec![],
         line_springs: vec![],
         panel_shrink: Default::default(),
