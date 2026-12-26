@@ -164,7 +164,7 @@ fn inside(ring: &[DVec2], p: DVec2) -> bool {
 }
 
 /// The outline of a piece and a grid over its inside, in its frame.
-fn samples(outline: &[Seg]) -> Vec<DVec2> {
+pub(super) fn samples(outline: &[Seg]) -> Vec<DVec2> {
     let ring = style::ring(outline);
     let (lo, hi) = ring.iter().fold(
         (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY)),

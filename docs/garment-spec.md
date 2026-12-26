@@ -16,7 +16,7 @@ Every field is optional; a spec says only what it knows.
 
 | Field | Values | Default |
 |---|---|---|
-| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bra`, `bikini_top`, `bikini`, `underwear_set`), `polo` (`polo_shirt`, `shirt`, `button_up`) | `dress` |
+| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bra`, `bikini_top`, `bikini`, `underwear_set`), `polo` (`polo_shirt`, `shirt`, `button_up`), `corset` (`stays`, `pair_of_bodies`; `1860` and `closed_front` name its block: see [Corsets](#corsets-25-december-2026)) | `dress` |
 | `silhouette` | `fitted` (close, straight skirt), `a_line`, `fit_and_flare` (full skirt), `shift` (loose) | `a_line` |
 | `length` | tops: `crop`, `waist`, `hip`; dresses and skirts: `mini`, `knee`, `midi`, `ankle`, `floor` | `hip` for tops, `knee` otherwise |
 | `length_cm` | instead of `length`: the skirt from the waist down, or a top from the shoulder | |
@@ -46,6 +46,8 @@ Every field is optional; a spec says only what it knows.
 | `pockets` | `none`, `patch`, `cargo` (see below); jackets: `welt` | `none` |
 | `underwear` | which underwear `kind: underwear` is: `boxer_briefs`, `briefs`, `bralette`, `bikini` (see below) | `briefs` |
 | `pouch` | boxer briefs and briefs: `flat`, `contoured`, `full` | `contoured` for boxer briefs, `flat` for briefs |
+| `corset` | which historical block a `corset` is: `corset_1860` (an 1860 closed-front corset) | `corset_1860` |
+| `waist_reduction_cm` | a corset's waist taken in below the body's waist girth, 0 to 25 | the block's own reduction, 5 cm on a 1.75 m body |
 
 The tool also takes `mode` (`add` or `replace`), as `draft_garment` does.
 
@@ -505,9 +507,9 @@ pieces in a `GarmentTemplate` v2, as the other kinds do; no document format chan
   30 cm over the shoulder line. A `stand` or `band_rib` collar or a `hood` go on as on a
   jacket.
 
-What is not built yet: tailored two-piece sleeves, kimono sleeves and the corset the blueprint
-describes (lapels, single- and double-breasted fronts, welt pockets and a belt are, see Tailored
-coats); cuffed shirt sleeves with plackets; trouser darts, a fly, belt loops
+What is not built yet: tailored two-piece sleeves and kimono sleeves (lapels, single- and
+double-breasted fronts, welt pockets and a belt are, see Tailored coats; the corset has had its own
+block since 25 December 2026, see Corsets); cuffed shirt sleeves with plackets; trouser darts, a fly, belt loops
 and a separate jumpsuit waistband; style cuts on the v3 kinds. Rib bands are the garment's fabric,
 not a calibrated rib knit. The hood's height and the raglan's width are proportions of the
 body's height, not head or arm measurements, which `Body` does not have. The starting wraps
@@ -569,6 +571,74 @@ in its white panels near their point on the side seam: the line met the side sea
 Bowing it 5 cm toward the middle widened that angle; a 1.5 cm deeper armhole and 7.5 cm under the
 crotch (6 cm before) took the remaining armpit strain in the small panels from 40–48 % to 28–32 %
 and the crotch out of the most strained spots (32.6 % before, now under 25 %).
+
+## Corsets (25 December 2026)
+
+`kind: corset` (`src/garment_spec/corset.rs`) drafts a historical corset from the avatar's own
+measurements: for now one block, the `corset_1860` (also written `1860` or `closed_front`), a ten-panel
+closed-front corset of the 1860s with a wooden busk and a laced back, cotton corded. The method is
+Mandy Barrington's (*Stays and Corsets: Historical Patterns Translated for the Modern Body*, Focal Press
+2016, and *Volume 2*, Routledge 2019), re-expressed in original code: the gores' widths are held as
+shares of the body's girth at the bust, waist and hip lines, **taken in** as the blocks take a body in
+(2 cm at the bust and the hip, 5 cm at the waist on a 1.75 m body, scaled with height; `waist_reduction_cm`
+replaces the waist's), and nothing is copied from the books (they give the widths in centimetres for each
+size; the shares hold to a percent or so across every size). The blueprint's earlier sketch of a corset
+(`cathrin`-motivated, six princess panels) is superseded by this block.
+
+- **Gores.** Five gores a side (`panel-1-right`… `panel-5-right`, the centre back to the centre front,
+  and their `-left` mirrors), laid out on a frame as wide as the widest half-girth (the hip): the back
+  gore against the centre back, the front gore against the centre front, the others centred on their own
+  vertical lines, the middle one on the frame's centre and the rest evenly between their neighbours'
+  inner waist corners. Each is a wedge, wide at the bust and the hip and narrow at the waist (the 1860
+  block's front gores narrow again below the waist), so neighbouring gores do not touch in the flat and
+  the waist line is spread across the frame: cut apart like this, sewn they bow opposite ways and the
+  seams curve in space, which is the corset's three-dimensional shape (the trick of a cup made from
+  gores, as the underwear's pouch). The gores' top corners start 0.5 cm above the fullest bust and
+  their bottom corners where the block sets them (the front's to the hip line, the back's a little below
+  its own hip line); the edges run straight between the stations, and neighbouring edges are made
+  **exactly** as long above and below the waist corner by lengthening the shorter at its top corner (never
+  more than 2 cm above the bust, as the arm hangs close beside the torso there) and the rest of the way
+  at its bottom corner, as the books "transfer" a measurement from one panel to the next. The top and
+  bottom edges are shallow cubics bowing 4 mm. The centre back is left unsewn; the centre front is sewn
+  shut (`busk`).
+- **Channels and the lacing.** Each gore carries a bone channel down its middle and its waist line as
+  internal lines; the centre-back gores carry a 1 cm eyelet channel at the edge with an `eyelets` line
+  through the eyelet positions, the front gores a `busk` channel line. **The back is laced shut**: a named
+  tack (`lacing-N`, one across each pair of eyelets, every 2.5 cm down the back from 3 cm under the top
+  edge) crosses the centre back, as a polo's buttons are fastened to their buttonholes, so the corset
+  is a closed tube; unfasten the tacks to open it. Without the lacing the start, bent round the body, is
+  a sheet that flattens out and slides off the body (observed: with the back open, the centre-back gore
+  swung round to the side within a second and the corset fell in front of the avatar).
+- **Reduction and the avatar.** The avatar mesh does not compress: a corset cut 5 cm under the waist
+  closes only on an avatar reshaped to the corseted girths, and the answer says so (a 65 cm waist and an
+  84 cm bust for the 1.75 m mannequin; `waist_reduction_cm: 0` cuts it to the body's own waist instead).
+- **Start.** Every gore is interfaced (`strengthened_panels`, ten times stiffer: the stand-in for bones
+  and cording, so the gores hold their shape) and starts bent round the body on one elliptical ring
+  about the centre line, from the centre back round past the side to the centre front, both halves on it
+  (the left half's mirrored points walk the other way round). The ring is as wide as the torso's vertices
+  at their widest plus 4 mm, never wider than the upper arms' inner surfaces above the corset's top, and
+  as deep as half the body's reach plus 8 mm, deepened, and when deepening alone cannot clear a flat back
+  or a full bust widened a step at a time, until every point of every gore starts 8 mm clear of the
+  torso's vertices; it starts further behind the back the deeper it is (12 cm per metre of depth), since
+  an ellipse curves forward along a flat back faster than the back does. Neighbouring gores overlap
+  where they lie from the centre back, so they start on rings 12 mm apart, alternately, the left half one
+  ring further out. The ring is a tenth to a fifth larger round than the sewn corset (a body is not an
+  ellipse), and the seams close it onto the body.
+- **Measured (`tests/garment_spec_corset.rs`, CPU, 24 iterations, 1.75 m mannequin):** on the mannequin
+  reshaped to a 65 cm waist and 84 cm bust the 1860 corset rests after 1.25 simulated seconds where it was
+  drafted (mean height within 3 cm), every sewn seam closed to 4.9 mm and no cloth in the body; the
+  lacing's tacks rest at 10 mm (a tack holds its points 1 cm apart, and the topmost pair stays widest).
+  Its strain spots are single triangles at the lacing's eyelets on the centre-back gores (35 % and 32 %,
+  a tack's point load on a 2.5 cm mesh, under 0.1 % of the pieces). On the mannequin as it is the lacing
+  stays 23 mm open at its widest against 10 mm: the 5 cm reduction is not lost. The check reports "the
+  bust shows" on the reshaped body (the cloth reaches 3 cm over the bust point where the check wants 5 for
+  a bodice): the 1860 top edge rides just over the bust.
+- **Limits.** One block; stays (straps, tabs, front lacing) and the gusseted corsets are not built yet.
+  Bones are stood in for by the interfacing and drawn as channels only; the lacing cords are tacks, not
+  cords. The ring start is loose and relies on the lacing to hold the tube shut; the side gores' top
+  corners start a few millimetres inside the upper arms' inner surfaces (the A-pose arms hang close
+  beside the torso just above the bust). A general lacing helper (a command that laces two edges or a
+  path of eyelets with tacks in one step) is planned; the corset's lacing is built in its compiler.
 
 ## Polos and shirts (Pattern Compiler P1, 30 November 2026)
 
@@ -1029,6 +1099,7 @@ below were read for ideas; no code or data was copied from any of them.
 | [GarmentCode](https://github.com/maria-korosteleva/GarmentCode) (ETH Zürich) | MIT | Ideas only: describing a garment as a few design parameters over parametric components (neckline types, skirt types, slits by height, tiers). Its own parameter names and values were not copied. Its dataset (GarmentCodeData) states no licence: not used. |
 | [ChatGarment](https://github.com/biansy000/ChatGarment) | Apache-2.0 (code); weights and data state none | Ideas only: a vision-language model fills a structured garment description that a program then builds and simulates. |
 | [FreeSewing](https://github.com/freesewing/freesewing) | MIT | For the dresses: nothing; its blocks (Bella for darts, Diana for a draped neck) were read about but their drafting code was not read. For underwear (`underwear.rs`): the part structure and proportions of `bruce` (boxer briefs: pouch, insets, gusset), `uma` and `umbra` (briefs with a gusset; umbra's bulge) and `bee` (a bikini top's cups), read in their MIT source and re-expressed; no code, SVG or pattern file copied. |
+| Mandy Barrington, *Stays and Corsets: Historical Patterns Translated for the Modern Body* (Focal Press, 2016) and *Stays and Corsets Volume 2* (Routledge, 2019) | All rights reserved (books, not code) | For the corset: the drafting *method* (gores measured against girths taken in, laid out as wedges from the centre back to the centre front, edges equalised by transferred measurements, the back laced and the front closed by a busk) and the 1860 block's proportions, read as shares of the girth; re-expressed in original code. No text, table, figure or photograph reproduced. |
 
 The drafting itself (blocks with ease, darts from the bust–waist difference, slash and spread for
 a cowl, ease-gathered seams for ruching) is textbook pattern making.

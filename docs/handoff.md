@@ -1,5 +1,51 @@
 # Repository handoff
 
+## Corsets: `kind: corset`, the 1860 closed-front block (`feature/corset`) — 25 December 2026
+
+A new GarmentSpec kind, no physics, solver or file-format change. Drafted from the avatar's own
+measurements to a historical block, with its back laced shut by tacks. The documentation is
+[garment-spec.md](garment-spec.md#corsets-25-december-2026).
+
+- **What changed:** `Kind::Corset` (`corset`, `stays`, `pair_of_bodies`; `1860`/`closed_front` name
+  the block) with two spec fields, `corset` (the block: `corset_1860`) and `waist_reduction_cm` (0–25;
+  the block's own 5 cm by default), in `src/garment_spec.rs`; the compiler `src/garment_spec/corset.rs`
+  drafts five gores a side from shares of the body's bust, waist and hip girths taken in (2, 5 and 2 cm
+  on a 1.75 m body), laid out as wedges on a frame as wide as the half hip, their neighbouring edges
+  equalised in length exactly above and below the waist corner, sewn with a busk at the centre front and
+  left open at the centre back, every gore interfaced (`strengthened_panels`), with bone-channel, waist,
+  eyelet and busk internal lines, and a named tack (`lacing-N`) across each pair of eyelets down the
+  centre back. The gores start on one elliptical ring about the centre line (`PanelWrap`, 180°, both
+  halves), sized from the torso's vertices, capped under the upper arms, deepened and if need be widened
+  until 8 mm clear of the torso, neighbouring gores on rings 12 mm apart. The Assistant's `garment_spec`
+  description, the schema, the style aliases, `style.rs` and `photo_bench.rs` list the kind;
+  `Body::scale` is public.
+- **Measured (`tests/garment_spec_corset.rs`, CPU, 24 iterations, 1.75 m mannequin and the 161 cm
+  reshape):** every corset compiles, passes the sewing audit with all nine seams exactly equal and
+  none eased, starts clear of the avatar (`check_vbd_initialization`), and its gores sum to the reduced
+  half-waist and half-bust (±1 mm), mirrored exactly. On the mannequin reshaped to the corset's own
+  girths (65 cm waist, 84 cm bust) the 1860 corset rests after 1.25 simulated seconds within 3 cm of
+  where it was drafted, every sewn seam closed to 4.9 mm, no cloth in the body, and the lacing's tacks
+  at 10 mm; the only strain spots are single triangles at the eyelets (35 % and 32 %, under 0.1 % of
+  the pieces). On the mannequin as it is, the lacing stays 23 mm open against 10 mm: the reduction is
+  not lost. The check still reports "the bust shows" (3 cm over the bust point; it wants 5 for a
+  bodice).
+- **What was tried and not kept:** starting the left half 12 mm forward in z (it then sat on the
+  body's back) and a ring grown in width for the left half (the side gores' top corners reached the
+  upper arm); laying the gores apart sideways so they do not overlap (the start ring then ran past
+  its front and the front gores fell into each other); doubling the lacing tacks (more strain at the
+  eyelets, no better closure); eyelets 1.3 cm in from the centre-back edges (a tack holds its points
+  1 cm apart, so lacing shut pulled the back edges 1.6 cm past each other). The real fault behind most
+  of the stalls was a sewing one: the mirrored gores' outlines run the other way, and their seam chains
+  were listed in the right-hand order, so the left seams were sewn twisted; chains are now ordered by
+  each piece's own outline (`corset::chain_in_order`).
+- **Known limits:** one block (stays with straps and tabs, and the gusseted corsets 1820, 1830–45 and
+  1875 are next, then 1890–1915); bones are the interfacing, drawn as channels; the lacing is tacks,
+  not cords, and the topmost pair rests widest; the start ring is a tenth to a fifth looser than the
+  sewn corset and depends on the lacing to stay a tube; without it the corset flattens and falls. A
+  general lacing helper (lace two edges or a path of eyelets with tacks in one command) is planned
+  as a follow-up on this branch.
+- **Tests:** `tests/garment_spec_corset.rs` (3 tests, CPU, about 35 s, mostly the two drapes);
+  `write_the_1860_pattern` (ignored) writes `/tmp/corset-1860.svg`.
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 
 No physics, solver or file-format change.
