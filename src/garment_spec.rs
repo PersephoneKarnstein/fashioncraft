@@ -62,6 +62,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod bodysuit;
 mod corset;
+mod corset_gusset;
 mod lower;
 mod outerwear;
 mod polo;
@@ -338,7 +339,12 @@ pub enum CorsetStyle {
     #[serde(rename = "corset_1890_riding", alias = "1890_riding", alias = "riding")]
     Corset1890Riding,
     /// An 1890 wasp-waist corset: fourteen panels shaped to an hour-glass, a spoon busk.
-    #[serde(rename = "corset_1890_wasp", alias = "1890_wasp", alias = "wasp", alias = "wasp_waist")]
+    #[serde(
+        rename = "corset_1890_wasp",
+        alias = "1890_wasp",
+        alias = "wasp",
+        alias = "wasp_waist"
+    )]
     Corset1890Wasp,
     /// An 1890 black cotton corset: eight panels only, lightly boned.
     #[serde(rename = "corset_1890_black", alias = "1890_black", alias = "black")]
@@ -347,16 +353,34 @@ pub enum CorsetStyle {
     #[serde(rename = "corset_1890_bridal", alias = "1890_bridal", alias = "bridal")]
     Corset1890Bridal,
     /// A 1905 plunge front corset: eight panels, a short busk, the front dipping low.
-    #[serde(rename = "corset_1905_plunge", alias = "1905", alias = "plunge", alias = "plunge_front")]
+    #[serde(
+        rename = "corset_1905_plunge",
+        alias = "1905",
+        alias = "plunge",
+        alias = "plunge_front"
+    )]
     Corset1905Plunge,
     /// A 1915 deep skirted corset: fourteen panels reaching almost to the knees.
-    #[serde(rename = "corset_1915_skirted", alias = "1915", alias = "skirted", alias = "deep_skirted")]
+    #[serde(
+        rename = "corset_1915_skirted",
+        alias = "1915",
+        alias = "skirted",
+        alias = "deep_skirted"
+    )]
     Corset1915Skirted,
+    /// An 1820 white cotton corset: a back and a front panel a side with bust and hip gussets
+    /// set into slits, corded, straps, a wide wooden busk.
+    #[serde(rename = "corset_1820", alias = "1820", alias = "gusseted")]
+    Corset1820,
+    /// An 1875 corded and quilted corset: a back and a front panel a side, bust gussets, a
+    /// back hip gusset and a front hip gusset at the side.
+    #[serde(rename = "corset_1875", alias = "1875", alias = "quilted")]
+    Corset1875,
 }
 
 impl CorsetStyle {
     /// Every block.
-    pub const ALL: [CorsetStyle; 8] = corset::ALL;
+    pub const ALL: [CorsetStyle; 10] = corset::ALL;
     /// The block's name, as the answer gives it.
     pub fn name(self) -> &'static str {
         corset::name_of(self)
@@ -868,9 +892,9 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
         "1890_black" => ("corset", vec![("corset", "corset_1890_black")]),
         "bridal" | "1890_bridal" => ("corset", vec![("corset", "corset_1890_bridal")]),
         "plunge" | "plunge_front" | "1905" => ("corset", vec![("corset", "corset_1905_plunge")]),
-        "skirted" | "deep_skirted" | "1915" => {
-            ("corset", vec![("corset", "corset_1915_skirted")])
-        }
+        "skirted" | "deep_skirted" | "1915" => ("corset", vec![("corset", "corset_1915_skirted")]),
+        "1820" | "gusseted" => ("corset", vec![("corset", "corset_1820")]),
+        "1875" | "quilted" => ("corset", vec![("corset", "corset_1875")]),
         _ => return,
     };
     map.insert("kind".into(), Value::String(kind.into()));
@@ -884,7 +908,7 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
 /// tool's).
 pub fn schema_properties() -> Value {
     json!({
-        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bra", "bikini_top", "bikini", "underwear_set", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "closed_front", "1830", "corded", "riding", "wasp", "wasp_waist", "1890_black", "bridal", "plunge", "plunge_front", "1905", "skirted", "deep_skirted", "1915"], "description": "corset (stays): a historical corset drafted from the avatar's measurements to its block's own waist reduction (corset, waist_reduction_cm); 1860 (closed_front) is an 1860 ten-panel closed-front corset; 1830 (corded) an 1830–45 corded corset with a high back; riding an 1890 riding corset cut under the bust; wasp (wasp_waist) an 1890 wasp-waist corset; 1890_black an 1890 eight-panel corset; bridal the 1890 C.B. bridal corset; plunge (1905) a 1905 plunge front corset; skirted (1915) a 1915 deep skirted corset. polo (polo_shirt): a knit polo with set-in sleeves, a ribbed collar folded at its roll line (collar polo_rib) and a buttoned placket (front_opening placket), short sleeves and jersey unless given; shirt (button_up): the same block with a two-piece shirt collar (stand and fall) buttoned all down the front (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom: leg_cut low, classic or high), bralette (bra, bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs). bodysuit: a close one-piece from the shoulders to the crotch, legs bare (bodysuits, gymnastics and dance leotards, one-piece swimsuits); cut from stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber (cropped, zip, ribbed neck band, cuffs and hem), hoodie (hood, ribbed cuffs and hem, jersey), coat (knee length, zip), blazer (hip length unless given, single_breasted with notched lapels, welt pockets, wool), trench (knee length, double_breasted with notched lapels, belt, welt pockets, cotton) and peacoat (hip length, double_breasted with notched lapels, wool) fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
+        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bra", "bikini_top", "bikini", "underwear_set", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "closed_front", "1830", "corded", "riding", "wasp", "wasp_waist", "1890_black", "bridal", "plunge", "plunge_front", "1905", "skirted", "deep_skirted", "1915", "1820", "gusseted", "1875", "quilted"], "description": "corset (stays): a historical corset (the block: corset; waist_reduction_cm). polo (polo_shirt): a knit polo with set-in sleeves, a ribbed collar folded at its roll line (collar polo_rib) and a buttoned placket (front_opening placket), short sleeves and jersey unless given; shirt (button_up): the same block with a two-piece shirt collar (stand and fall) buttoned all down the front (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom: leg_cut low, classic or high), bralette (bra, bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs). bodysuit: a close one-piece from the shoulders to the crotch, legs bare (bodysuits, gymnastics and dance leotards, one-piece swimsuits); cut from stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber (cropped, zip, ribbed neck band, cuffs and hem), hoodie (hood, ribbed cuffs and hem, jersey), coat (knee length, zip), blazer (hip length unless given, single_breasted with notched lapels, welt pockets, wool), trench (knee length, double_breasted with notched lapels, belt, welt pockets, cotton) and peacoat (hip length, double_breasted with notched lapels, wool) fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
         "silhouette": {"type": "string", "enum": ["fitted", "a_line", "fit_and_flare", "shift"], "description": "fitted: close, straight skirt; a_line (default); fit_and_flare: full skirt; shift: loose"},
         "length": {"type": "string", "enum": ["crop", "waist", "hip", "mini", "knee", "midi", "ankle", "floor"], "description": "crop/waist/hip for tops and jackets (hip by default); knee by default for dresses and skirts; trousers: mini (shorts), knee, midi or ankle (default)"},
         "length_cm": {"type": "number", "description": "Instead of length: the skirt or trousers from the waist down, or a top, jacket or cape from the shoulder"},
@@ -940,8 +964,8 @@ pub fn schema_properties() -> Value {
         "pockets": {"type": "string", "enum": ["none", "patch", "cargo", "welt"], "description": "patch: on a jacket's fronts or the trousers' back; cargo: larger, on a jacket's fronts or over the trousers' thighs; welt: a narrow welt on each of a jacket's or coat's lower fronts"},
         "underwear": {"type": "string", "enum": ["boxer_briefs", "briefs", "bralette", "bikini"], "description": "Which underwear kind underwear is (briefs by default); the kind's own words (boxer_briefs, briefs, bralette, bikini...) set it"},
         "pouch": {"type": "string", "enum": ["flat", "contoured", "full"], "description": "Boxer briefs and briefs: flat (a plain front; boxer briefs' two fronts meet down a centre seam), contoured (a pouch set in along curved seams, standing out over the groin; boxer briefs' default) or full (more room)"},
-        "corset": {"type": "string", "enum": ["corset_1860", "corset_1830", "corset_1890_riding", "corset_1890_wasp", "corset_1890_black", "corset_1890_bridal", "corset_1905_plunge", "corset_1915_skirted"], "description": "Which historical block kind corset is (corset_1860 by default): corset_1860 (closed_front): an 1860 ten-panel closed-front corset, cotton corded, a wooden busk and a laced back; corset_1830 (corded): an 1830–45 eight-panel corded corset, long with a high back; corset_1890_riding (riding): fourteen panels cut under the bust and high on the hip; corset_1890_wasp (wasp): fourteen panels to an hour-glass, a spoon busk; corset_1890_black: eight panels, lightly boned; corset_1890_bridal (bridal): twelve panels, steam moulded, a spoon busk; corset_1905_plunge (plunge): eight panels, a short busk, the front dipping low in a V; corset_1915_skirted (skirted): fourteen panels skirted almost to the knees, the front seam open below the hip"},
-        "waist_reduction_cm": {"type": "number", "minimum": 0, "maximum": 25, "description": "Corsets: how far the waist is taken in below the body's waist girth (5 cm by default, as the historical blocks; 0 cuts the corset to the body's own waist so it closes on the avatar as it is)"}
+        "corset": {"type": "string", "enum": ["corset_1860", "corset_1830", "corset_1890_riding", "corset_1890_wasp", "corset_1890_black", "corset_1890_bridal", "corset_1905_plunge", "corset_1915_skirted", "corset_1820", "corset_1875"], "description": "The block: corset_1860 (closed_front) ten panels, the default; corset_1830 (corded) eight, a high back; corset_1890_riding (riding) fourteen, underbust; corset_1890_wasp (wasp) fourteen; corset_1890_black eight; corset_1890_bridal (bridal) twelve; corset_1905_plunge (plunge) eight, a V front; corset_1915_skirted (skirted) fourteen, skirted; corset_1820 (gusseted) and corset_1875 (quilted) gusseted"},
+        "waist_reduction_cm": {"type": "number", "minimum": 0, "maximum": 25, "description": "Corsets: cm taken in at the waist (5 by default; 0 cuts it to the body's own girths)"}
     })
 }
 
@@ -968,6 +992,10 @@ pub struct Body {
     pub crotch_y: f64,
     /// The +x leg's hip, knee and ankle joints, (x, y).
     pub leg: [DVec2; 3],
+    /// The surface the measurements were taken from, as posed: a start that must clear the
+    /// avatar exactly (a corset's rings in the armpit) is tested against it, not against its
+    /// vertices alone.
+    pub surface: std::sync::Arc<SurfaceMesh>,
     /// Shoulder and elbow joints of each arm, the +x arm (the avatar's left) first.
     pub arms: [[DVec3; 2]; 2],
     /// The wrist joint of each arm, the +x arm first. In the straight-arm draping A-pose the
@@ -1257,6 +1285,7 @@ impl Body {
                 xy(joint("joint-l-knee")?),
                 xy(joint("joint-l-ankle")?),
             ],
+            surface: std::sync::Arc::new(surface.clone()),
             arms: [[l, joint("joint-l-elbow")?], [r, joint("joint-r-elbow")?]],
             wrists,
             wrist_girth,
@@ -1594,9 +1623,13 @@ const HELD_STIFFER: f64 = 8.;
 
 /// Whether a seam carries the garment's weight (shoulders, straps sewn there, a bodysuit's
 /// crotch, which holds it down against the shoulders, the ends of underwear's elastic waistband,
-/// which close the ring it hangs from) and is sewn the stiffest.
+/// which close the ring it hangs from) or is a rigid closure (a corset's busk, a steel or
+/// wooden bar hooked shut) and is sewn the stiffest.
 fn carries_weight(seam: &str) -> bool {
-    seam.starts_with("shoulder") || seam == "crotch" || seam.starts_with("elastic-end")
+    seam.starts_with("shoulder")
+        || seam == "crotch"
+        || seam.starts_with("elastic-end")
+        || seam == "busk"
 }
 
 type NamedTack = (String, (String, DVec2), (String, DVec2));
@@ -2309,7 +2342,12 @@ fn compile_corset(
         ));
     }
     let preset = preset_named(spec.fabric.as_deref().unwrap_or("cotton"))?;
-    corset::draft(&mut d, spec, body, vertices, preset.id)?;
+    match spec.corset.unwrap_or_default() {
+        CorsetStyle::Corset1820 | CorsetStyle::Corset1875 => {
+            corset_gusset::draft(&mut d, spec, body, vertices)?
+        }
+        _ => corset::draft(&mut d, spec, body, vertices, preset.id)?,
+    }
     let mut compiled = finish(d, spec, body, preset)?;
     // Every gore is interfaced, as a corset's are (boned or corded): they hold their shape.
     let ids: Vec<String> = compiled

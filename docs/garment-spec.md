@@ -574,8 +574,9 @@ and the crotch out of the most strained spots (32.6 % before, now under 25 %).
 
 ## Corsets (25 December 2026)
 
-`kind: corset` (`src/garment_spec/corset.rs`) drafts a historical corset from the avatar's own
-measurements: eight blocks from the two volumes (the table below), the `corset_1860` (also written
+`kind: corset` (`src/garment_spec/corset.rs`, the gusseted blocks in `corset_gusset.rs`) drafts a
+historical corset from the avatar's own
+measurements: ten blocks from the two volumes (the table below), the `corset_1860` (also written
 `1860` or `closed_front`) by default, a ten-panel closed-front corset of the 1860s with a wooden busk
 and a laced back, cotton corded. The method is
 Mandy Barrington's (*Stays and Corsets: Historical Patterns Translated for the Modern Body*, Focal Press
@@ -603,8 +604,10 @@ against another.
 | `corset_1890_bridal` | `bridal` | 12 | bust, waist, lower mid-hip | 2, 5, 2 cm | Vol. 2 |
 | `corset_1905_plunge` | `plunge`, `1905` | 8 | bust, waist, lower mid-hip | 2, 5, 2 cm; the fronts 2 cm apart at the bust | Vol. 2 |
 | `corset_1915_skirted` | `skirted`, `1915` | 14 | bust, waist, hip | 3, 5, 0 cm | Vol. 2 |
+| `corset_1820` | `1820`, `gusseted` | 10 (a back and a front a side, two bust gussets, a hip gusset) | bust, waist, hip | 1, 2, 0 cm, with 3.5 cm of room at the bust and 2.5 at the hip | Vol. 1 |
+| `corset_1875` | `1875`, `quilted` | 12 (as the 1820, and a front hip gusset) | bust, waist, hip | 2, 5, 2 cm, with 2 cm of room at the hip | Vol. 1 |
 
-All eight are gored corsets built the same way from a block table (`Style` in `corset.rs`): the
+The first eight are gored corsets built the same way from a block table (`Style` in `corset.rs`): the
 rows they measure on (the under-bust line is halfway from the bust to the waist, the mid-hip
 halfway from the waist to the hip, the lower mid-hip three quarters of the way, the high mid-hip
 2 cm above the mid-hip, as the books set them on the basic block), each gore's share of the half
@@ -672,21 +675,57 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   the helper's default for a boot or a bodice), the lower back, where the edge curls round the hip, opened
   to 20 mm with every diagonal at its rest length: a diagonal's cord spans the pitch along the edge as
   well as the gap across it, and a curled edge shortens the chord it spans. Not kept for the corset.
+- **Gusseted blocks (`corset_gusset.rs`).** The 1820 and the 1875 have a back and a front panel a
+  side, shaped not by seams but by gussets set into slits: a panel is cut with a narrow slit (1 cm
+  wide at its base, a little wider at the measurement row, running on to the edge) and the gusset
+  is a wedge as wide at the row as its table says, its sides exactly as long as the slit's; sewn,
+  the slit opens to take it. Two bust gussets a side rise from the under-bust line to the top edge
+  (the 1875's widths are calculated, as the book does, from the front's waist and what the half
+  bust leaves), a hip gusset drops from the waist to the hem in the back's parallel-sided slit,
+  and the 1875 has a front hip gusset, a wedge between the back and the front from the waist down.
+  The side seam's two edges are made exactly as long on the outlines as built. The top edge runs
+  under the arms above the bust line, and a figure whose chest there is larger than its bust (the
+  mannequin's is 3 cm larger: a small bust on a broad ribcage) would have the top, cut to the bust,
+  tight there: the side tops move apart to cut the top to the girth at their height when that is
+  larger (`Body::girth_at`). The block's bust and hip reductions scale with the waist reduction
+  asked for, so `waist_reduction_cm: 0` cuts the corset to all three of the body's girths. The
+  gussets start over their slits on outer rings (the bust gussets on the base ring enlarged by
+  their gap all round, since an outer ring only deeper would touch the front's at the body's side,
+  where a slit may lie; two over neighbouring slits that overlap in the flat take the next ring;
+  one that would cross a centre line starts a gap short of it), the 1875's front hip gusset in the
+  gap between the panels' side edges on the first outer ring, fitted band by band down its height.
+  Not built: the 1820's straps, the 1875's cording and quilting (the panels are stiffened as
+  interfaced cloth); the answer says so.
 - **Reduction and the avatar.** The avatar mesh does not compress: a corset cut 5 cm under the waist
   closes only on an avatar reshaped to the corseted girths, and the answer says so (a 65 cm waist and an
   84 cm bust for the 1.75 m mannequin; `waist_reduction_cm: 0` cuts it to the body's own waist instead).
 - **Start.** Every gore is interfaced (`strengthened_panels`, ten times stiffer: the stand-in for bones
   and cording, so the gores hold their shape) and starts bent round the body on one elliptical ring
   about the centre line, from the centre back round past the side to the centre front, both halves on it
-  (the left half's mirrored points walk the other way round). The ring is as wide as the torso's vertices
-  at their widest plus 4 mm, never wider than the upper arms' inner surfaces above the corset's top, and
-  as deep as half the body's reach plus 8 mm, deepened, and when deepening alone cannot clear a flat back
-  or a full bust widened a step at a time, until every point of every gore starts 8 mm clear of the
-  torso's vertices; it starts further behind the back the deeper it is (12 cm per metre of depth), since
-  an ellipse curves forward along a flat back faster than the back does. Neighbouring gores overlap
-  where they lie from the centre back, so they start on rings 12 mm apart, alternately, the left half one
-  ring further out. The ring is a tenth to a fifth larger round than the sewn corset (a body is not an
-  ellipse), and the seams close it onto the body.
+  (the left half's mirrored points walk the other way round). The ring is as wide as the torso's side
+  plus 4 mm where the ring must pass between the torso and the arms (from the side tops' height up to
+  the top, the side found by rays cast through the avatar's surface from the centre line; below, a
+  wider body, a stout waist beside the elbow or the hips, is cleared by the ring's flare, not its
+  width), and as deep as half the body's reach plus 8 mm. On that width the clear ring that costs the
+  cloth the least travel is taken, searching depth (the front and back move out: a full bust needs it)
+  against a flare toward the hem of up to 9 cm (the hem widens all round: the hips, and the thighs
+  spread in the A-pose under a skirt, need it; 1 cm of flare counts as 1.5 cm of depth), and only when
+  nothing on that width clears is the ring widened a step; a ring must also be at least as long round
+  as the frame is wide, or a half's pieces would run on flat past the centre front into the other
+  half's. **Clear** means every sample point of every piece, on the ring it actually starts on, lies
+  at least 4 mm off the avatar's surface, measured exactly against the mesh (`MeshCollider`, arms
+  included: the armpit gap is a few millimetres wide, and a test against the vertices alone let a
+  ring pass between them through the faces). The ring starts further behind the back the deeper it
+  is (12 cm per metre of depth), since an ellipse curves forward along a flat back faster than the
+  back does. Neighbouring gores overlap where they lie from the centre back, so they start on rings
+  12 mm apart, alternately, the left half one ring further out; an outer ring is concentric with the
+  base ring, as wide as it at the top and a gap wider at the hem, and a piece whose top lies below
+  the frame's starts where its ring has already grown. The side tops are capped at the arm-free
+  height: 1 cm under the underarm, and lower where the arms still hang within 3.5 cm of the torso's
+  side there (rays again), room for a side seam's two edges and a gusset's outer ring between them.
+  The ring is a tenth to a fifth larger round than the sewn corset (a body is not an ellipse), and
+  the seams close it onto the body. `Body` carries the surface it was measured from (`surface`) for
+  these tests.
 - **Measured (`tests/garment_spec_corset.rs`, CPU, 24 iterations, 1.75 m mannequin):** on the mannequin
   reshaped to a 65 cm waist and 84 cm bust the 1860 corset rests after 1.25 simulated seconds where it was
   drafted (mean height within 3 cm), every sewn seam closed to 4.6 mm and no cloth in the body; the
@@ -704,15 +743,31 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   to the mannequin's own waist and draped with the editor's step (dt 1/60, 16 iterations) for
   2.5 s, every block rests within 4 cm of where it was drafted (the riding corset 3.9 cm down, the
   rest under 3 cm), its laced back 10.5–11.5 mm open on average (the rows of eyelets 1 cm apart),
-  the cord pulling 7–18 N at most, no cloth in the body, and its seams close to 5–7 mm but for the
-  1830's sheared third gore (11.6 mm) and the 1905's small back gore beside its wide second
-  (13.3 mm). Start rings: gores that overlap in the flat start on rings a gap apart, each deeper
-  than the base ring and, by a widening taper, wider toward the hem (as wide as the base at the
-  top, where the arm hangs beside the top corners); a plain ring could not start the 1915's skirt
+  the cord pulling 6–22 N at most, no cloth in the body, and its seams close to 5–7 mm but for the
+  1830's sheared third gore (11.9 mm) and the 1905's small back gore beside its wide second
+  (13.8 mm). The gusseted blocks (26 December): the 1820's seams close to 8.7 mm and it slides
+  5.3 cm down (a strapped design built without its straps, its top cut 7 cm over the bust line,
+  above the mannequin's armpit; the limit for it is 6 cm); the 1875's close to 3–4 mm along the
+  side seam but its two corners open, the top one under the arm to 15.7 mm (the limit for the
+  gusseted blocks is 20 mm): the seam joins the back's straight edge to a front edge leaning 4 cm
+  to the waist, and the seam's end carries the top edge's pull (widening the top brought it from
+  18 to 14–16 mm; sliding the pieces round the ring to start the seam nearly shut, or lowering the
+  side tops, did not close it). A plain ring could not start the 1915's skirt
   clear of the legs, spread in the A-pose, so a ring may flare up to 9 cm toward the hem when it
   must.
-- **Limits.** The gusseted corsets (the 1820 and the 1875, bust and hip gussets set into slits) and
-  the stays (bodice-cut with straps and tabs) are not built yet.
+- **Across the body's shapes (`every_block_drafts_across_the_size_range`, 26 December):** all ten
+  blocks drafted on the mannequin reshaped to six figures (80/62/84 cm at 1.55 m, 94/76/100 at
+  1.68, 112/94/118 at 1.75, 124/104/130 at 1.90, an apple 102/98/100 at 1.70 and a pear 86/70/112
+  at 1.65) compile, pass the sewing audit with every seam exactly equal, start clear of the avatar
+  (the OGC initial-intersection check) and sum to the reduced half waist at the waist line. What
+  it took: the exact surface test (a 1.55 m figure's arm lay 5.7 mm from the ring's vertices and
+  through its faces), the torso's width by rays (the apple's waist beside its elbow was classed as
+  arm by the vertex test, and no ring fitted), the ring at least as long as the frame (the pear's
+  frame is its half hip, and on a ring sized to its ribs the fronts ran past the centre front into
+  each other), the cheapest of depth and flare (the large figure's riding corset took a 43 cm deep
+  ring where 9 cm of flare served), the hand counted as arm and the piece's own ring tested (a
+  piece whose top lies below the frame's was tested a gap too large).
+- **Limits.** The stays (bodice-cut with straps and tabs) are not built yet.
   The corset is not among `evals/garment-specs/bench.json`'s specs: `tests/crossing_lines.rs` pins
   that set's count and (on Linux) its meshes, and the corset's gores, whose waist line crosses
   their bone and eyelet channels, mesh on the crossing-lines path rather than the plain one that
@@ -720,9 +775,9 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   the mesh vertices along the waist, and with them the drape (a seam then stayed 11 mm open and
   the corset slid 3 cm): the crossing lines are kept.
   Bones are stood in for by the interfacing and drawn as channels only; the lacing cord keeps the
-  length it was tied with between each pair of eyelets (it does not slide through them). The ring start is loose and relies on the lacing to hold the tube shut; the side gores' top
-  corners start a few millimetres inside the upper arms' inner surfaces (the A-pose arms hang close
-  beside the torso just above the bust). The corset's lacing is built in its compiler from the eyelet
+  length it was tied with between each pair of eyelets (it does not slide through them). The ring start is loose and relies on the lacing to hold the tube shut; the side tops start a few
+  millimetres from the upper arms' inner surfaces (the A-pose arms hang close beside the torso just
+  above the bust). The gusseted blocks' side seam opens 14–16 mm at its top corner (above). The corset's lacing is built in its compiler from the eyelet
   positions; the general helper (`LaceEdges`, and the Lace mode's click-through-the-eyelets) is in
   [lacing](lacing.md).
 

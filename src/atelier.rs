@@ -126,6 +126,8 @@ mod icons;
 mod issue_ui;
 #[path = "atelier/keymap.rs"]
 mod keymap;
+#[path = "atelier/lacing_ui.rs"]
+mod lacing_ui;
 #[path = "atelier/layers_ui.rs"]
 mod layers_ui;
 #[path = "atelier/layout.rs"]
@@ -150,8 +152,6 @@ mod object_browser_ui;
 mod palette_ui;
 #[path = "atelier/perf.rs"]
 mod perf;
-#[path = "atelier/lacing_ui.rs"]
-mod lacing_ui;
 #[path = "atelier/pin_tool.rs"]
 mod pin_tool;
 #[path = "atelier/pins_ui.rs"]

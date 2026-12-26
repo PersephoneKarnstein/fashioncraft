@@ -1850,8 +1850,7 @@ pub fn prepare_lacing_tie_edit(
     let Some(lacing) = template.lacings.iter_mut().find(|l| l.id == id) else {
         return Err(format!("There is no lacing {id}"));
     };
-    let Some(lengths) = crate::garment::lacing::current_lengths(lacing, compiled, &state.x)
-    else {
+    let Some(lengths) = crate::garment::lacing::current_lengths(lacing, compiled, &state.x) else {
         return Err(format!("Lacing {id} is on a piece that is not simulated"));
     };
     lacing.rest_m = lengths.iter().map(|l| (l - take_up_m).max(0.)).collect();

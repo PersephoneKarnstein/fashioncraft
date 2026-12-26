@@ -74,13 +74,13 @@ impl Atelier {
             i18n::tr(ui_lang, "laces"),
         ));
         if picked > 0 {
-            ui.label(format!(
-                "{picked} {}",
-                i18n::tr(ui_lang, "eyelets picked")
-            ));
+            ui.label(format!("{picked} {}", i18n::tr(ui_lang, "eyelets picked")));
         }
         if ui
-            .add_enabled(picked >= 2, egui::Button::new(i18n::tr(ui_lang, "Tie here")))
+            .add_enabled(
+                picked >= 2,
+                egui::Button::new(i18n::tr(ui_lang, "Tie here")),
+            )
             .on_hover_text(i18n::tr(
                 ui_lang,
                 "Lace the picked eyelets in order with the cord as long as it hangs now: \
@@ -91,7 +91,10 @@ impl Atelier {
             tie = Some(false);
         }
         if ui
-            .add_enabled(picked >= 2, egui::Button::new(i18n::tr(ui_lang, "Pull tight")))
+            .add_enabled(
+                picked >= 2,
+                egui::Button::new(i18n::tr(ui_lang, "Pull tight")),
+            )
             .on_hover_text(i18n::tr(
                 ui_lang,
                 "Lace the picked eyelets in order and pull the cord tight between pieces \
@@ -145,11 +148,7 @@ impl Atelier {
             return;
         }
         let tool = &mut self.authoring.pin_tool.lacing;
-        if tool
-            .selected
-            .as_ref()
-            .is_none_or(|id| !ids.contains(id))
-        {
+        if tool.selected.as_ref().is_none_or(|id| !ids.contains(id)) {
             tool.selected = ids.first().cloned();
         }
         let Some(selected) = tool.selected.clone() else {
@@ -348,11 +347,7 @@ impl Atelier {
             self.status = if tight {
                 i18n::tr(ui_lang, "Laced and pulled tight").into()
             } else {
-                i18n::tr(
-                    ui_lang,
-                    "Laced where it hangs · Tighten pulls the cord in",
-                )
-                .into()
+                i18n::tr(ui_lang, "Laced where it hangs · Tighten pulls the cord in").into()
             };
         }
     }
@@ -533,8 +528,16 @@ impl Atelier {
             egui::ComboBox::from_id_salt("lace-pattern")
                 .selected_text(i18n::tr(ui_lang, pattern_name(tool.pattern)))
                 .show_ui(ui, |ui| {
-                    for p in [LacePattern::CrissCross, LacePattern::Spiral, LacePattern::Ladder] {
-                        ui.selectable_value(&mut tool.pattern, p, i18n::tr(ui_lang, pattern_name(p)));
+                    for p in [
+                        LacePattern::CrissCross,
+                        LacePattern::Spiral,
+                        LacePattern::Ladder,
+                    ] {
+                        ui.selectable_value(
+                            &mut tool.pattern,
+                            p,
+                            i18n::tr(ui_lang, pattern_name(p)),
+                        );
                     }
                 });
             for (label, value, range, hint) in [
@@ -588,17 +591,15 @@ impl Atelier {
         let tool = &self.authoring.pin_tool.lacing;
         let mut b = self.authoring.ends[1].clone();
         b.reversed ^= self.authoring.reverse;
-        let n = (1..)
-            .find(|k| {
-                let id = format!("lacing_{k}");
-                !self
-                    .project
-                    .template
-                    .lacings
-                    .iter()
-                    .any(|l| l.id == id || l.id == format!("{id}-1") || l.id == format!("{id}-2"))
-            })
-            .unwrap_or(1);
+        let n =
+            (1..)
+                .find(|k| {
+                    let id = format!("lacing_{k}");
+                    !self.project.template.lacings.iter().any(|l| {
+                        l.id == id || l.id == format!("{id}-1") || l.id == format!("{id}-2")
+                    })
+                })
+                .unwrap_or(1);
         let edges = EdgeLacing {
             pattern: tool.pattern,
             pitch_m: tool.pitch_mm / 1000.,
@@ -606,11 +607,7 @@ impl Atelier {
             margin_m: tool.margin_mm / 1000.,
             gap_m: tool.gap_mm / 1000.,
             stiffness: tool.stiffness,
-            ..EdgeLacing::new(
-                &format!("lacing_{n}"),
-                self.authoring.ends[0].clone(),
-                b,
-            )
+            ..EdgeLacing::new(&format!("lacing_{n}"), self.authoring.ends[0].clone(), b)
         };
         if self.edit(authoring::Command::LaceEdges { edges }) {
             self.authoring.ends.clear();

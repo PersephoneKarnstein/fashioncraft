@@ -182,14 +182,13 @@ pub fn eyelet_points(
 
 /// How long each stretch of `lacing` is now, eyelet to eyelet at positions `x`, metres:
 /// what tying the lace where it hangs sets its cord lengths to.
-pub fn current_lengths(lacing: &Lacing, garment: &CompiledGarment, x: &[DVec3]) -> Option<Vec<f64>> {
+pub fn current_lengths(
+    lacing: &Lacing,
+    garment: &CompiledGarment,
+    x: &[DVec3],
+) -> Option<Vec<f64>> {
     let points = eyelet_points(lacing, garment, x)?;
-    Some(
-        points
-            .windows(2)
-            .map(|w| w[0].0.distance(w[1].0))
-            .collect(),
-    )
+    Some(points.windows(2).map(|w| w[0].0.distance(w[1].0)).collect())
 }
 
 /// The pull of each stretch of `lacing` at positions `x`, newtons: the cord's stiffness
@@ -277,7 +276,11 @@ pub fn lacing_triangles(
                 ]
             };
             let n = (w[0].1 + w[1].1).normalize_or_zero();
-            let side = along.cross(if n == DVec3::ZERO { along.any_orthonormal_vector() } else { n });
+            let side = along.cross(if n == DVec3::ZERO {
+                along.any_orthonormal_vector()
+            } else {
+                n
+            });
             let side = side.normalize_or_zero();
             let up = side.cross(along).normalize_or_zero();
             let r = 0.5 * CORD_M;
@@ -472,9 +475,11 @@ pub fn lace_edges(template: &GarmentTemplate, spec: &EdgeLacing) -> Result<Vec<L
         || !(0.0..=0.5).contains(&spec.margin_m)
         || !(0.0..=0.5).contains(&spec.gap_m)
     {
-        return Err("Lacing eyelets are pitched 2 mm to 50 cm apart, set 0 to 10 cm in from the \
+        return Err(
+            "Lacing eyelets are pitched 2 mm to 50 cm apart, set 0 to 10 cm in from the \
                     edge, 0 to 50 cm from its ends, and the edges held 0 to 50 cm apart"
-            .into());
+                .into(),
+        );
     }
     if spec.id.trim().is_empty() {
         return Err("A lacing needs an id".into());
@@ -482,7 +487,8 @@ pub fn lace_edges(template: &GarmentTemplate, spec: &EdgeLacing) -> Result<Vec<L
     let paths = [edge_path(template, &spec.a)?, edge_path(template, &spec.b)?];
     let lengths = paths.each_ref().map(|p| polyline_length(p));
     let shortest = lengths[0].min(lengths[1]);
-    let count = (((shortest - 2. * spec.margin_m) / spec.pitch_m).floor() as isize + 1).max(2) as usize;
+    let count =
+        (((shortest - 2. * spec.margin_m) / spec.pitch_m).floor() as isize + 1).max(2) as usize;
     if count * 2 > MAX_EYELETS {
         return Err(format!(
             "That pitch sets more than {MAX_EYELETS} eyelets: lace a shorter stretch or pitch \
@@ -490,8 +496,22 @@ pub fn lace_edges(template: &GarmentTemplate, spec: &EdgeLacing) -> Result<Vec<L
         ));
     }
     let rows = [
-        eyelets_along(template, &spec.a.panel, &paths[0], count, spec.margin_m, spec.inset_m),
-        eyelets_along(template, &spec.b.panel, &paths[1], count, spec.margin_m, spec.inset_m),
+        eyelets_along(
+            template,
+            &spec.a.panel,
+            &paths[0],
+            count,
+            spec.margin_m,
+            spec.inset_m,
+        ),
+        eyelets_along(
+            template,
+            &spec.b.panel,
+            &paths[1],
+            count,
+            spec.margin_m,
+            spec.inset_m,
+        ),
     ];
     let panels = [spec.a.panel.as_str(), spec.b.panel.as_str()];
     // An eyelet as (row, index); the cord between two of them as the edges would hold it.
@@ -614,7 +634,10 @@ mod tests {
         assert!(lace.validate(|p| p == "p").is_ok());
         assert!(lace.validate(|_| false).is_err());
         lace.rest_m.pop();
-        assert!(lace.validate(|p| p == "p").is_err(), "one length per stretch");
+        assert!(
+            lace.validate(|p| p == "p").is_err(),
+            "one length per stretch"
+        );
     }
 
     #[test]
@@ -664,7 +687,11 @@ mod tests {
         // The bar across the first pair holds the edges touching: the two insets apart; a
         // crossing stretch spans one pitch along and the same across.
         let second = &laces[1];
-        assert!((second.rest_m[0] - 0.02).abs() < 1e-9, "{:?}", second.rest_m);
+        assert!(
+            (second.rest_m[0] - 0.02).abs() < 1e-9,
+            "{:?}",
+            second.rest_m
+        );
         assert!(
             (second.rest_m[1] - (0.05f64.powi(2) + 0.02f64.powi(2)).sqrt()).abs() < 1e-9,
             "{:?}",

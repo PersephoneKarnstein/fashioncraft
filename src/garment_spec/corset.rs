@@ -35,10 +35,12 @@
 use super::outerwear::sew_flat;
 use super::underwear::samples;
 use super::{Body, CorsetStyle, Draft, GarmentSpec, Piece, curved, mirror_path, seg};
+use crate::avatar::MeshCollider;
 use crate::garment::domain::InternalLine;
 use crate::garment::lacing::Lacing;
 use crate::garment::template::{PanelWrap, TackPoint};
 use glam::{DVec2, DVec3};
+use std::f64::consts::PI;
 
 /// How far of the way from the waist line down to the hip line the gores' hip widths are set
 /// at: the books' "lower mid-hip line", three quarters of the way.
@@ -47,18 +49,18 @@ const HIP_ROW: f64 = 0.75;
 /// beside the torso, so equalising an edge may not raise a top corner higher than this above
 /// the bust (or above where the block itself put it): what it would add above that goes to
 /// the bottom corner instead.
-const TOP_MOST: f64 = 0.02;
+pub(super) const TOP_MOST: f64 = 0.02;
 /// How much the top and bottom edges bow, metres.
-const EDGE_BOW: f64 = 0.004;
+pub(super) const EDGE_BOW: f64 = 0.004;
 /// How far from the centre back or centre front a top corner may stand above the underarm
 /// (the body is clear of the arms there), and how far under the arm the tops are kept
 /// elsewhere, on a 1.75 m body.
-const SIDE_TOP_REACH: f64 = 0.06;
-const SIDE_TOP_UNDER: f64 = 0.01;
+pub(super) const SIDE_TOP_REACH: f64 = 0.06;
+pub(super) const SIDE_TOP_UNDER: f64 = 0.01;
 /// How far over the bust a top corner at the side may be set (equalising may still raise it
 /// to [`TOP_MOST`]): the armpit gap beside the torso is a few millimetres wide, so a side cut
 /// 2 cm over the bust (the 1915's) could not start clear of the arm.
-const SIDE_TOP_OVER_BUST: f64 = 0.01;
+pub(super) const SIDE_TOP_OVER_BUST: f64 = 0.01;
 /// How far apart, in depth, the rings neighbouring gores and the two halves start on, metres.
 const LAYER_GAP: f64 = 0.012;
 /// How far apart the lacing's eyelets are down the centre back, and how far in from the top and
@@ -70,8 +72,8 @@ const LACING_END: f64 = 0.03;
 /// `docs/garment-spec.md`, Corsets).
 const LACE_STIFFNESS: f64 = 5000.;
 /// How wide a bone channel is, and how far in from the centre lines the first runs.
-const CHANNEL: f64 = 0.007;
-const EYELET_CHANNEL: f64 = 0.01;
+pub(super) const CHANNEL: f64 = 0.007;
+pub(super) const EYELET_CHANNEL: f64 = 0.01;
 /// How far from the avatar's torso a wrapped gore starts, metres: the upper arm hangs beside
 /// a corset's top corners, so the ring cannot be wide enough to start 2 cm from everything.
 const CLEARANCE: f64 = 0.008;
@@ -84,6 +86,13 @@ const TORSO_REACH: f64 = 0.2;
 const ARM_RADIUS: f64 = 0.055;
 /// How far inside the upper arm's inner surface the ring's sides stay, on a 1.75 m body.
 const ARM_CLEARANCE: f64 = 0.005;
+/// How far the arm's inner surface must lie outside the torso's side, on a 1.75 m body, for
+/// a side seam's top to start there: the base ring's clearance, two outer rings' gaps (a
+/// gusset over its slit) and the clearance beyond them.
+const ARM_ROOM: f64 = 0.035;
+/// How far off the avatar's surface every point of a start is, metres, measured exactly:
+/// the armpit gap is a few millimetres wide, so no more than this is asked.
+const START_CLEARANCE: f64 = 0.004;
 /// How far behind the back the ring starts per metre of its depth, beyond the clearance: an
 /// ellipse curves forward along the back faster than a flat back does.
 const BACK_SHEAR: f64 = 0.12;
@@ -233,10 +242,16 @@ const CORSET_1830: Style = Style {
     front_gap: 0.,
     lean: &[[0.5; 3], [0.5, 0., 0.5], [0.75, 1., 0.], [0.5; 3]],
     top: &[
-        [At(Base::TowardUnderarm(1.), 3.5), At(Base::TowardUnderarm(0.9), 0.)],
+        [
+            At(Base::TowardUnderarm(1.), 3.5),
+            At(Base::TowardUnderarm(0.9), 0.),
+        ],
         [At(Base::TowardUnderarm(0.9), 0.), ROW],
         [ROW, At(Base::TowardUnderarm(1.), 5.)],
-        [At(Base::TowardUnderarm(1.), 5.), At(Base::TowardUnderarm(1.), 3.5)],
+        [
+            At(Base::TowardUnderarm(1.), 5.),
+            At(Base::TowardUnderarm(1.), 3.5),
+        ],
     ],
     bottom: &[
         [At(Base::Toward(0.5), 0.), At(Base::Row, 0.5)],
@@ -315,7 +330,10 @@ const CORSET_1890_WASP: Style = Style {
         [0.5; 3],
     ],
     top: &[
-        [At(Base::TowardUnderarm(1.), 0.), At(Base::TowardUnderarm(0.5), 0.)],
+        [
+            At(Base::TowardUnderarm(1.), 0.),
+            At(Base::TowardUnderarm(0.5), 0.),
+        ],
         [At(Base::TowardUnderarm(0.5), 0.), At(Base::Row, 1.)],
         [At(Base::Row, 1.), At(Base::Row, 1.5)],
         [At(Base::Row, 1.5), At(Base::Row, 1.)],
@@ -357,10 +375,22 @@ const CORSET_1890_BLACK: Style = Style {
         [At(Base::Row, 0.6), At(Base::Row, 0.6)],
     ],
     bottom: &[
-        [At(Base::WaistToHip(0.875), 0.), At(Base::WaistToHip(0.75), 0.6)],
-        [At(Base::WaistToHip(0.75), 0.6), At(Base::WaistToHip(0.75), 0.6)],
-        [At(Base::WaistToHip(0.75), 0.6), At(Base::WaistToHip(0.917), 0.)],
-        [At(Base::WaistToHip(0.917), 0.), At(Base::WaistToHip(1.), 0.)],
+        [
+            At(Base::WaistToHip(0.875), 0.),
+            At(Base::WaistToHip(0.75), 0.6),
+        ],
+        [
+            At(Base::WaistToHip(0.75), 0.6),
+            At(Base::WaistToHip(0.75), 0.6),
+        ],
+        [
+            At(Base::WaistToHip(0.75), 0.6),
+            At(Base::WaistToHip(0.917), 0.),
+        ],
+        [
+            At(Base::WaistToHip(0.917), 0.),
+            At(Base::WaistToHip(1.), 0.),
+        ],
     ],
     front_slit: false,
     description: "eight panels only, lightly boned, cinched at the waist, a busk at the front \
@@ -425,10 +455,16 @@ const CORSET_1905_PLUNGE: Style = Style {
         [At(Base::Row, 1.6), At(Base::Row, -1.)],
         [At(Base::Row, -1.), At(Base::Row, 0.5)],
         [At(Base::Row, 0.5), At(Base::AboveWaist(0.5), -1.)],
-        [At(Base::AboveWaist(0.5), -1.), At(Base::AboveWaist(0.5), -1.)],
+        [
+            At(Base::AboveWaist(0.5), -1.),
+            At(Base::AboveWaist(0.5), -1.),
+        ],
     ],
     bottom: &[
-        [At(Base::WaistToHip(0.5), 0.6), At(Base::WaistToHip(0.667), 0.)],
+        [
+            At(Base::WaistToHip(0.5), 0.6),
+            At(Base::WaistToHip(0.667), 0.),
+        ],
         [At(Base::WaistToHip(0.667), 0.), At(Base::Row, -0.5)],
         [At(Base::Row, -0.5), At(Base::WaistToHip(0.625), 0.)],
         [At(Base::WaistToHip(0.625), 0.), At(Base::Toward(1.), -1.2)],
@@ -487,6 +523,9 @@ const CORSET_1915_SKIRTED: Style = Style {
 
 fn style_of(style: CorsetStyle) -> &'static Style {
     match style {
+        CorsetStyle::Corset1820 | CorsetStyle::Corset1875 => {
+            unreachable!("a gusseted block is drafted by corset_gusset")
+        }
         CorsetStyle::Corset1860 => &CORSET_1860,
         CorsetStyle::Corset1830 => &CORSET_1830,
         CorsetStyle::Corset1890Riding => &CORSET_1890_RIDING,
@@ -498,8 +537,8 @@ fn style_of(style: CorsetStyle) -> &'static Style {
     }
 }
 
-/// Every block, for the tests.
-pub(super) const ALL: [CorsetStyle; 8] = [
+/// Every block, for the tests: the gored ones and the gusseted ones.
+pub(super) const ALL: [CorsetStyle; 10] = [
     CorsetStyle::Corset1860,
     CorsetStyle::Corset1830,
     CorsetStyle::Corset1890Riding,
@@ -508,11 +547,16 @@ pub(super) const ALL: [CorsetStyle; 8] = [
     CorsetStyle::Corset1890Bridal,
     CorsetStyle::Corset1905Plunge,
     CorsetStyle::Corset1915Skirted,
+    CorsetStyle::Corset1820,
+    CorsetStyle::Corset1875,
 ];
 
 /// The block's name, as the answer gives it.
 pub(super) fn name_of(style: CorsetStyle) -> &'static str {
-    style_of(style).name
+    match style {
+        CorsetStyle::Corset1820 | CorsetStyle::Corset1875 => super::corset_gusset::name_of(style),
+        _ => style_of(style).name,
+    }
 }
 
 impl Style {
@@ -617,7 +661,10 @@ pub(super) fn draft(
         (hip_row.girth(body) - st.reduction[2] * s) / 2.,
     ];
     if half.iter().any(|h| *h < 0.1) {
-        return Err(format!("This avatar is too small for the {} block", st.name));
+        return Err(format!(
+            "This avatar is too small for the {} block",
+            st.name
+        ));
     }
     let frame = half.iter().copied().fold(0., f64::max);
     let n = st.gores;
@@ -671,6 +718,7 @@ pub(super) fn draft(
             from - beyond
         }
     };
+    let arm_free = arm_free_height(body);
     let highest = (0..n)
         .flat_map(|k| st.top[k].iter().map(|at| height_of(*at, true)))
         .fold(rows[0], f64::max);
@@ -698,8 +746,16 @@ pub(super) fn draft(
             // only when the edge reaches past them.
             let u = (b[side] - w[side]).normalize_or_zero();
             let v = (h[side] - w[side]).normalize_or_zero();
-            let u = if u.y.abs() < 1e-9 { DVec2::new(0., -1.) } else { u };
-            let v = if v.y.abs() < 1e-9 { DVec2::new(0., 1.) } else { v };
+            let u = if u.y.abs() < 1e-9 {
+                DVec2::new(0., -1.)
+            } else {
+                u
+            };
+            let v = if v.y.abs() < 1e-9 {
+                DVec2::new(0., 1.)
+            } else {
+                v
+            };
             g.up[side] = u;
             g.down[side] = v;
             // A top asked for above the underarm is kept only near the centre lines, where
@@ -710,7 +766,7 @@ pub(super) fn draft(
             let from_centre = b[side].x.min(frame - b[side].x);
             if from_centre > SIDE_TOP_REACH * s {
                 top_height = top_height
-                    .min(body.underarm_y - SIDE_TOP_UNDER * s)
+                    .min(arm_free)
                     .min(body.bust_y + SIDE_TOP_OVER_BUST * s);
             }
             let ty = p(top_height);
@@ -734,6 +790,9 @@ pub(super) fn draft(
             // block itself put it, whichever is higher: under the armpit the arm hangs close
             // beside the torso.
             g.cap[side] = p(body.bust_y + TOP_MOST * s).min(ty);
+            if from_centre > SIDE_TOP_REACH * s {
+                g.cap[side] = g.cap[side].max(p(arm_free));
+            }
         }
         gores.push(g);
     }
@@ -772,8 +831,7 @@ pub(super) fn draft(
         [from + ch / 3. + off, from + ch * 2. / 3. + off]
     };
     let origin = DVec3::new(0., top_y, 0.);
-    for k in 0..n {
-        let g = &gores[k];
+    for (k, g) in gores.iter().enumerate() {
         let [tb, tf] = g.t;
         let [wb, wf] = g.w;
         let [eb, ef] = g.e;
@@ -856,8 +914,7 @@ pub(super) fn draft(
         closed: false,
         group: None,
     };
-    for k in 0..n {
-        let g = &gores[k];
+    for (k, g) in gores.iter().enumerate() {
         // The bone runs down the gore's middle: from the middle of its top edge through the
         // middle of its waist to the middle of its bottom edge (a gore sheared about its guide
         // line, as the 1830's third is, has no vertical line inside it), ending a little
@@ -938,67 +995,7 @@ pub(super) fn draft(
             },
         ));
     }
-    // The lacing: an eyelet in the middle of each eyelet channel every LACING_SPACING down the
-    // centre back, and one cord laced spirally through them (a bar across each pair, a
-    // diagonal up to the next), tied with just the cord each stretch needs when the two
-    // centre-back edges touch, so the corset is a closed tube that stays round on the body
-    // and the cord pulls only as the back opens (`crate::garment::lacing`). The eyelets lie on an internal line each, so every stretch
-    // of cord meets mesh vertices. Untie the lace to open the back.
-    // An eyelet in the middle of a 1 cm channel: 5 mm from the edge, so the two rows are 1 cm
-    // apart when the centre-back edges meet, as wide as the gores were cut for.
-    let eyelet_x = EYELET_CHANNEL / 2. * s;
-    let lace_top = gores[0].t[0].y + LACING_END * s;
-    let lace_bottom = gores[0].e[0].y - LACING_END * s;
-    let count = if lace_bottom > lace_top {
-        (((lace_bottom - lace_top) / (LACING_SPACING * s)).round() as usize).clamp(2, 40)
-    } else {
-        0
-    };
-    let mut ys = Vec::with_capacity(count);
-    for k in 0..count {
-        ys.push(lace_top + (lace_bottom - lace_top) * k as f64 / (count.max(2) - 1) as f64);
-    }
-    for (side, sign) in [("panel-1-right", 1.), ("panel-1-left", -1.)] {
-        if count < 2 {
-            break;
-        }
-        d.lines.push((
-            side.into(),
-            line(
-                "eyelets",
-                ys.iter().map(|y| DVec2::new(sign * eyelet_x, *y)).collect(),
-            ),
-        ));
-    }
-    if count >= 2 {
-        let eyelet = |right: bool, k: usize| TackPoint {
-            panel: if right { "panel-1-right" } else { "panel-1-left" }.into(),
-            uv: DVec2::new(if right { eyelet_x } else { -eyelet_x }, ys[k]),
-        };
-        // The cord between two eyelets with the edges touching: the rows' 1 cm apart across,
-        // the eyelets' spacing along.
-        let cord = |a: &TackPoint, b: &TackPoint| {
-            let across = if a.panel == b.panel { 0. } else { 2. * eyelet_x };
-            (across * across + (a.uv.y - b.uv.y).powi(2)).sqrt()
-        };
-        let strand = |id: &str, order: Vec<TackPoint>| {
-            let rest_m = order.windows(2).map(|w| cord(&w[0], &w[1])).collect();
-            Lacing {
-                rest_m,
-                stiffness: LACE_STIFFNESS,
-                ..Lacing::new(id, order)
-            }
-        };
-        // Spiral: one cord, a bar straight across at every pair of eyelets and a diagonal up
-        // to the next pair on the other side. The bars hold the back shut pair by pair
-        // whatever the edge does between them; laced criss-cross (two strands of
-        // diagonals, no bars) the lower back, where the edge curls round the hip, opened
-        // to 20 mm with every diagonal at its rest length.
-        let order: Vec<TackPoint> = (0..count)
-            .flat_map(|k| [eyelet(true, k), eyelet(false, k)])
-            .collect();
-        d.lacings.push(strand("back-lacing", order));
-    }
+    let count = lace_centre_back(d, "panel-1", gores[0].t[0].y, gores[0].e[0].y, s);
     let lowest = gores
         .iter()
         .flat_map(|g| g.e)
@@ -1061,11 +1058,142 @@ pub(super) fn draft(
     Ok(())
 }
 
+/// Where the torso's side lies at height `y` and how far outside it the arm hangs, on the
+/// `sign` side (+x the avatar's left), from rays cast through the avatar's surface at the
+/// torso's fore-and-aft centre: the first surface met from the centre line outward is the
+/// torso's side, the next the arm's inner surface. `None` where the torso and the arm are
+/// one solid (the armpit and above: the first surface met is then the arm's outside, past
+/// [`TORSO_REACH`] and a quarter) or the ray meets nothing. The arm's gap is `None` with no arm
+/// within 30 cm.
+fn side_at(collider: &MeshCollider, body: &Body, y: f64, sign: f64) -> Option<(f64, Option<f64>)> {
+    let s = body.scale();
+    let zc = body
+        .profile
+        .iter()
+        .min_by(|a, b| {
+            (a[0] + 0.025 - y)
+                .abs()
+                .partial_cmp(&(b[0] + 0.025 - y).abs())
+                .unwrap()
+        })
+        .map_or((body.torso_z[0] + body.torso_z[1]) / 2., |[_, f, k]| {
+            (f + k) / 2.
+        });
+    let origin = DVec3::new(0., y, zc);
+    let dir = DVec3::new(sign, 0., 0.);
+    let (t1, _) = collider.first_hit(origin, dir, 0.6)?;
+    if t1 > 1.25 * TORSO_REACH * s {
+        return None;
+    }
+    let gap = collider
+        .first_hit(origin + dir * (t1 + 0.002), dir, 0.3)
+        .map(|(t2, _)| t2 + 0.002);
+    Some((t1, gap))
+}
+
+/// The highest height at which a corset's side tops may start: [`SIDE_TOP_UNDER`] below the
+/// underarm, and lower where the A-pose arms still hang close beside the torso there, as a
+/// stout figure's do. Scanned down from that height in 1 cm steps with [`side_at`]: a height
+/// is clear when the arm hangs at least [`ARM_ROOM`] outside the torso's side, room for a
+/// side seam's two edges and a gusset's outer ring between them.
+pub(super) fn arm_free_height(body: &Body) -> f64 {
+    let s = body.scale();
+    let fallback = body.underarm_y - SIDE_TOP_UNDER * s;
+    let Ok(collider) = MeshCollider::new(body.surface.clone(), 1.0) else {
+        return fallback;
+    };
+    let mut y = fallback;
+    while y > body.waist_y {
+        let clear = [1., -1.].iter().all(|sign| {
+            matches!(side_at(&collider, body, y, *sign), Some((_, gap)) if gap.is_none_or(|g| g >= ARM_ROOM * s))
+        });
+        if clear {
+            return y;
+        }
+        y -= 0.01;
+    }
+    body.waist_y
+}
+
+/// An internal line through `points`, straight between them.
+pub(super) fn internal_line(id: &str, points: Vec<DVec2>) -> InternalLine {
+    InternalLine {
+        id: id.into(),
+        tangents: vec![DVec2::ZERO; points.len()],
+        points,
+        closed: false,
+        group: None,
+    }
+}
+
+/// Laces the centre back shut: an eyelet in the middle of each eyelet channel (5 mm in from
+/// the edge) every [`LACING_SPACING`] down the back of the `piece` pair (`<piece>-right` and
+/// `<piece>-left`, whose centre-back edges lie on x = 0 of their frames) between frame
+/// heights `top` and `bottom`, each row on an `eyelets` internal line so every stretch of cord
+/// meets mesh vertices, and one cord laced spirally through them (a bar straight across at
+/// every pair, a diagonal up to the next), tied with just the cord each stretch needs when
+/// the two edges touch, so the corset is a closed tube that stays round on the body and the
+/// cord pulls only as the back opens (`crate::garment::lacing`). Untie the lace to open the
+/// back. Spiral, not criss-cross: the bars hold the back shut pair by pair whatever the edge
+/// does between them, where two strands of diagonals let the lower back, curled round the
+/// hip, open to 20 mm with every diagonal at its rest length. Returns how many pairs.
+pub(super) fn lace_centre_back(d: &mut Draft, piece: &str, top: f64, bottom: f64, s: f64) -> usize {
+    let eyelet_x = EYELET_CHANNEL / 2. * s;
+    let lace_top = top + LACING_END * s;
+    let lace_bottom = bottom - LACING_END * s;
+    let count = if lace_bottom > lace_top {
+        (((lace_bottom - lace_top) / (LACING_SPACING * s)).round() as usize).clamp(2, 40)
+    } else {
+        return 0;
+    };
+    let ys: Vec<f64> = (0..count)
+        .map(|k| lace_top + (lace_bottom - lace_top) * k as f64 / (count - 1) as f64)
+        .collect();
+    let (right, left) = (format!("{piece}-right"), format!("{piece}-left"));
+    for (side, sign) in [(&right, 1.), (&left, -1.)] {
+        d.lines.push((
+            side.clone(),
+            internal_line(
+                "eyelets",
+                ys.iter().map(|y| DVec2::new(sign * eyelet_x, *y)).collect(),
+            ),
+        ));
+    }
+    let eyelet = |is_right: bool, k: usize| TackPoint {
+        panel: if is_right {
+            right.clone()
+        } else {
+            left.clone()
+        },
+        uv: DVec2::new(if is_right { eyelet_x } else { -eyelet_x }, ys[k]),
+    };
+    // The cord between two eyelets with the edges touching: the rows' 1 cm apart across,
+    // the eyelets' spacing along.
+    let cord = |a: &TackPoint, b: &TackPoint| {
+        let across = if a.panel == b.panel {
+            0.
+        } else {
+            2. * eyelet_x
+        };
+        (across * across + (a.uv.y - b.uv.y).powi(2)).sqrt()
+    };
+    let order: Vec<TackPoint> = (0..count)
+        .flat_map(|k| [eyelet(true, k), eyelet(false, k)])
+        .collect();
+    let rest_m = order.windows(2).map(|w| cord(&w[0], &w[1])).collect();
+    d.lacings.push(Lacing {
+        rest_m,
+        stiffness: LACE_STIFFNESS,
+        ..Lacing::new("back-lacing", order)
+    });
+    count
+}
+
 /// A chain of a piece's segments named `names` (those the piece has: a gore whose top or
 /// bottom lies inside its rows lacks a corner's segment), in the piece's own outline order:
 /// a mirrored gore runs its edges the other way round, and a seam's direction is read from
 /// where its chain's ends lie.
-fn chain_in_order(d: &Draft, piece: &str, names: &[&str]) -> Vec<(String, String)> {
+pub(super) fn chain_in_order(d: &Draft, piece: &str, names: &[&str]) -> Vec<(String, String)> {
     let outline = &d.piece(piece).outline;
     let mut chain: Vec<(usize, &str)> = names
         .iter()
@@ -1093,8 +1221,8 @@ fn centres(n: usize, half_waist: f64, frame: f64, waist: &[f64]) -> Vec<f64> {
     let pins: Vec<usize> = (0..n).filter(|&k| c[k] > 0.).collect();
     for (i, j) in pins.windows(2).map(|w| (w[0], w[1])) {
         let (a, b) = (c[i] + w(i) / 2., c[j] - w(j) / 2.);
-        for k in i + 1..j {
-            c[k] = a + (b - a) * (k - i) as f64 / (j - i) as f64;
+        for (k, ck) in c.iter_mut().enumerate().take(j).skip(i + 1) {
+            *ck = a + (b - a) * (k - i) as f64 / (j - i) as f64;
         }
     }
     c
@@ -1107,26 +1235,42 @@ fn centres(n: usize, half_waist: f64, frame: f64, waist: &[f64]) -> Vec<f64> {
 /// is half the body's reach front to back. The ring is deepened, and when deepening alone
 /// cannot clear a flat back or a full bust, widened a step at a time: it grows as a larger
 /// copy of the body's own shape, starting further behind the back as it deepens, until every
-/// point of every gore starts [`CLEARANCE`] clear of the torso's vertices.
-fn wrap(
+/// point of every gore starts [`START_CLEARANCE`] off the avatar's surface, arms included.
+/// Returns the base ring: its half width, its depth and its flare, metres.
+pub(super) fn wrap(
     d: &mut Draft,
     body: &Body,
     vertices: Option<&[DVec3]>,
     top: f64,
     bottom: f64,
     rings: &[usize],
-) -> Result<(), String> {
+) -> Result<(f64, f64, f64), String> {
     let s = body.scale();
-    let v = vertices.unwrap_or_default();
+    let _ = vertices;
     let lo = bottom - 0.05;
     let hi = top + 0.08;
-    // The torso's half width over the corset's height, from its vertices (the arms beside it
-    // lie beyond the widest the torso is, within the shoulder joints' reach).
-    let torso_half = v
-        .iter()
-        .filter(|p| p.y >= lo && p.y <= hi && p.z.abs() < 0.12 && p.x.abs() < TORSO_REACH * s)
-        .map(|p| p.x.abs())
-        .fold(f64::NEG_INFINITY, f64::max);
+    // The avatar's surface itself, arms and all: a start is tested against its exact
+    // distance, since a ring that passes between its vertices (the armpit gap is a few
+    // millimetres wide) still cuts its faces.
+    let surface = MeshCollider::new(body.surface.clone(), 1.0)?;
+    // The torso's half width where the ring must pass between the torso and the arms: from
+    // the side tops' height ([`arm_free_height`]) up to the top, by rays through the
+    // surface. Below, where the arms have swung clear, a wider body (a stout waist beside
+    // the elbow, the hips) is cleared by the ring's flare, not its width.
+    let arm_free = arm_free_height(body);
+    let mut torso_half = f64::NEG_INFINITY;
+    let mut y = (arm_free - 0.02).max(lo);
+    // No higher than the underarm: above it the arm and the torso are one solid, and the
+    // ring's sides never reach there (the side tops are capped below it).
+    let band_top = hi.min(body.underarm_y - 0.005);
+    while y <= band_top {
+        for sign in [1., -1.] {
+            if let Some((x, _)) = side_at(&surface, body, y, sign) {
+                torso_half = torso_half.max(x);
+            }
+        }
+        y += 0.01;
+    }
     let a0 = if torso_half.is_finite() {
         torso_half
     } else {
@@ -1144,58 +1288,222 @@ fn wrap(
             })
             .fold(f64::INFINITY, f64::min)
     };
+    // An estimate from the joints: the exact test against the surface, arms included,
+    // decides, so the search may go on past it by a hand's breadth when nothing narrower
+    // clears (a stout figure's waist, beside the elbow, is wider than its vertices between
+    // the arm lines say).
     let a_max = (0..=((top - lo) / 0.02) as usize)
         .map(|i| arm_inner(lo + 0.02 * i as f64))
         .fold(f64::INFINITY, f64::min)
-        .max(a0);
+        .max(a0)
+        + 0.06;
     let [f, k] = body.z_extent(lo, hi).unwrap_or(body.torso_z);
-    // The torso's vertices, not the arms' beside it: within the shoulder joints' width.
-    let near: Vec<DVec3> = v
-        .iter()
-        .filter(|p| p.y > lo - 0.08 && p.y < hi + 0.08 && p.x.abs() < TORSO_REACH * s)
-        .copied()
-        .collect();
-    let samples: Vec<(DVec3, Vec<DVec2>)> = d
-        .pieces
-        .iter()
-        .map(|p| (p.origin, samples(&p.outline)))
-        .collect();
     // Where the ring starts, behind the back: a clearance, and more as it deepens.
     let back_of = |b: f64| k - CLEARANCE - BACK_SHEAR * b;
     let height = (top - bottom).max(0.1);
-    // A ring may flare toward the hem (a negative taper, growing by `flare` over the corset's
-    // height): the arms allow it no wider at the top, and a skirt reaching the thighs needs
-    // more room below them than the legs, spread in the A-pose, leave a plain ring.
-    let taper_for = |a: f64, flare: f64| (flare > 0.).then_some(-(flare / (a * height)));
-    let clear = |a: f64, b: f64, flare: f64| {
+    // Each piece's ring: which of the rings it starts on and how far its top lies below the
+    // frame's. Neighbouring gores overlap where they lie from the centre back (each is a
+    // wedge, and they are cut apart), so they start on two rings a gap apart, alternately: a
+    // gore passes outside its neighbours, as the sewn corset's do. The left half starts a
+    // ring further out, so the halves meet apart at the centre front and centre back (the
+    // busk edges begin apart rather than in each other); the two halves lie on opposite
+    // sides of the body, so sharing a ring's number beyond that overlaps nothing.
+    struct Ring {
+        gap: f64,
+        top_down: f64,
+        above_waist: bool,
+    }
+    let ring_of = |p: &Piece| {
+        let (k, left) = match p.id.split_once('-') {
+            Some(("panel", rest)) => (
+                rest.split('-')
+                    .next()
+                    .unwrap_or("1")
+                    .parse::<usize>()
+                    .unwrap_or(1)
+                    - 1,
+                p.id.ends_with("-left"),
+            ),
+            _ => (0, false),
+        };
+        let gap = LAYER_GAP * (rings[k] + usize::from(left)) as f64;
+        let (dy, dy_bottom) = p
+            .outline
+            .iter()
+            .map(|sg| sg.at.y)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), y| {
+                (lo.min(y), hi.max(y))
+            });
+        Ring {
+            gap,
+            top_down: dy.max(0.),
+            above_waist: dy_bottom < top - body.waist_y,
+        }
+    };
+    // The wrap a piece starts with on the base ring `(a, b)` flared by `flare` toward the hem
+    // (a negative taper, growing by `flare` over the corset's height: the arms allow it no
+    // wider at the top, and a skirt reaching the thighs needs more room below them than the
+    // legs, spread in the A-pose, leave a plain ring), and how far behind the back its origin
+    // lies. An outer ring is deeper than the base ring all the way down, and as wide as it at
+    // the top, where the arm hangs beside the top corners and leaves no width to spare,
+    // growing wider by the gap toward the hem: two ellipses as wide as each other touch at
+    // the sides, and a gore sheared about its guide line, as the 1830's third is, overlaps
+    // its neighbours there. A tapered wrap grows its section about a fixed centre
+    // (the base ring's centre, a depth `b` in front of its back point), so every ring is
+    // concentric with the base ring and stays a gap outside it. The template measures a
+    // piece's wrap from the piece's own top, and a piece whose top lies below the frame's (a
+    // plunge front, a gusset over its slit) starts where its ring has already grown: it
+    // begins at that size, grows on at the same rate, and its origin lies back by what the
+    // growth took.
+    let wrap_of = |r: &Ring, a: f64, b: f64, flare: f64| {
+        let g = r.gap;
+        if g > 0. && r.above_waist {
+            // A piece on an outer ring that ends above the waist (a bust gusset over its
+            // slit) starts on the base ring enlarged by its gap all round, and grows on as
+            // the base ring does: its top lies at the side cap or below, where the arm has
+            // swung clear of the torso by [`ARM_ROOM`] and leaves the width, and an outer
+            // ring only deeper would touch its panel's at the body's side, where the slit
+            // may lie.
+            let slope0 = flare / (a * height);
+            let k0 = (1. + g / a) * (1. + slope0 * r.top_down);
+            let origin_z = back_of(b) + b - b * k0;
+            let wr = PanelWrap {
+                axis_x_m: 0.,
+                radius_m: -b * k0,
+                max_angle_degrees: 180.,
+                half_width_m: Some(a * k0),
+                taper_per_m: (slope0 > 0.).then_some(-(slope0 / k0)),
+            };
+            return (origin_z, wr);
+        }
+        let slope = (flare + g) / (a * height);
+        let k0 = 1. + slope * r.top_down;
+        let origin_z = back_of(b) + b - (b + g) * k0;
         let wr = PanelWrap {
             axis_x_m: 0.,
-            radius_m: -b,
+            radius_m: -(b + g) * k0,
             max_angle_degrees: 180.,
-            half_width_m: Some(a),
-            taper_per_m: taper_for(a, flare),
+            half_width_m: Some(a * k0),
+            taper_per_m: (slope > 0.).then_some(-(slope / k0)),
         };
-        let back = back_of(b);
-        samples.iter().all(|(o, pts)| {
-            pts.iter().all(|q| {
-                let bent = wr.bend(DVec3::new(q.x, -q.y, 0.));
-                let world = DVec3::new(bent.x, o.y + bent.y, back + bent.z);
-                near.iter()
-                    .all(|n| n.distance_squared(world) >= CLEARANCE * CLEARANCE)
-            })
-        })
+        (origin_z, wr)
     };
+    let samples: Vec<(DVec3, Ring, Vec<DVec2>, &str)> = d
+        .pieces
+        .iter()
+        .map(|p| (p.origin, ring_of(p), samples(&p.outline), p.id.as_str()))
+        .collect();
+    if std::env::var_os("CORSET_DEBUG").is_some() {
+        for p in &d.pieces {
+            let (lo, hi) = p
+                .outline
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), sg| {
+                    (l.min(sg.at.x), h.max(sg.at.x))
+                });
+            eprintln!(
+                "  {} spans x {:.1}..{:.1} cm of the frame",
+                p.id,
+                lo * 100.,
+                hi * 100.
+            );
+        }
+    }
+    // Every piece on the ring it starts on, every sample point of it clear of the torso.
+    let blocked = |a: f64, b: f64, flare: f64| -> Option<(f64, DVec3, DVec3, &str)> {
+        let mut worst: Option<(f64, DVec3, DVec3, &str)> = None;
+        for (o, r, pts, id) in &samples {
+            let (origin_z, wr) = wrap_of(r, a, b, flare);
+            // As the template places it: the polygon rebased to its own top, so the wrap's
+            // taper runs from there (what `k0` allows for), and the frame's `y` down from
+            // the origin.
+            for q in pts {
+                let bent = wr.bend(DVec3::new(q.x, -(q.y - r.top_down), 0.));
+                let world = DVec3::new(o.x + bent.x, o.y - r.top_down + bent.y, origin_z + bent.z);
+                let (nearest, ..) = surface.nearest_point(world);
+                let by = surface.signed_distance(world) - START_CLEARANCE;
+                if by < 0. && worst.is_none_or(|w| by < w.0) {
+                    worst = Some((by, world, nearest, *id));
+                }
+            }
+        }
+        worst
+    };
+    // The ring must also be long enough: a half's pieces run from the centre back round to
+    // the centre front by their frame x, and past half the ring's perimeter a piece runs on
+    // flat into the other half's pieces (a frame as wide as a pear figure's half hip on a
+    // ring sized to its narrow ribs). Ramanujan's perimeter of the base ring's top.
+    let reach = d
+        .pieces
+        .iter()
+        .flat_map(|p| p.outline.iter().map(|sg| sg.at.x.abs()))
+        .fold(0., f64::max)
+        + 0.01;
+    let long_enough = |a: f64, b: f64| {
+        let half = PI * (3. * (a + b) - ((3. * a + b) * (a + 3. * b)).sqrt()) / 2.;
+        half >= reach
+    };
+    // The same test, stopping at the first point that is not clear.
+    let clear = |a: f64, b: f64, flare: f64| {
+        long_enough(a, b)
+            && samples.iter().all(|(o, r, pts, _)| {
+                let (origin_z, wr) = wrap_of(r, a, b, flare);
+                pts.iter().all(|q| {
+                    let bent = wr.bend(DVec3::new(q.x, -(q.y - r.top_down), 0.));
+                    let world =
+                        DVec3::new(o.x + bent.x, o.y - r.top_down + bent.y, origin_z + bent.z);
+                    surface.signed_distance(world) >= START_CLEARANCE
+                })
+            })
+    };
+    // The narrowest ring first (the arms hang beside the top corners, so width is the last
+    // resort), and on it the clear ring that costs the cloth the least travel to the body:
+    // depth moves the front and back out (a full bust needs it), a flare widens the hem all
+    // round (the hips and the thighs under a skirt, spread in the A-pose, need it: a ring
+    // deep enough to clear them by depth alone stands far off the front and back). Each
+    // 1 cm of flare counts as 1.5 cm of depth, since it moves the whole hem.
+    let b_min = (f - k) / 2. + 2. * CLEARANCE;
     let mut found = None;
-    'rings: for flare in [0., 0.03, 0.06, 0.09] {
-        for j in 0..=((a_max - a0) / 0.005) as usize {
-            let a = a0 + 0.005 * j as f64;
-            let mut b = (f - k) / 2. + 2. * CLEARANCE;
+    for j in 0..=((a_max - a0) / 0.005) as usize {
+        let a = a0 + 0.005 * j as f64;
+        let mut best: Option<(f64, (f64, f64, f64))> = None;
+        for flare in [0., 0.03, 0.06, 0.09] {
+            let mut b = b_min;
             while b <= 0.6 {
+                let cost = (b - b_min) + 1.5 * flare;
+                if best.is_some_and(|(c, _)| cost >= c) {
+                    break;
+                }
                 if clear(a, b, flare) {
-                    found = Some((a, b, flare));
-                    break 'rings;
+                    best = Some((cost, (a, b, flare)));
+                    break;
                 }
                 b += 0.005;
+            }
+        }
+        if let Some((_, ring)) = best {
+            found = Some(ring);
+            break;
+        }
+    }
+    if std::env::var_os("CORSET_DEBUG").is_some() {
+        eprintln!(
+            "wrap: range {:.2}..{:.2} m, arm free {arm_free:.3}, torso half {:.3}, a0 {:.3}, a_max {:.3}, found {:?}",
+            lo, hi, torso_half, a0, a_max, found
+        );
+        for (a, b, flare) in [(a0, b_min, 0.), (a0, b_min + 0.03, 0.), (a0, b_min, 0.06)] {
+            if let Some((by, at, hit, id)) = blocked(a, b, flare) {
+                eprintln!(
+                    "  ring {a:.3} x {b:.3} flare {flare:.2}: {id} blocked by {:.1} mm at {:?} by the surface at {:?} ({})",
+                    -by * 1000.,
+                    (at * 100.).to_array().map(|c| (c * 10.).round() / 10.),
+                    (hit * 100.).to_array().map(|c| (c * 10.).round() / 10.),
+                    if hit.x.abs() > TORSO_REACH * s {
+                        "an arm or the side"
+                    } else {
+                        "the torso"
+                    }
+                );
             }
         }
     }
@@ -1205,40 +1513,20 @@ fn wrap(
         let mut best: Option<(f64, f64, f64, DVec3)> = None;
         for j in 0..=((a_max - a0) / 0.005) as usize {
             let a = a0 + 0.005 * j as f64;
-            let mut b = (f - k) / 2. + 2. * CLEARANCE;
+            let mut b = b_min;
             while b <= 0.6 {
-                let wr = PanelWrap {
-                    axis_x_m: 0.,
-                    radius_m: -b,
-                    max_angle_degrees: 180.,
-                    half_width_m: Some(a),
-                    taper_per_m: None,
-                };
-                let back = back_of(b);
-                let mut worst = (f64::INFINITY, DVec3::ZERO);
-                for (o, pts) in &samples {
-                    for q in pts {
-                        let bent = wr.bend(DVec3::new(q.x, -q.y, 0.));
-                        let world = DVec3::new(bent.x, o.y + bent.y, back + bent.z);
-                        let d = near
-                            .iter()
-                            .map(|n| n.distance(world))
-                            .fold(f64::INFINITY, f64::min);
-                        if d < worst.0 {
-                            worst = (d, world);
-                        }
-                    }
-                }
-                if best.as_ref().is_none_or(|(d, ..)| worst.0 > *d) {
-                    best = Some((worst.0, a, b, worst.1));
+                let (by, at, ..) = blocked(a, b, 0.).unwrap_or((0., DVec3::ZERO, DVec3::ZERO, ""));
+                if best.as_ref().is_none_or(|(d, ..)| by > *d) {
+                    best = Some((by, a, b, at));
                 }
                 b += 0.01;
             }
         }
         let (d, a, b, at) = best.unwrap_or((0., a0, 0., DVec3::ZERO));
+        let d = START_CLEARANCE + d;
         return Err(format!(
             "The corset's gores could not be started clear of this avatar's torso inside \
-             its arms (the ring would be {:.0} cm wide at most, from {:.0} cm up to {:.0} cm; \
+             its arms (rings up to {:.0} cm wide were tried, from {:.0} cm up to {:.0} cm; \
              a ring {:.0} cm wide and {:.0} cm deep came closest, within {:.0} mm of the body \
              at x {:.0} y {:.0} z {:.0} cm)",
             a_max * 2. * 100.,
@@ -1253,41 +1541,20 @@ fn wrap(
         ));
     };
     for p in d.pieces.iter_mut() {
-        // Neighbouring gores overlap where they lie from the centre back (each is a wedge, and
-        // they are cut apart), so they start on two rings a gap apart, alternately: a gore
-        // passes outside its neighbours, as the sewn corset's do. The left half starts a
-        // further gap out, so the busk edges begin apart rather than in each other.
-        let (k, left) = match p.id.split_once('-') {
-            Some(("panel", rest)) => (
-                rest.split('-')
-                    .next()
-                    .unwrap_or("1")
-                    .parse::<usize>()
-                    .unwrap_or(1)
-                    - 1,
-                p.id.ends_with("-left"),
-            ),
-            _ => (0, false),
-        };
-        let g = LAYER_GAP * (rings[k] + usize::from(left)) as f64;
-        // Gores that overlap in the flat start on rings a gap apart. An outer ring is deeper
-        // than the base ring all the way down, and as wide as it at the top, where the arm
-        // hangs beside the top corners and leaves no width to spare, growing wider by the gap
-        // toward the hem (a negative taper): two ellipses as wide as each other touch at the
-        // sides, and a gore sheared about its guide line, as the 1830's third is, overlaps
-        // its neighbours there. The left half starts a ring of its own, so the halves meet
-        // apart at the centre front and centre back.
-        p.origin.z = back_of(b) - g;
-        d.wraps.push((
-            p.id.clone(),
-            PanelWrap {
-                axis_x_m: 0.,
-                radius_m: -(b + g),
-                max_angle_degrees: 180.,
-                half_width_m: Some(a),
-                taper_per_m: taper_for(a, flare + g),
-            },
-        ));
+        let r = ring_of(p);
+        let (origin_z, wr) = wrap_of(&r, a, b, flare);
+        p.origin.z = origin_z;
+        if std::env::var_os("CORSET_DEBUG").is_some() {
+            eprintln!(
+                "  {}: ring gap {:.3}, top {:.3} down, half width {:.4} (base {:.4}), flare {flare:.2}",
+                p.id,
+                r.gap,
+                r.top_down,
+                wr.half_width_m.unwrap_or(0.),
+                a
+            );
+        }
+        d.wraps.push((p.id.clone(), wr));
     }
-    Ok(())
+    Ok((a, b, flare))
 }

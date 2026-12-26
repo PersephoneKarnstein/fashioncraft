@@ -147,7 +147,9 @@ fn a_lace_stitch_matches_finite_differences_and_holds_nothing_while_slack() {
     let e0 = energy(&x);
     assert!(e0 > 0.);
     let h = 1e-6;
-    let dofs: Vec<usize> = (0..n).filter(|d| gradient[*d] != 0. || hessian[d * n + d] != 0.).collect();
+    let dofs: Vec<usize> = (0..n)
+        .filter(|d| gradient[*d] != 0. || hessian[d * n + d] != 0.)
+        .collect();
     assert!(dofs.len() >= 12, "{}", dofs.len());
     let scale = gradient.iter().map(|g| g.abs()).fold(0., f64::max);
     for &d in &dofs {
@@ -167,7 +169,8 @@ fn a_lace_stitch_matches_finite_differences_and_holds_nothing_while_slack() {
             let fd = (gp[c] - gm[c]) / (2. * h);
             let got = hessian[c * n + d];
             assert!(
-                (fd - got).abs() <= 1e-5 * (hessian[d * n + d].abs() + hessian[c * n + c].abs()).max(1.),
+                (fd - got).abs()
+                    <= 1e-5 * (hessian[d * n + d].abs() + hessian[c * n + c].abs()).max(1.),
                 "dofs ({c}, {d}): finite-difference Hessian {fd} vs assembled {got}"
             );
             assert!(
@@ -206,7 +209,10 @@ fn a_lace_draws_two_squares_to_its_cord_length_and_no_further() {
         assert!(*l > 0.024, "and no further than the cord: {after:?}");
     }
     let pulls = lacing::tensions(lace, &g, &s.x).unwrap();
-    assert!(pulls.iter().all(|p| *p < 10.), "nearly slack at rest: {pulls:?}");
+    assert!(
+        pulls.iter().all(|p| *p < 10.),
+        "nearly slack at rest: {pulls:?}"
+    );
     // Pulled tight (no cord to spare), the eyelets are drawn together as by tacks.
     let mut tight = laced.clone();
     tight.lacings[0].rest_m.clear();
@@ -232,12 +238,11 @@ fn a_lace_tied_where_the_cloth_hangs_moves_nothing() {
     let mut laced = t.clone();
     laced.lacings = vec![lace.clone()];
     let (g, s) = settle(&laced, 0.5);
-    let moved = s
-        .x
-        .iter()
-        .zip(&g.initial_state.x)
-        .map(|(a, b)| a.distance(*b))
-        .fold(0., f64::max);
+    let moved =
+        s.x.iter()
+            .zip(&g.initial_state.x)
+            .map(|(a, b)| a.distance(*b))
+            .fold(0., f64::max);
     assert!(moved < 1e-4, "tied as it hangs, nothing moves: {moved}");
     let pulls = lacing::tensions(&lace, &g, &s.x).unwrap();
     assert!(pulls.iter().all(|p| *p < 1e-6), "{pulls:?}");
@@ -276,9 +281,14 @@ fn lacings_are_authored_validated_and_round_trip() {
     let mut looser = ok.clone();
     looser.tighten(-0.02);
     looser.tied = false;
-    let set = authoring::apply(&one, Command::SetLacing { lacing: looser.clone() })
-        .unwrap()
-        .template;
+    let set = authoring::apply(
+        &one,
+        Command::SetLacing {
+            lacing: looser.clone(),
+        },
+    )
+    .unwrap()
+    .template;
     assert_eq!(set.lacings[0].rest_m, vec![0.03; 4]);
     assert!(!set.lacings[0].tied);
     assert!(
@@ -327,7 +337,12 @@ fn lacings_are_authored_validated_and_round_trip() {
     let laced = authoring::apply(&t, Command::LaceEdges { edges }).unwrap();
     assert!(laced.reset_simulation);
     assert_eq!(laced.template.lacings.len(), 2);
-    let ids: Vec<&str> = laced.template.lacings.iter().map(|l| l.id.as_str()).collect();
+    let ids: Vec<&str> = laced
+        .template
+        .lacings
+        .iter()
+        .map(|l| l.id.as_str())
+        .collect();
     assert_eq!(ids, ["back-1", "back-2"]);
     assert_eq!(
         laced.garment.seams.iter().filter(|s| s.is_lace()).count(),
@@ -337,5 +352,8 @@ fn lacings_are_authored_validated_and_round_trip() {
     let (g, s) = settle(&laced.template, 2.);
     let bar = &laced.template.lacings[1];
     let gap = world(&g, &s, &bar.eyelets[0]).distance(world(&g, &s, &bar.eyelets[1]));
-    assert!(gap < 0.02, "the first pair of eyelets meets across the edges: {gap}");
+    assert!(
+        gap < 0.02,
+        "the first pair of eyelets meets across the edges: {gap}"
+    );
 }

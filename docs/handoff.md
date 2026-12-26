@@ -1,5 +1,54 @@
 # Repository handoff
 
+## Corsets: the gusseted 1820 and 1875, and every block across six figures (`feature/corset`) — 26 December 2026
+
+`kind: corset` drafts ten blocks: `corset_1820` (`1820`, `gusseted`) and `corset_1875` (`1875`,
+`quilted`) join the eight gored ones, built in `src/garment_spec/corset_gusset.rs` (a back and a
+front panel a side with bust and hip gussets set into slits; the 1875 adds a front hip wedge),
+the method and what is measured in
+[garment-spec.md](garment-spec.md#corsets-25-december-2026) (the table, "Gusseted blocks",
+"Start", "Across the body's shapes").
+
+- **The owner's ask:** the blocks had only been looked at on the petite mannequin; check that they
+  generate on other figures, as a proxy for a regression over the space of human shapes.
+  `tests/garment_spec_corset.rs::every_block_drafts_across_the_size_range` now drafts all ten
+  blocks on the mannequin reshaped to six figures (sizes 80/62/84 to 124/104/130, an apple and a
+  pear, 1.55 to 1.90 m) and asserts each compiles, sews cleanly, starts clear of the avatar and
+  meets the reduced waist; `CORSET_ONLY` / `CORSET_FIGURE` narrow it, `CORSET_DEBUG` dumps the
+  ring search and each panel's start depth.
+- **What the sweep found and what changed in the start (`corset.rs::wrap`):** the clearance test
+  is exact against the avatar's surface (`MeshCollider::signed_distance`, 4 mm, arms included),
+  not against its vertices (an arm 5.7 mm from every vertex cut the faces); every piece is tested
+  on the ring it actually starts on, as the template places it (rebased to its own top); the
+  torso's width and the arm-free height come from rays cast through the surface (`side_at`,
+  `arm_free_height(body)`), not from a vertex classification (a stout waist beside the elbow
+  counted as arm); the ring is searched for the cheapest of depth and flare and only then
+  widened, and must be at least as long round as the frame is wide (a pear's fronts ran on past
+  the centre front). `Body` carries `surface: Arc<SurfaceMesh>` (`SurfaceMesh` derives
+  `PartialEq`); `wrap` returns the ring it chose.
+- **Gusseted blocks:** the top is cut to the upper bust (the girth at the side tops) when that
+  is larger than the bust; the block's bust and hip reductions scale with the waist reduction
+  asked for (`waist_reduction_cm: 0` is now a corset cut to all three girths); the gussets start
+  over their slits on outer rings enlarged all round, the wedge in the panels' gap fitted band by
+  band, and no piece crosses a centre line.
+- **Measured (mannequin, cut to its own girths, 2.5 s):** the eight gored blocks as before
+  (seams 5–14 mm, within 3.5 cm of the draft); the 1820's seams 8.7 mm but it slides 5.3 cm (a
+  strapped design without its straps; limit 6 cm); the 1875's side seam opens 15.7 mm at its top
+  corner (3–4 mm along; limit 20 mm for the gusseted blocks). The sweep passes for all sixty
+  drafts in about a minute.
+- **Tried and not kept:** sliding the back or the front round the ring to start the side seam
+  nearly shut (the front's top, cut over the bust, started in the arm; the back's slide opened the
+  lacing 24 cm and the corset fell further before it gripped, and the corner stayed open);
+  lowering the side tops 3 cm (the corner opened more); bust gussets in the panels' gap on the
+  base ring (in the side seam's way as it closed); a 10 cm side margin for over-slit gussets
+  (sent the 1820's hip gusset behind the back, where its seam stayed 8 cm open).
+- **Known limits:** the 1875's side-seam corner; the 1820's slide; the 1820's straps and the
+  1875's cording are not built; the stays are next. Diagnostics in the test file
+  (`picture_the_laced_drape`, `measure_the_top_edge`, `where_the_1820_hip_gusset_starts`,
+  ignored) render the laced drape and measure the top edge.
+- **Tests:** `tests/garment_spec_corset.rs` (6 tests, about 2.5 minutes; `write_every_block`
+  ignored regenerates `docs/images/corsets/corset-<block>*`).
+
 ## Corsets: seven more gored blocks from both volumes (`feature/corset`) — 25 December 2026
 
 `kind: corset` now drafts eight blocks (`corset`: `corset_1860`, `corset_1830`,
@@ -26,8 +75,8 @@
   started in the arm); the skirt falling along the gores' edges (it flared as the hip does).
 - **Known limits:** corner heights are read off the books' instructions as near shares and
   centimetres (a few are judgement calls: the 1830's high back, the 1905's front); the 1830's
-  straps, the 1915's suspenders and slit are not built; the gusseted 1820 and 1875 and the stays
-  are next.
+  straps, the 1915's suspenders and slit are not built; the gusseted 1820 and 1875 followed
+  (above) and the stays are next.
 - **Tests:** `tests/garment_spec_corset.rs` (5 tests, about 90 s; `write_every_block` ignored
   regenerates `docs/images/corsets/corset-<block>*`).
 

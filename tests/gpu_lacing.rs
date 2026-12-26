@@ -6,7 +6,11 @@
 use eframe::wgpu;
 use fashioncraft::{
     avatar::SurfaceMesh,
-    garment::{GarmentTemplate, lacing::{self, Lacing}, template::TackPoint},
+    garment::{
+        GarmentTemplate,
+        lacing::{self, Lacing},
+        template::TackPoint,
+    },
     gpu_vbd::GpuVbd,
     vbd::{VbdSettings, VbdSolver},
 };
@@ -90,5 +94,8 @@ fn gpu_lace_draws_two_squares_to_its_cord_length() {
         assert!(*l > 0.015, "and no further than the cord: {after:?}");
     }
     let pulls = lacing::tensions(&lace, &g, &s.x).unwrap();
-    assert!(pulls.iter().all(|p| *p < 10.), "nearly slack at rest: {pulls:?}");
+    assert!(
+        pulls.iter().all(|p| *p < 10.),
+        "nearly slack at rest: {pulls:?}"
+    );
 }
