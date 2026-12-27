@@ -26,7 +26,8 @@ the owner asked for; the method and what is measured in
   fronts short of closing over the chest); chest welts, back darts, facings, the back belt and the
   collar and lapel options are not built. `front_opening: open` wears it open. A gentler shell
   start (seams brought together over time, or pieces bent over the shoulders) is the engine work
-  that would free sleeveless open garments from the arms' pose.
+  that would free sleeveless open garments from the arms' pose; skin-range friction (0.55
+  instead of the scene's 0.3, `MENSWEAR_FRICTION`) already buttons it on the muscular man.
 - **Next in the sample:** Aldrich's classic suit jacket (the side body and the two-piece
   sleeve: `sleeve_style two_piece` is still reserved), the classic trousers and the classic
   shirt, read with Jungclaus's jacket, pants and shirt and Poulin's coat and trouser formulas;

@@ -1492,7 +1492,13 @@ which the drape test and the pictures now use; the muscular man's waistcoat stil
 arm roots at every arm angle (points 6–14 cm high). A sleeveless garment on a rigid avatar
 depends on the arms' pose in a way the sleeved ones do not; a gentler start for the shell (the
 seams brought together over time, or a start bent over the shoulders) is the engine work that
-would free it.
+would free it. Friction is the other lever: with the scene's coefficient raised from 0.3 to
+0.55, the textile-on-dry-skin range of the owner's papers (`MENSWEAR_FRICTION`, a diagnostic),
+the muscular man's waistcoat buttons too (points 1 cm from drafted, seams 7 mm, tacks 13 mm) and
+the slim man's lap loses most of its crumple, though his open fronts still drift before the
+buttons close. The skin-friction half of the owner's soft-mannequin branch (measured
+textile-on-skin coefficients, off by default there) would bring that to the editor; the tissue
+half would not move this garment, which presses the body with nothing but its own weight.
 
 ## Underwear and swimwear
 

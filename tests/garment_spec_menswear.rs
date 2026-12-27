@@ -388,10 +388,14 @@ fn drape(
     )
     .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
     let mut buttoned = !fastened;
+    // `MENSWEAR_FRICTION` replaces the scene's coefficient (0.3; a diagnostic for a skin's).
     let settings = VbdSettings {
         dt: 1. / 120.,
         iterations: 24,
-        friction: 0.3,
+        friction: std::env::var("MENSWEAR_FRICTION")
+            .ok()
+            .and_then(|f| f.parse().ok())
+            .unwrap_or(0.3),
         ..Default::default()
     };
     let mut steps = 0;
