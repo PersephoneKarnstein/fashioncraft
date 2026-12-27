@@ -16,7 +16,7 @@ Every field is optional; a spec says only what it knows.
 
 | Field | Values | Default |
 |---|---|---|
-| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bikini_top`, `bikini`, `underwear_set`, `bra`, `strapless_bra`, `long_line_bra`), `polo` (`polo_shirt`, `shirt`, `button_up`), `corset` (`stays`, `pair_of_bodies`, `waspie`; `1860` and `closed_front` name its block: see [Corsets](#corsets-25-december-2026)) | `dress` |
+| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bikini_top`, `bikini`, `underwear_set`, `bra`, `strapless_bra`, `long_line_bra`), `polo` (`polo_shirt`, `shirt`, `button_up`), `waistcoat` (`vest`, `gilet`: see [Menswear](#menswear-the-waistcoat-27-december-2026)), `corset` (`stays`, `pair_of_bodies`, `waspie`; `1860` and `closed_front` name its block: see [Corsets](#corsets-25-december-2026)) | `dress` |
 | `silhouette` | `fitted` (close, straight skirt), `a_line`, `fit_and_flare` (full skirt), `shift` (loose) | `a_line` |
 | `length` | tops: `crop`, `waist`, `hip`; dresses and skirts: `mini`, `knee`, `midi`, `ankle`, `floor` | `hip` for tops, `knee` otherwise |
 | `length_cm` | instead of `length`: the skirt from the waist down, or a top from the shoulder | |
@@ -90,6 +90,7 @@ canonical kind with those fields:
 | `teddy`, `body_shaper` | `bodysuit`, `brief: classic`, `leg_cut: high`, `fabric: stretch` |
 | `cami_knickers`, `camiknickers` | `bodysuit`, `brief: french_knickers`, `fabric: stretch` |
 | `waspie`, `waist_cincher` | `corset`, `corset: waspie` |
+| `waistcoat`, `vest`, `gilet` | `waistcoat`, `straps: sleeveless`, `front_opening: single_breasted`, `pockets: welt`, `fabric: wool` |
 | `bikini`, `underwear_set` | `underwear`, `underwear: bikini`, `fabric: stretch`, `pouch: flat` |
 | `polo`, `polo_shirt` | `polo`, `collar: polo_rib`, `front_opening: placket`, `fabric: jersey`, `straps: short_sleeves`, `cuffs: rib` |
 | `shirt`, `button_up` | `polo`, `collar: shirt_collar`, `front_opening: single_breasted`, `fabric: cotton`, `straps: long_sleeves` |
@@ -1390,6 +1391,72 @@ the retro thong, the body-shaper leggings, the slips and camisoles, petticoats, 
 off-the-shoulder corset and the crinoline, bustle and pannier of the other chapters are not
 built.
 
+## Menswear: the waistcoat (27 December 2026)
+
+The menswear blocks are re-expressed from three tailoring books read together, Aldrich's *Metric
+Pattern Cutting for Menswear* (5th ed., 2011), Jungclaus's *Modern Men's Tailoring* and Poulin's
+*Tailoring Suits, the Professional Way*: the method of each block is followed in its principles,
+the geometry is drafted from the avatar's own measurements, and nothing of the books is copied.
+The owner asked for a representative sample, not every pattern; the waistcoat comes first because
+all three books give it and the jacket engine already had a sleeveless, buttoned shell.
+
+**The waistcoat** (`kind: waistcoat`, `vest`, `gilet`; `outerwear.rs`, `waistcoat_fronts`) is cut
+over the jacket engine's open shell as the tailored jackets' fronts are, with its own fronts in
+place of lapels:
+
+- Aldrich draws the classic waistcoat on the nape-to-waist and scye-depth lines with half the
+  chest plus 5 cm of ease, its front edge running 14 cm below the waist to the point and the back
+  hem 7.5 cm below it, a back dart 2.5 cm wide at the waist, a front dart and a side seam shaped
+  4 cm in at the waist; Jungclaus builds his single-breasted vest on the centre-back and shoulder
+  lines (the depth of scye a sixteenth of the height plus an eighth of the chest), a 2.5 cm side
+  seam take-in and 1.5 cm darts, the opening from a point halfway between the chest and waist
+  lines, a 10 cm drop to the tip; Poulin's formula sets the opening at half the front length
+  from the nape, the fronts lapped an inch, six buttons 2 in apart, four welt pockets.
+- Here the jacket block is cut with 8 cm of ease round the chest (the books' 5 to 9), the back
+  ends 25 cm (scaled) over the crotch, where it covers a trousers' waistband set a body rise of
+  28 cm over it, the fronts run on to points 6.5 cm lower at the front edge, the V runs straight from the neck point to the top button, which lies half the front's
+  length from the neck and no lower than 4 cm over the waist, the fronts lap 1.25 cm past the
+  centre, buttons sit 5 cm apart from the top button down to 5 cm over the points (five on the
+  mannequin and the muscular man), and 1.5 cm is taken in at the waist on each side seam of
+  every piece (the books' darts, taken at the seam: the back's side seams are reshaped to match
+  and the side seams sewn as two-segment chains), two welt pockets 8 cm over the back's hem. The
+  buttons are fastened as the jackets' are (the shared `fasten` helper: a button bar on both
+  fronts, tacked at its ends).
+- The fronts are interfaced as the books' are (Poulin's wigan over the foreparts): stiffened as
+  a corset's gores are. `front_opening: open` cuts the fronts to meet at the centre, unlapped
+  and unbuttoned, for a waistcoat worn open.
+- Not built: the chest welts, the back darts and the back's centre seam, the facings and lining,
+  the back belt and buckle, the collar and lapel options. The back is cut whole with its side
+  seams shaped; the books' back dart would shape it further over the blades.
+
+![The waistcoat draped on the muscular man, from his left front
+](images/menswear/waistcoat-on-the-man-three_quarter_left.png)
+
+**Measured** (`tests/garment_spec_menswear.rs`): the waistcoat compiles on the muscular man
+(180 cm, muscle 0.85, weight 0.7, made from MakeHuman's targets) and on the mannequin into its
+two fronts, back and two welts with five buttons, is sewn cleanly and starts clear, and drafts on a
+slim man (172 cm), the muscular man and the heavy man of the polo tests, whose waist is wider than
+his hip. Draped on the muscular man as the editor drapes, put on open and buttoned after two
+seconds, it settles by 3.3 s with its seams closed to 12 mm (the shoulders to 1 mm), its back hem
+within a centimetre of where it was drafted and its front points 5 cm above theirs, no cloth in
+the body; the buttons' tacks stay 8–20 mm open, the top one most, the interfaced fronts a
+centimetre or two short of closing over the chest.
+
+What it took. A first draft hemmed 7.5 cm under the measured waist, as Aldrich's seat line is:
+the measured waist of a man is the torso's narrowest girth, which on the muscular man lies high
+and on the heavy man up under his chest (his hem came out above his underarm); a second, 10 cm
+over the fullest hip, still ended at the muscular man's navel (his fullest hip is at the iliac
+crest); the hem is set 25 cm over the crotch and the waist shaping kept 10 cm under the underarm.
+Started buttoned, the fronts folded up over the chest and stayed there: the shell's front and back
+start a body's depth apart and close over the shoulders in the first tenth of a second (the
+engine's known violent start, which jackets ride out), the short fronts swing up, and the buttons
+tack the swung-up flaps together (one button, they recover; two, half; five, a tent). Fewer tack
+pairs, a wider lap, softer shoulder and side seams and a longer vest were tried: only length
+helped (a 55 cm vest hangs), which a waistcoat cannot have. Worn open the fronts swing and fall
+back; so the drape puts the waistcoat on open and buttons it after two seconds, as a vest is worn,
+and the fronts are interfaced, without which they fold again when buttoned. On a rigid avatar
+whose fronts cannot be smoothed by hand, that is the state of the block.
+
 ## Underwear and swimwear
 
 `kind: underwear` (or one of its words, see the style table above) builds boxer briefs, briefs,
@@ -1567,6 +1634,7 @@ below were read for ideas; no code or data was copied from any of them.
 | [FreeSewing](https://github.com/freesewing/freesewing) | MIT | For the dresses: nothing; its blocks (Bella for darts, Diana for a draped neck) were read about but their drafting code was not read. For underwear (`underwear.rs`): the part structure and proportions of `bruce` (boxer briefs: pouch, insets, gusset), `uma` and `umbra` (briefs with a gusset; umbra's bulge) and `bee` (a bikini top's cups), read in their MIT source and re-expressed; no code, SVG or pattern file copied. |
 | Mandy Barrington, *Stays and Corsets: Historical Patterns Translated for the Modern Body* (Focal Press, 2016) and *Stays and Corsets Volume 2* (Routledge, 2019) | All rights reserved (books, not code) | For the corset: the drafting *method* (gores measured against girths taken in, laid out as wedges from the centre back to the centre front, edges equalised by transferred measurements, the back laced and the front closed by a busk) and the 1860 block's proportions, read as shares of the girth; re-expressed in original code. No text, table, figure or photograph reproduced. |
 | Pamela Powell, *Lingerie Design: A Complete Course* (Laurence King, 2016) | All rights reserved (a book, not code) | For the bra (`lingerie.rs`): the drafting *method* (the band and cup sized from the underbust and the bust, the wire chosen by them, the lower cup drawn from the wire's circle and spread by the breast's width increase, the band built round the circle with a bridge, the quarter bust and quarter underbust to the side seam and the centre back, the back's top curving down to the hooks), re-expressed in original code from the avatar's measurements; its size and wire tables are not reproduced, the wire's diameter is the trade's rule of thumb. No text, table, figure or photograph reproduced. |
+| Winifred Aldrich, *Metric Pattern Cutting for Menswear* (5th ed., Wiley, 2011); Sven Jungclaus, *Modern Men's Tailoring* (2019); Clarence Poulin, *Tailoring Suits, the Professional Way* (1953) | All rights reserved (books, not code) | For the menswear blocks (`outerwear::waistcoat_fronts`, more to come): the drafting *method* of each block read together across the three (the waistcoat: a sleeveless, collarless body shaped at the waist, the opening half the front length from the nape, the fronts lapped an inch and buttoned 2 in apart, pointed at the hem, welt pockets at the chest and waist), re-expressed in original code from the avatar's measurements. Their size charts, formulas by chest scale and figures are not reproduced. |
 
 The drafting itself (blocks with ease, darts from the bust–waist difference, slash and spread for
 a cowl, ease-gathered seams for ruching) is textbook pattern making.

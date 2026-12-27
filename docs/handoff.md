@@ -1,5 +1,29 @@
 # Repository handoff
 
+## Menswear: the waistcoat (`feature/corset`) — 27 December 2026
+
+`kind: waistcoat` (`vest`, `gilet`) drafts a waistcoat on the jacket engine after the three
+tailoring books (Aldrich's menswear volume, Jungclaus, Poulin), the first of the menswear sample
+the owner asked for; the method and what is measured in
+[garment-spec.md](garment-spec.md#menswear-the-waistcoat-27-december-2026).
+
+- **What changed:** `Kind::Waistcoat` (routed to `outerwear::jacket` with a `vest` flag: 8 cm
+  chest ease, the back hem 7.5 cm under the waist, no lapels, the options allowing a buttoned
+  front without a lapel collar), `waistcoat_fronts` (the V to the top button, the lapped front
+  edge, the pointed hem, the waist taken in at the side seams of fronts and back, sewn as chains),
+  the jackets' button loop factored into `fasten`, `welt_pockets` taking a height. Tests in
+  `tests/garment_spec_menswear.rs` on men made from MakeHuman's targets (slim, muscular, heavy)
+  and the mannequin; pictures in `docs/images/menswear/`.
+- **Known limits:** the buttons' tacks stay 8–20 mm open on the muscular man (the interfaced
+  fronts short of closing over the chest); the drape must put the waistcoat on open and button it
+  after it hangs (the test's `BUTTON_AFTER`), since buttoned from the shell's violent start the
+  short fronts fold up and are tacked into a tent; chest welts, back darts, facings, the back belt
+  and the collar and lapel options are not built. `front_opening: open` wears it open.
+- **Next in the sample:** Aldrich's classic suit jacket (the side body and the two-piece
+  sleeve: `sleeve_style two_piece` is still reserved), the classic trousers and the classic
+  shirt, read with Jungclaus's jacket, pants and shirt and Poulin's coat and trouser formulas;
+  then the womenswear sample (Aldrich's women's volume and Armstrong).
+
 ## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/corset`) — 26 December 2026
 
 `kind: bra` (`strapless_bra`, `long_line_bra`; `kind: underwear` with `underwear: bra` and the

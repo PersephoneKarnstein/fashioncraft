@@ -189,7 +189,8 @@ fn bases(spec: &GarmentSpec, side: &str) -> Vec<String> {
         | Kind::Cape
         | Kind::Underwear
         | Kind::Polo
-        | Kind::Corset => vec![],
+        | Kind::Corset
+        | Kind::Waistcoat => vec![],
     }
 }
 

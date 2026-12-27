@@ -122,13 +122,14 @@ impl Options {
                  tests. Leave it out, or choose a value the tool lists"
             ))
         };
-        let jacket = spec.kind == Kind::Jacket;
+        let jacket = matches!(spec.kind, Kind::Jacket | Kind::Waistcoat);
+        let waistcoat = spec.kind == Kind::Waistcoat;
         let sleeve_style = spec.sleeve_style.unwrap_or_default();
         if matches!(sleeve_style, SleeveStyle::TwoPiece | SleeveStyle::Kimono) {
             return reserved("sleeve_style two_piece or kimono");
         }
         let collar = spec.collar.unwrap_or_default();
-        if collar == Collar::Lapel && !jacket {
+        if collar == Collar::Lapel && (!jacket || waistcoat) {
             return reserved(&format!("collar lapel on a {}", spec.kind.word()));
         }
         if matches!(
@@ -174,7 +175,7 @@ impl Options {
                 }
             ));
         }
-        if tailored && collar != Collar::Lapel {
+        if tailored && collar != Collar::Lapel && !waistcoat {
             return reserved(
                 "a buttoned jacket front without lapels (single_breasted and double_breasted \
                  fronts are built with collar lapel)",
@@ -253,7 +254,7 @@ pub(super) fn draft(
         ));
     }
     match spec.kind {
-        Kind::Jacket => jacket(d, spec, body, vertices, &o),
+        Kind::Jacket | Kind::Waistcoat => jacket(d, spec, body, vertices, &o),
         Kind::Cape => cape(d, spec, body, vertices, &o),
         Kind::Trousers => super::lower::trousers(d, spec, body, vertices, &o),
         Kind::Jumpsuit => super::lower::jumpsuit(d, spec, body, vertices, &o),
@@ -1852,7 +1853,15 @@ fn jacket(
     o: &Options,
 ) -> Result<(), String> {
     let s = body.scale();
+    let vest = spec.kind == Kind::Waistcoat;
     let straps = match spec.straps {
+        Straps::Sleeveless if vest => spec.straps,
+        _ if vest => {
+            return Err(format!(
+                "A waistcoat is sleeveless, not {}",
+                super::straps_word(spec.straps)
+            ));
+        }
         Straps::Sleeveless | Straps::ShortSleeves | Straps::LongSleeves => spec.straps,
         other => {
             return Err(format!(
@@ -1861,6 +1870,9 @@ fn jacket(
             ));
         }
     };
+    if vest && !matches!(o.opening, FrontOpening::SingleBreasted | FrontOpening::Open) {
+        return Err("A waistcoat's front is single_breasted (buttoned) or open".into());
+    }
     let has_sleeves = straps != Straps::Sleeveless;
     let raglan = o.sleeve_style == SleeveStyle::Raglan;
     if raglan && !has_sleeves {
@@ -1871,7 +1883,11 @@ fn jacket(
         o.opening,
         FrontOpening::SingleBreasted | FrontOpening::DoubleBreasted
     );
-    let ease = if o.opening == FrontOpening::DoubleBreasted {
+    // A waistcoat is cut close: the books' blocks carry 5 cm (Aldrich) to 9 cm (Jungclaus)
+    // of ease round the chest over a shirt.
+    let ease = if vest {
+        0.08
+    } else if o.opening == FrontOpening::DoubleBreasted {
         0.17
     } else {
         0.14
@@ -1904,6 +1920,12 @@ fn jacket(
     // The finished hem, below the shoulder line.
     let finished = match spec.length_cm {
         Some(cm) => (cm / 100.).clamp(b.underarm + 0.08, body.shoulder_y - body.floor_y - 0.02),
+        // A waistcoat's back ends over the trousers' waistband (Aldrich's seat line, 7.5 cm
+        // under the natural waist; Poulin: the vest covers the trouser belt): 25 cm over the
+        // crotch here, the trousers' waist a body rise of 28 cm over it, since the measured
+        // waist of a man is his narrowest girth (a heavy man's lies up under his chest) and the
+        // fullest hip of a muscular one is at his iliac crest; its fronts run on to points.
+        None if vest => body.shoulder_y - (body.crotch_y + 0.25 * s),
         // A cropped jacket ends at the waist, its band (if any) on it: cropped as a top is (7 cm
         // over the waist) it left the body only a few centimetres under the armhole.
         None if length == Length::Crop => body.shoulder_y - body.waist_y + 0.02 * s,
@@ -1964,7 +1986,15 @@ fn jacket(
             o.opening
         },
     )?;
-    let tailoring = if tailored {
+    let tailoring = if vest {
+        Some(waistcoat_fronts(
+            d,
+            body,
+            &b,
+            &torso,
+            o.opening == FrontOpening::SingleBreasted,
+        )?)
+    } else if tailored {
         Some(tailor_fronts(
             d,
             body,
@@ -1982,7 +2012,7 @@ fn jacket(
         None
     };
     d.built.push(format!(
-        "{} jacket, {:.0} cm from the shoulder, {}",
+        "{} {}, {:.0} cm from the shoulder, {}",
         match length {
             Length::Crop => "cropped",
             Length::Waist => "waist-length",
@@ -1990,6 +2020,7 @@ fn jacket(
             Length::Knee | Length::Midi | Length::Ankle | Length::Floor => "long",
             Length::Mini => "thigh-length",
         },
+        if vest { "waistcoat" } else { "jacket" },
         finished * 100.,
         match o.opening {
             FrontOpening::Zip => "zipped at the front (sewn shut, the zipper drawn)",
@@ -2010,7 +2041,7 @@ fn jacket(
         &top,
         band,
     )?;
-    if let Some(t) = &tailoring {
+    if let (Some(t), false) = (&tailoring, vest) {
         lapel_collar(
             d,
             body,
@@ -2022,7 +2053,14 @@ fn jacket(
         )?;
     }
     if o.pockets == Pockets::Welt {
-        welt_pockets(d, body, tailoring.as_ref());
+        // A waistcoat's lower welts sit 8 cm over the back's hem (Poulin: an inch under the
+        // waist, the hem 6 in under it; a man's measured waist may lie near the hem).
+        welt_pockets(
+            d,
+            body,
+            tailoring.as_ref(),
+            vest.then_some(finished - 0.08 * s),
+        );
     }
     if spec.belt == Some(true) {
         belt(d, body, &b, vertices, &torso, tailoring.as_ref());
@@ -2492,66 +2530,13 @@ fn tailor_fronts(
     } else {
         vec![(0., fl, fr)]
     };
-    let half = COAT_BUTTON / 2. + 0.0015;
     for (j, (x, on, hole_in)) in columns.iter().enumerate() {
-        for (k, y) in rows.iter().enumerate() {
-            let centre = DVec2::new(*x, *y);
-            let button = format!("front-button-{}-{}", j + 1, k + 1);
-            let hole = format!("front-buttonhole-{}-{}", j + 1, k + 1);
-            d.trims.push(DraftTrim {
-                id: button.clone(),
-                piece: (*on).into(),
-                kind: TrimKind::Button {
-                    center_m: centre,
-                    diameter_m: COAT_BUTTON,
-                },
-            });
-            d.trims.push(DraftTrim {
-                id: hole.clone(),
-                piece: (*hole_in).into(),
-                kind: TrimKind::Buttonhole {
-                    start_m: centre - DVec2::new(half, 0.),
-                    end_m: centre + DVec2::new(half, 0.),
-                    width_m: COAT_BUTTONHOLE,
-                },
-            });
-            // Three pairs of vertex-exact tacks (6 tacks / 3000 N/m per button) on notched and
-            // double-breasted coats, and two pairs (4 tacks / 2000 N/m) on narrower single-breasted
-            // peaked fronts, at both endpoints of the constrained horizontal button bar: keeps lossless
-            // exact terms (`terms.len() == 2`).
-            let bar_a = centre - DVec2::new(BUTTON_BAR_HALF, 0.);
-            let bar_b = centre + DVec2::new(BUTTON_BAR_HALF, 0.);
-            let bar_id = format!("button-bar-{}-{}", j + 1, k + 1);
-            for host in [*on, *hole_in] {
-                d.lines.push((
-                    host.into(),
-                    InternalLine {
-                        id: bar_id.clone(),
-                        points: vec![bar_a, bar_b],
-                        tangents: vec![DVec2::ZERO; 2],
-                        closed: false,
-                        group: None,
-                    },
-                ));
-            }
-            let reps = if double || lapel == LapelStyle::Notched {
-                3
-            } else {
-                2
-            };
-            for rep in 1..=reps {
-                d.named_tacks.push((
-                    format!("{FASTEN_PREFIX}{button}:{hole}:a{rep}"),
-                    ((*on).into(), bar_a),
-                    ((*hole_in).into(), bar_a),
-                ));
-                d.named_tacks.push((
-                    format!("{FASTEN_PREFIX}{button}:{hole}:b{rep}"),
-                    ((*on).into(), bar_b),
-                    ((*hole_in).into(), bar_b),
-                ));
-            }
-        }
+        let reps = if double || lapel == LapelStyle::Notched {
+            3
+        } else {
+            2
+        };
+        fasten(d, on, hole_in, *x, &rows, j + 1, reps);
     }
     d.built.push(format!(
         "the fronts lapped {:.1} cm past the centre, {} button{} in {} below {} lapels rolling \
@@ -2573,6 +2558,246 @@ fn tailor_fronts(
     Ok(Tailoring {
         ext,
         button_reach: if double { c + COAT_BUTTON / 2. } else { ext },
+        rows,
+    })
+}
+
+/// Buttons on piece `on` and buttonholes on `hole_in` down column `j` at x `x`, one a row,
+/// each fastened by `reps` pairs of vertex-exact tacks at the ends of a horizontal button
+/// bar drawn on both pieces (6 tacks / 3000 N/m a button at three pairs, 4 / 2000 at two).
+fn fasten(d: &mut Draft, on: &str, hole_in: &str, x: f64, rows: &[f64], j: usize, reps: usize) {
+    let half = COAT_BUTTON / 2. + 0.0015;
+    for (k, y) in rows.iter().enumerate() {
+        let centre = DVec2::new(x, *y);
+        let button = format!("front-button-{}-{}", j, k + 1);
+        let hole = format!("front-buttonhole-{}-{}", j, k + 1);
+        d.trims.push(DraftTrim {
+            id: button.clone(),
+            piece: on.into(),
+            kind: TrimKind::Button {
+                center_m: centre,
+                diameter_m: COAT_BUTTON,
+            },
+        });
+        d.trims.push(DraftTrim {
+            id: hole.clone(),
+            piece: hole_in.into(),
+            kind: TrimKind::Buttonhole {
+                start_m: centre - DVec2::new(half, 0.),
+                end_m: centre + DVec2::new(half, 0.),
+                width_m: COAT_BUTTONHOLE,
+            },
+        });
+        let bar_a = centre - DVec2::new(BUTTON_BAR_HALF, 0.);
+        let bar_b = centre + DVec2::new(BUTTON_BAR_HALF, 0.);
+        let bar_id = format!("button-bar-{}-{}", j, k + 1);
+        for host in [on, hole_in] {
+            d.lines.push((
+                host.into(),
+                InternalLine {
+                    id: bar_id.clone(),
+                    points: vec![bar_a, bar_b],
+                    tangents: vec![DVec2::ZERO; 2],
+                    closed: false,
+                    group: None,
+                },
+            ));
+        }
+        for rep in 1..=reps {
+            d.named_tacks.push((
+                format!("{FASTEN_PREFIX}{button}:{hole}:a{rep}"),
+                (on.into(), bar_a),
+                (hole_in.into(), bar_a),
+            ));
+            d.named_tacks.push((
+                format!("{FASTEN_PREFIX}{button}:{hole}:b{rep}"),
+                (on.into(), bar_b),
+                (hole_in.into(), bar_b),
+            ));
+        }
+    }
+}
+
+/// How far a waistcoat's fronts run on past the centre line (the fronts lap an inch, Poulin).
+const VEST_EXTENSION: f64 = 0.0125;
+/// How far below the back's hem a waistcoat's front points reach (Aldrich: the front edge
+/// 14 cm under the waist, the back 7.5).
+const VEST_POINT: f64 = 0.065;
+/// A waistcoat's buttons' spacing (Poulin: 2 in apart).
+const VEST_BUTTON_ROWS: f64 = 0.05;
+/// What a waistcoat takes in at each side seam at the waist, on each piece (the books' back
+/// and front darts, 1.5 to 2.5 cm, taken at the seam here).
+const VEST_WAIST: f64 = 0.015;
+
+/// A waistcoat's fronts, cut over the open shell's as a tailored jacket's are
+/// ([`tailor_fronts`]), after Aldrich's classic waistcoat block (*Metric Pattern Cutting for
+/// Menswear*), Jungclaus's single-breasted vest (*Modern Men's Tailoring*) and Poulin's vest
+/// formula (*Tailoring Suits, the Professional Way*), re-expressed from the body: a V opening
+/// straight from the neck point down to the top button, which lies half the front's length
+/// from the neck (Poulin's proportion, the opening half the front length) and no lower than
+/// 4 cm over the waist; the fronts lapped [`VEST_EXTENSION`] past the centre; buttons
+/// [`VEST_BUTTON_ROWS`] apart from the top button down to 5 cm over the points; the hem run
+/// down from the side to a point at the front edge [`VEST_POINT`] below the back's hem; the
+/// waist shaped by [`VEST_WAIST`] taken in at each side seam on every piece (the back's too).
+fn waistcoat_fronts(
+    d: &mut Draft,
+    body: &Body,
+    b: &Block,
+    torso: &TorsoWrap,
+    buttoned: bool,
+) -> Result<Tailoring, String> {
+    let s = body.scale();
+    // Worn open, the fronts meet at the centre and are not lapped.
+    let ext = if buttoned { VEST_EXTENSION * s } else { 0. };
+    let (fr, fl, bk) = ("bodice-front-right", "bodice-front-left", "bodice-back");
+    let front = d.piece(fr).clone();
+    let o = &front.outline;
+    let find = |name: &str| {
+        o.iter()
+            .position(|sg| sg.name == name)
+            .ok_or_else(|| format!("A waistcoat's front is cut from a shell with a {name}"))
+    };
+    let (i_sh, i_side, i_hem) = (
+        find("shoulder-right")?,
+        find("side-right")?,
+        find("hem-right")?,
+    );
+    if i_side < i_sh + 2 || i_hem != i_side + 1 {
+        return Err(
+            "A waistcoat's front is cut from a shoulder, an armhole, a side and a hem".into(),
+        );
+    }
+    let neck = o[i_sh].at;
+    let under = o[i_side].at;
+    let corner = o[i_hem].at;
+    let e = corner.y;
+    let tip_y = e + VEST_POINT * s;
+    // The waist the sides are shaped at: the body's, kept 10 cm under the underarm and 6 cm
+    // over the hem (a heavy man's measured waist lies up under his chest).
+    let waist_y = b.waist_y.max(under.y + 0.10 * s).min(e - 0.06 * s);
+    if waist_y < under.y + 0.06 * s || tip_y < waist_y + 0.08 * s {
+        return Err("This avatar's underarm is too close to its hip for a waistcoat".into());
+    }
+    // The top button: half the front's length from the neck, no lower than 4 cm over the waist.
+    let yb = (neck.y + 0.5 * (tip_y - neck.y))
+        .min(waist_y - 0.04 * s)
+        .max(neck.y + 0.15 * s);
+    // The side seam, shaped in at the waist: the straight seam's x there, less the take-in.
+    let t = ((waist_y - under.y) / (corner.y - under.y)).clamp(0., 1.);
+    let waist = DVec2::new(under.x + (corner.x - under.x) * t - VEST_WAIST * s, waist_y);
+    let mut right: Vec<Seg> = o[i_sh..i_side].to_vec();
+    right.push(seg(under.x, under.y, "side-right"));
+    right.push(seg(waist.x, waist.y, "side-right-2"));
+    // The hem runs down from the side corner to the point at the front edge.
+    let tip = DVec2::new(-ext, tip_y);
+    right.push(seg(corner.x, corner.y, "hem-right"));
+    right.push(seg(0.4 * corner.x, e + 0.35 * (tip_y - e), "point-right"));
+    right.push(seg(tip.x, tip.y, "front-edge-right"));
+    right.push(seg(-ext, yb, "neck-right"));
+    if !simple(&style::ring(&right)) {
+        return Err("This avatar's proportions leave no room for a waistcoat's front".into());
+    }
+    let left = mirror_path(&right, right[0].at);
+    let origin = DVec3::new(0., front.origin.y, 0.);
+    let (wr, zr) = torso.of(true, &right, origin);
+    let (wl, zl) = torso.of(true, &left, origin);
+    let (under_wrap, z_under) = if zr >= zl { (wr, zr) } else { (wl, zl) };
+    let out = |k: f64| {
+        (
+            PanelWrap {
+                radius_m: under_wrap.radius_m + k * LAYER_GAP,
+                half_width_m: under_wrap.half_width_m.map(|a| a + k * LAYER_GAP),
+                ..under_wrap
+            },
+            DVec3::new(0., front.origin.y, z_under + k * LAYER_GAP),
+        )
+    };
+    d.wraps.retain(|(id, _)| id != fr && id != fl);
+    for (id, outline, k, layer) in [(fl, &left, 0., 0), (fr, &right, 1., 1)] {
+        let (wrap, at) = out(k);
+        d.wraps.push((id.into(), wrap));
+        let piece = d
+            .pieces
+            .iter_mut()
+            .find(|p| p.id == id)
+            .expect("the shell's fronts");
+        piece.outline = outline.clone();
+        piece.origin = at;
+        piece.layer = layer;
+    }
+    // The back's side seams shaped in at the waist too: its right side runs down from the
+    // underarm, its left up to it.
+    {
+        let back = d
+            .pieces
+            .iter_mut()
+            .find(|p| p.id == bk)
+            .expect("the shell's back");
+        let o = back.outline.clone();
+        let mut shaped: Vec<Seg> = Vec::with_capacity(o.len() + 2);
+        for (i, sg) in o.iter().enumerate() {
+            let next = o[(i + 1) % o.len()].at;
+            if sg.name == "side-right" {
+                let t = ((waist_y - sg.at.y) / (next.y - sg.at.y)).clamp(0., 1.);
+                let w = DVec2::new(sg.at.x + (next.x - sg.at.x) * t - VEST_WAIST * s, waist_y);
+                shaped.push(sg.clone());
+                shaped.push(seg(w.x, w.y, "side-right-2"));
+            } else if sg.name == "side-left" {
+                let t = ((waist_y - next.y) / (sg.at.y - next.y)).clamp(0., 1.);
+                let w = DVec2::new(next.x + (sg.at.x - next.x) * t + VEST_WAIST * s, waist_y);
+                shaped.push(Seg {
+                    name: "side-left-2".into(),
+                    ..sg.clone()
+                });
+                shaped.push(seg(w.x, w.y, "side-left"));
+            } else {
+                shaped.push(sg.clone());
+            }
+        }
+        back.outline = shaped;
+    }
+    d.sews
+        .retain(|sw| sw.id != "side-right" && sw.id != "side-left");
+
+    sew_flat(
+        d,
+        "side-right",
+        vec![r(fr, "side-right"), r(fr, "side-right-2")],
+        vec![r(bk, "side-right"), r(bk, "side-right-2")],
+        false,
+    );
+    sew_flat(
+        d,
+        "side-left",
+        vec![r(fl, "side-left-2"), r(fl, "side-left")],
+        vec![r(bk, "side-left-2"), r(bk, "side-left")],
+        false,
+    );
+    // Buttons from the top button down, the last 5 cm over the points.
+    let rows: Vec<f64> = (0..8)
+        .map(|k| yb + VEST_BUTTON_ROWS * s * f64::from(k))
+        .filter(|y| *y <= tip_y - 0.05 * s)
+        .collect();
+    if rows.len() < 3 {
+        return Err("This waistcoat is too short for its buttons".into());
+    }
+    if buttoned {
+        fasten(d, fl, fr, 0., &rows, 1, 2);
+    }
+    d.built.push(format!(
+        "the fronts lapped {:.1} cm past the centre, a V from the neck to the top button {:.0} cm \
+         under the shoulder line, {} buttons {:.0} cm apart, the fronts pointed {:.1} cm below \
+         the back's hem, {:.1} cm taken in at the waist on each side seam",
+        ext * 100.,
+        yb * 100.,
+        rows.len(),
+        VEST_BUTTON_ROWS * s * 100.,
+        VEST_POINT * s * 100.,
+        VEST_WAIST * s * 100.
+    ));
+    Ok(Tailoring {
+        ext,
+        button_reach: ext,
         rows,
     })
 }
@@ -3315,7 +3540,7 @@ fn lapel_collar(
 /// (one row of triangles, open at the top like a patch pocket). Clear of the buttons and the
 /// over front's edge, and 3 cm in from the side seam; a front with no room is left without
 /// one, with a note.
-fn welt_pockets(d: &mut Draft, body: &Body, t: Option<&Tailoring>) {
+fn welt_pockets(d: &mut Draft, body: &Body, t: Option<&Tailoring>, at_y: Option<f64>) {
     let s = body.scale();
     let (ww, wh) = (WELT.0 * s, WELT.1 * s);
     // On the under front, the over front's edge lies `ext` past the centre: a welt within a
@@ -3341,7 +3566,7 @@ fn welt_pockets(d: &mut Draft, body: &Body, t: Option<&Tailoring>) {
             (a.x + (z.x - a.x) * u).abs()
         };
         let e = a.y.max(z.y);
-        let yc = (body.shoulder_y - body.hip_y - 0.02 * s).min(e - 0.07 * s);
+        let yc = at_y.unwrap_or((body.shoulder_y - body.hip_y - 0.02 * s).min(e - 0.07 * s));
         let (y0, y1) = (yc - wh / 2., yc + wh / 2.);
         let outer = side_x(y0).min(side_x(y1)) - 0.03 * s;
         if outer - inner < ww {

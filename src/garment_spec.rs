@@ -116,6 +116,11 @@ pub enum Kind {
     /// round the torso, cut smaller than the body, a closed or laced front and a laced back.
     #[serde(alias = "stays", alias = "pair_of_bodies")]
     Corset,
+    /// A waistcoat (a vest): sleeveless, a V from the neck to the top button, the fronts
+    /// lapped and buttoned, pointed at the hem, welt pockets; on the jacket engine after the
+    /// menswear tailoring books (see `outerwear::waistcoat_fronts`).
+    #[serde(alias = "vest", alias = "gilet")]
+    Waistcoat,
 }
 
 impl Kind {
@@ -133,6 +138,7 @@ impl Kind {
             Kind::Underwear => "underwear",
             Kind::Polo => "polo",
             Kind::Corset => "corset",
+            Kind::Waistcoat => "waistcoat",
         }
     }
 
@@ -140,7 +146,7 @@ impl Kind {
     fn is_v3(self) -> bool {
         matches!(
             self,
-            Kind::Jacket | Kind::Trousers | Kind::Jumpsuit | Kind::Cape
+            Kind::Jacket | Kind::Trousers | Kind::Jumpsuit | Kind::Cape | Kind::Waistcoat
         )
     }
 }
@@ -1121,6 +1127,15 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
         ),
         "corset" | "1860" | "closed_front" => ("corset", vec![("corset", "corset_1860")]),
         "waspie" | "waist_cincher" => ("corset", vec![("corset", "waspie")]),
+        "waistcoat" | "vest" | "gilet" => (
+            "waistcoat",
+            vec![
+                ("straps", "sleeveless"),
+                ("front_opening", "single_breasted"),
+                ("pockets", "welt"),
+                ("fabric", "wool"),
+            ],
+        ),
         "sbend" | "s_bend" | "1900" => ("corset", vec![("corset", "corset_1900_sbend")]),
         "sbend_dress" | "corset_dress" => ("corset", vec![("corset", "corset_1900_sbend_dress")]),
         "sbend_crotch" | "corset_with_crotch" => {
@@ -1159,7 +1174,7 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
 /// tool's).
 pub fn schema_properties() -> Value {
     json!({
-        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie"], "description": "corset (stays, waspie): the block in corset. polo (polo_shirt): a knit polo with set-in sleeves, a ribbed collar folded at its roll line (collar polo_rib) and a buttoned placket (front_opening placket), short sleeves and jersey unless given; shirt (button_up): the same block with a two-piece shirt collar (stand and fall) buttoned all down the front (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields (length, opening, lapels, pockets, fabric) where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
+        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie", "waistcoat", "vest"], "description": "waistcoat (vest): sleeveless, buttoned, pointed fronts, welt pockets. corset (stays, waspie): the block in corset. polo (polo_shirt): a knit polo, ribbed collar (collar polo_rib), placket, short sleeves, jersey unless given; shirt (button_up): a shirt collar, buttoned to the hem (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields (length, opening, lapels, pockets, fabric) where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
         "silhouette": {"type": "string", "enum": ["fitted", "a_line", "fit_and_flare", "shift"], "description": "fitted: close, straight skirt; a_line (default); fit_and_flare: full skirt; shift: loose"},
         "length": {"type": "string", "enum": ["crop", "waist", "hip", "mini", "knee", "midi", "ankle", "floor"], "description": "crop/waist/hip for tops and jackets (hip by default); knee by default for dresses and skirts; trousers: mini (shorts), knee, midi or ankle (default)"},
         "length_cm": {"type": "number", "description": "Instead of length: the skirt or trousers from the waist down, or a top, jacket or cape from the shoulder"},
@@ -2494,12 +2509,24 @@ fn compile_v3(
     let preset = match spec.fabric.as_deref() {
         Some(name) => preset_named(name)?,
         None => preset_named(match spec.kind {
-            Kind::Cape => "wool",
+            Kind::Cape | Kind::Waistcoat => "wool",
             _ => "cotton",
         })?,
     };
     outerwear::draft(&mut d, spec, body, vertices)?;
-    finish(d, spec, body, preset)
+    let mut compiled = finish(d, spec, body, preset)?;
+    if spec.kind == Kind::Waistcoat {
+        // A waistcoat's fronts are interfaced (Poulin's wigan over the foreparts, the books'
+        // canvas): stiffened as a corset's gores are. Soft, the short fronts swung up at the
+        // shell's violent start, or when buttoned after it, and the buttons tacked them into a
+        // tent over the chest; stiffened they hang, their buttons a centimetre or two short of
+        // closing over the chest.
+        compiled.template.strengthened_panels.extend([
+            "bodice-front-right".to_owned(),
+            "bodice-front-left".to_owned(),
+        ]);
+    }
+    Ok(compiled)
 }
 
 /// Builds underwear (boxer briefs, briefs, a bralette, a bikini): its own blocks, then the
@@ -2667,7 +2694,7 @@ fn finish(
     }
     let (mut template, shifts) = into_template(&d, fabrics)?;
     details(&mut template, &mut d, &shifts)?;
-    let tailored_coat = spec.kind == Kind::Jacket
+    let tailored_coat = matches!(spec.kind, Kind::Jacket | Kind::Waistcoat)
         && matches!(
             spec.front_opening,
             Some(FrontOpening::SingleBreasted | FrontOpening::DoubleBreasted)
