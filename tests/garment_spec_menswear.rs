@@ -155,10 +155,20 @@ fn build(v: &Value, avatar: &Avatar) -> garment_spec::Compiled {
 
 /// The seams a block eases on purpose: the pleated trousers' fronts into their waistband.
 fn eased_seams(block: &str) -> &'static [&'static str] {
-    if block == "pleated_trousers" {
-        &["waistband-front-attach"]
-    } else {
-        &[]
+    match block {
+        "pleated_trousers" => &["waistband-front-attach"],
+        // Set-in sleeves are eased into their armholes, a shirt's pleated into its cuffs, and
+        // the collar's stand eased onto the neckline.
+        "shirt" => &[
+            "sleeve-right-front",
+            "sleeve-right-back",
+            "sleeve-left-front",
+            "sleeve-left-back",
+            "cuff-right-attach",
+            "cuff-left-attach",
+            "collar-stand-attach",
+        ],
+        _ => &[],
     }
 }
 
@@ -259,6 +269,7 @@ fn blocks() -> Vec<(&'static str, Value, &'static str)> {
             json!({"kind": "pleated_trousers", "cuffs": "turn_up"}),
             "the pleated trousers with turn-ups",
         ),
+        ("shirt", json!({"kind": "shirt"}), "the classic shirt"),
     ]
 }
 
@@ -279,6 +290,20 @@ fn expected_pieces(name: &str) -> Vec<&'static str> {
             "back-left",
             "waistband-front",
             "waistband-back",
+        ],
+        "shirt" => vec![
+            "bodice-front-right",
+            "bodice-front-left",
+            "bodice-back",
+            "bodice-back-yoke",
+            "placket-over",
+            "placket-under",
+            "collar-stand",
+            "collar-fall",
+            "sleeve-right",
+            "sleeve-left",
+            "cuff-right",
+            "cuff-left",
         ],
         _ => vec![
             "front-right",
@@ -311,10 +336,12 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                 !ids.iter().any(|id| id.starts_with("lapel")),
                 "{what}: lapels {ids:?}"
             );
-            assert!(
-                !ids.iter().any(|id| id.starts_with("sleeve")),
-                "{what}: sleeves {ids:?}"
-            );
+            if block != "shirt" {
+                assert!(
+                    !ids.iter().any(|id| id.starts_with("sleeve")),
+                    "{what}: sleeves {ids:?}"
+                );
+            }
             let buttons = t
                 .trims
                 .iter()
@@ -323,6 +350,15 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             if block == "waistcoat" {
                 assert!((4..=6).contains(&buttons), "{what}: {buttons} buttons");
                 assert!(c.summary.contains("waistcoat"), "{what}: {}", c.summary);
+            } else if block == "shirt" {
+                assert!(buttons >= 6, "{what}: {buttons} buttons");
+                assert!(
+                    c.summary.starts_with("Built a shirt")
+                        && c.summary.contains("back yoke")
+                        && c.summary.contains("shirt cuffs"),
+                    "{what}: {}",
+                    c.summary
+                );
             } else {
                 assert_eq!(buttons, 0, "{what}: {buttons} buttons");
                 assert!(
@@ -422,11 +458,20 @@ fn man() -> Avatar {
     }
 }
 
+/// Whether a block is put on open and buttoned after [`BUTTON_AFTER`]: the waistcoat, whose
+/// short stiff fronts the shell's start throws up when they are buttoned from the first. A
+/// shirt's long fronts ride it out as a jacket's do and are buttoned from the start (opened
+/// first, they drifted apart and the buttons dragged them across the chest).
+fn open_first(block: &str) -> bool {
+    block == "waistcoat"
+}
+
 fn drape(
     t: &GarmentTemplate,
     avatar: &Avatar,
     seconds: f64,
     what: &str,
+    open_first: bool,
 ) -> (Arc<CompiledGarment>, State) {
     let garment = Arc::new(t.compile().unwrap());
     let surface = Arc::new(avatar.0.clone());
@@ -436,8 +481,9 @@ fn drape(
         !k.id
             .starts_with(fashioncraft::garment::template::FASTEN_PREFIX)
     });
-    let fastened =
-        open.tacks.len() < t.tacks.len() && std::env::var_os("MENSWEAR_BUTTONED").is_none();
+    let fastened = open_first
+        && open.tacks.len() < t.tacks.len()
+        && std::env::var_os("MENSWEAR_BUTTONED").is_none();
     let open = Arc::new(open.compile().unwrap());
     assert_eq!(
         open.mesh.triangles.len(),
@@ -576,7 +622,7 @@ fn every_block_drapes_on_the_slim_man() {
                 eprintln!("  {what}: {} at {:?}", p.id, p.placement.translation);
             }
         }
-        let (garment, state) = drape(&t, &avatar, seconds, what);
+        let (garment, state) = drape(&t, &avatar, seconds, what, open_first(block));
         // The seams, and the buttons' tacks apart: fastened after the garment hangs, they
         // close to within a couple of centimetres over the chest.
         let (gap, worst) = garment
@@ -624,7 +670,18 @@ fn every_block_drapes_on_the_slim_man() {
         // Where the garment rests against where it was drafted: a waistcoat's back hem (25 cm
         // over the crotch) and front points (6.5 cm lower); trousers' waistband top (a body
         // rise over the crotch) and hems (the ankles).
-        let (rests, limits): (Vec<(&str, f64)>, [f64; 2]) = if block == "waistcoat" {
+        let (rests, limits): (Vec<(&str, f64)>, [f64; 2]) = if block == "shirt" {
+            // A shirt's hem reaches 2 cm over the crotch at the centre.
+            let drafted = body.crotch_y + 0.02 * s_;
+            (
+                vec![
+                    ("back hem", lowest("bodice-back") - drafted),
+                    ("right front hem", lowest("bodice-front-right") - drafted),
+                    ("left front hem", lowest("bodice-front-left") - drafted),
+                ],
+                [0.05, 0.08],
+            )
+        } else if block == "waistcoat" {
             let drafted = body.crotch_y + 0.25 * s_;
             let drafted_points = drafted - 0.065 * s_;
             (
@@ -713,11 +770,16 @@ fn write_every_block() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(4.5);
-    for (block, mut v, what) in blocks() {
+    for (block, v, what) in blocks() {
         if only.as_deref().is_some_and(|o| o != block) {
             continue;
         }
         let slug = block.replace('_', "-");
+        // `MENSWEAR_SPEC` replaces the spec here too (a diagnostic: the pictures of a variant).
+        let mut v = std::env::var("MENSWEAR_SPEC")
+            .ok()
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .unwrap_or(v);
         v["color_rgb"] = json!([40, 50, 90]);
         let c = build(&v, &avatar);
         let svg = fashioncraft::garment::export::pattern_svg(&c.template);
@@ -725,7 +787,7 @@ fn write_every_block() {
             .unwrap()
             .write_all(svg.as_bytes())
             .unwrap();
-        let (garment, state) = drape(&c.template, &avatar, seconds, what);
+        let (garment, state) = drape(&c.template, &avatar, seconds, what, open_first(block));
         let mut tris = Vec::new();
         for tri in &avatar.0.triangles {
             tris.push(raster::Tri {

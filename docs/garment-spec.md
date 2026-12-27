@@ -1564,6 +1564,61 @@ under drafted; cut in the leg's surface instead they hang. A waistband with 2 cm
 5 cm down the slim man before his seat stopped it; cut to the trouser waist exactly it rests
 2.4 cm down, and the pleated one, its fronts gathered onto it, 4.1.
 
+## Menswear: the classic shirt (27 December 2026)
+
+**The classic shirt** (`kind: shirt`, `button_up`; a polo with `collar: shirt_collar`,
+`front_opening: single_breasted` and `cuffs: shirt_cuff`; `polo.rs`, `yoke`, and the shirt
+branches of `compile`, `bodice_pieces` and `finish_polo`) is re-expressed from Aldrich's classic
+shirt block (*Metric Pattern Cutting for Menswear*) and Jungclaus's shirt, shirt sleeve and
+collar (*Modern Men's Tailoring*), drafted from the avatar with nothing of the books copied:
+
+- Aldrich drafts the classic shirt from the neck size, chest, scye depth, back neck to waist,
+  half back, shirt length (81 cm on the 100 cm chest), sleeve length and cuff size (24 cm): the
+  body half the chest and 12 cm wide, a back yoke a fifth of the scye depth and 2 cm deep with
+  optional pleats at its line, a 1.5 cm button stand and a 3.5 cm facing, side seams that end
+  20 cm over the hem and a shaped hem; its own low-capped sleeve, cut less the cuff and the yoke's
+  width. Jungclaus builds the shirt from the seventh cervical vertebra with the depth of scye a
+  sixteenth of the height and an eighth of the chest, a quarter of the chest and 2 cm each side,
+  a 6 cm yoke dropping 1 cm at the armhole (the shoulder seam may move 4 cm forward onto it),
+  a shaped hem; his sleeve half the circumference of scye wide, pleated into a cuff 6 cm deep
+  and 26 cm round with a 13 cm vent, and his shirt collar a stand and a turndown.
+- Here the polo engine's shirt collar (a stand and a fall sewn at the roll seam, the neckline
+  widened to the neck's girth and ease) and front buttoned to the hem (over and under plackets)
+  stand, and the shirt adds: 16 cm of ease round the chest (the books' 24 and 8); the hem 2 cm
+  over the crotch at the centre, rising 5 cm at the sides in a shirttail curve and running
+  straight across the last 4 cm where the front is cut open; a back yoke 7 cm deep at the
+  centre back, cut across the whole back under its neck point so the shoulder seams move to it
+  and each sleeve is sewn to the yoke's and the back's parts of its armhole in one chain; shirt
+  cuffs 6 cm deep and the wrist plus 6 cm round (never under the forearm, which a sleeve hung
+  from a lowered arm rides up), the sleeve's hem cut 4 cm wider and pleated (eased) into them,
+  a 13 cm vent and two pleats drawn, a button on each cuff.
+- Not built: the yoke's pleats and the shoulder seam moved onto it, the front facing, the
+  sleeve placket's pieces, the collar's styles, side slits; the pleats into the cuff are eased
+  fullness.
+
+![The classic shirt draped on the slim man, from his left front
+](images/menswear/shirt-on-the-man-three_quarter_left.png)
+
+**Measured** (`tests/garment_spec_menswear.rs`): the shirt compiles on the muscular man and the
+mannequin into two fronts, a back and its yoke, the plackets, the collar's stand and fall, two
+sleeves and two cuffs, with its buttons down the front, every seam exact but the sleeves eased
+into their armholes, the sleeves pleated into their cuffs and the collar stand eased onto the
+neckline, and drafts on the slim, muscular and heavy men. Draped on the slim man buttoned from
+the start, it settles with every seam closed to 3 mm, its button tacks within 2 mm, the back hem
+where it was drafted and the front hems 3 to 4 cm under, the placket down the centre, no cloth
+in the body. The polo test that builds the same shirt from its fields still passes, with the two
+cuffs the `shirt` style now adds.
+
+What it took. Put on open and buttoned after two seconds, as the waistcoat must be, the shirt's
+fronts drifted apart and the buttons dragged them across the chest in an uneven bundle (the
+owner's first picture): a shirt's long fronts ride out the shell's start as a jacket's do, so
+only the waistcoat is opened first. Buttoned from the start it still carried a fold from the
+collar across the chest, in linen as in cotton: tops start on fixed planes 38 cm in front of the
+chest and 15 behind the back (`bodice_z`), the fronts snap onto the body in the first tenth of a
+second and the buttons lock the folds the snap makes. The shirt now starts a clearance off the
+torso's own reach, front and back (as the narrow-strap tops do; the back also behind a heavy
+man's waist, which the fixed plane cut through), and hangs smooth.
+
 ## Underwear and swimwear
 
 `kind: underwear` (or one of its words, see the style table above) builds boxer briefs, briefs,

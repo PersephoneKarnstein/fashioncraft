@@ -13,6 +13,24 @@ after the usual save-or-discard prompt. `MEASURED` is the table, `measured_spec`
 word names; `every_measured_block_drafts_on_the_mannequin` compiles each; Spanish is in
 `home::spanish`, Chinese and Portuguese in `scripts/*/v029_home_measurements.tsv`.
 
+## Menswear: the classic shirt (`feature/corset`) — 27 December 2026
+
+`kind: shirt` (`button_up`) is now the classic shirt: the polo engine's shirt collar and buttoned
+front with a shirt's ease and length, a shirttail hem, a back yoke and shirt cuffs, after
+Aldrich's classic shirt block and Jungclaus's shirt, sleeve and collar; the method and what is
+measured in [garment-spec.md](garment-spec.md#menswear-the-classic-shirt-27-december-2026).
+
+- **What changed:** `is_shirt` (a shirt collar over a single-breasted front) switches the ease,
+  the default hem and the shirttail in `compile`/`bodice_pieces`; `polo::yoke` cuts the back
+  (`cut_at_y`), `add_sleeves` chains the pieces of a split armhole, `neck_chain` finds the back
+  neck on the yoke; `cuffs: shirt_cuff` is built (was reserved) on long sleeves. The menswear
+  tests carry the shirt and allow its eased sleeve and cuff seams.
+- **Known limits:** the shirt is draped buttoned from the start (opened first, the waistcoat's
+  staging, its fronts bundled on the chest) and starts a clearance off the torso rather than on
+  the tops' fixed 38 cm plane, whose snap creased it; the other tops still start on that plane; the
+  yoke's pleats, the shoulder seam moved onto the yoke, the front facing, the sleeve placket's
+  pieces and collar styles are not built.
+
 ## Menswear: the classic trousers (`feature/corset`) — 27 December 2026
 
 `kind: suit_trousers` (`slacks`, `pleated_trousers`; `trousers: classic | pleated` on `kind:
@@ -60,10 +78,10 @@ the owner asked for; the method and what is measured in
   start (seams brought together over time, or pieces bent over the shoulders) is the engine work
   that would free sleeveless open garments from the arms' pose; skin-range friction (0.55
   instead of the scene's 0.3, `MENSWEAR_FRICTION`) already buttons it on the muscular man.
-- **Next in the sample:** the classic shirt (yoke, collar stand, placket, shirt cuffs, read
-  with Jungclaus's shirt), then Aldrich's classic suit jacket (the side body and the two-piece
+- **Next in the sample:** Aldrich's classic suit jacket (the side body and the two-piece
   sleeve: `sleeve_style two_piece` is still reserved) read with Jungclaus's jacket and Poulin's
-  coat formula; then the womenswear sample (Aldrich's women's volume and Armstrong).
+  coat formula; then the womenswear sample (Aldrich's women's volume and Armstrong). After the
+  soft-body and friction branch lands, a pass over the existing garments' mechanics.
 
 ## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/corset`) — 26 December 2026
 

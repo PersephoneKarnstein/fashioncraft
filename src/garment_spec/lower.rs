@@ -764,7 +764,10 @@ fn classic_legs(
         d.notes
             .push("Shorts take no turn-ups: cuffs was left out".into());
     }
-    // Drawn lines: the creases, the fly's topstitching, the pocket mouths.
+    // Drawn lines: the creases, the fly's topstitching, the pocket mouths, all kept 5 mm off
+    // the sewn edges so they meet no seam vertex.
+    let top = top + 0.005;
+    let y_leg = y_leg - 0.005;
     let line = |id: &str, points: Vec<DVec2>| InternalLine {
         id: id.into(),
         tangents: vec![DVec2::ZERO; points.len()],
@@ -798,7 +801,7 @@ fn classic_legs(
         // Slanted side pockets: 5 cm in on the waist down to the side seam 18 cm under it.
         let y_p = top + 0.18 * s;
         let t = ((y_p - fw.y) / (fh.y - fw.y)).clamp(0., 1.);
-        let at_side = fw.lerp(fh, t);
+        let at_side = fw.lerp(fh, t) - DVec2::new(0.005, 0.);
         d.lines.push((
             f.clone(),
             line(

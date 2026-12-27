@@ -995,6 +995,7 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
                 ("front_opening", "single_breasted"),
                 ("fabric", "cotton"),
                 ("straps", "long_sleeves"),
+                ("cuffs", "shirt_cuff"),
             ],
         ),
         "underwear" => {
@@ -1243,7 +1244,7 @@ pub fn schema_properties() -> Value {
         "collar": {"type": "string", "enum": ["none", "band_rib", "hood", "stand", "polo_rib", "shirt_collar", "lapel"], "description": "Jackets, coats, jumpsuits, capes: band_rib (a bomber's ribbed neck band), hood, stand. Polos, and jackets, coats and jumpsuits with set_in sleeves: polo_rib (one-piece ribbed, folded at a roll line) or shirt_collar (a stand and a fall sewn at the roll seam). Jackets and coats with set_in sleeves and a single_ or double_breasted front: lapel (lapels rolled back from the top button, an upper collar sewn to the back neck and the gorges)"},
         "lapel": {"type": "string", "enum": ["notched", "peaked"], "description": "collar lapel: notched (default) or peaked lapels"},
         "belt": {"type": "boolean", "description": "Jackets and coats: a belt round the waist over the coat, closed at the front (a trench's)"},
-        "cuffs": {"type": "string", "enum": ["none", "rib", "turn_up"], "description": "rib: ribbed cuffs on a jacket's, jumpsuit's or polo's sleeves; turn_up: trousers' turn-ups"},
+        "cuffs": {"type": "string", "enum": ["none", "rib", "shirt_cuff", "turn_up"], "description": "rib: ribbed sleeve cuffs; shirt_cuff: a shirt's buttoned cuffs; turn_up: trousers' turn-ups"},
         "hem_band": {"type": "string", "enum": ["none", "rib", "waistband"], "description": "A jacket's hem: rib (eased in) or waistband (straight); trousers: waistband"},
         "front_opening": {"type": "string", "enum": ["closed", "zip", "open", "placket", "single_breasted", "double_breasted"], "description": "Jackets, jumpsuits, capes: closed (a pullover), zip (sewn shut, the zipper drawn), open (capes' default). Jackets and coats with collar lapel: single_breasted (one column of buttons) or double_breasted (a wide overlap, two columns). Polos: placket (a buttoned slit, the default), single_breasted (buttoned to the hem, a shirt) or closed"},
         "placket": {"type": "object", "properties": {"depth_cm": {"type": "number", "description": "A placket's slit from the neckline (13 by default)"}, "width_cm": {"type": "number", "description": "The placket's width (3; a buttoned front 3.5)"}, "buttons": {"type": "integer", "minimum": 1, "maximum": 10, "description": "2 on a placket; a buttoned front one about every 9 cm"}}, "description": "Polos: the placket's or buttoned front's size"},
@@ -1752,6 +1753,15 @@ fn bodice_z(body: &Body, spec: &GarmentSpec) -> (f64, f64) {
         (
             (front + clearance).min(FRONT_Z),
             (back - BODICE_CLEARANCE).max(BACK_Z),
+        )
+    } else if is_shirt(spec) && front.is_finite() && back.is_finite() {
+        // A shirt starts a clearance off the torso's reach, front and back: it reaches the
+        // crotch, so its back must start behind a heavy man's back at the waist, and started on
+        // the plane tops start on, 38 cm out, its buttoned fronts snapped onto the chest and
+        // locked the folds the snap made across it.
+        (
+            (front + clearance).min(FRONT_Z),
+            (back - BODICE_CLEARANCE).min(BACK_Z),
         )
     } else {
         (FRONT_Z, BACK_Z)
@@ -2321,7 +2331,12 @@ pub fn compile(
         spec.silhouette != Silhouette::Shift
     };
     let strapless = spec.straps == Straps::Strapless;
-    let bust_ease = if !fitted {
+    let shirt = is_shirt(spec);
+    // A classic shirt is cut easy: Aldrich's block carries 24 cm round the chest and
+    // Jungclaus's 8; 16 here.
+    let bust_ease = if shirt && !fitted {
+        0.16
+    } else if !fitted {
         0.10
     } else if strapless {
         0.03
@@ -2452,6 +2467,11 @@ pub fn compile(
         let hem_y = match (spec.kind, spec.length_cm) {
             (Kind::Top | Kind::Polo, Some(cm)) => {
                 Some((cm / 100.).clamp(block.underarm + 0.05, 1.0))
+            }
+            // A shirt's hem reaches the crotch (Aldrich's 81 cm from the nape on a 176 cm
+            // figure, Jungclaus's 5 cm under the hip depth) unless a length is asked for.
+            (Kind::Polo, None) if shirt && spec.length.is_none() => {
+                Some(body.shoulder_y - body.crotch_y - 0.02 * body.scale())
             }
             (Kind::Top | Kind::Polo, None) => Some(body.shoulder_y - body.hem_y(length)),
             _ => None,
@@ -3078,6 +3098,18 @@ fn top_right(spec: &GarmentSpec, b: &Block, front: bool) -> Result<(Vec<Seg>, DV
 
 /// The front and back of the bodice (two crossing fronts when crossed), sewn at the
 /// shoulders and sides; a top when `hem_y` (below the shoulder line) is given.
+/// Whether a polo is cut as the classic shirt (`kind: shirt`): a shirt collar over a front
+/// buttoned to the hem. It then has a shirt's ease and length, a shirttail hem and a back yoke
+/// (re-expressed from Aldrich's classic shirt block and Jungclaus's shirt, see `polo.rs`).
+fn is_shirt(spec: &GarmentSpec) -> bool {
+    spec.kind == Kind::Polo
+        && spec.collar == Some(Collar::ShirtCollar)
+        && spec.front_opening == Some(FrontOpening::SingleBreasted)
+}
+
+/// How much higher than at the centre a shirttail hem runs at the side seams.
+const SHIRTTAIL: f64 = 0.05;
+
 fn bodice_pieces(
     d: &mut Draft,
     spec: &GarmentSpec,
@@ -3162,7 +3194,21 @@ fn bodice_pieces(
                     bend: side_bend(end),
                 });
                 let hem_half = b.hip.max(b.waist) + 0.01;
-                if hem > b.waist_y + 0.03 {
+                if hem > b.waist_y + 0.03 && is_shirt(spec) {
+                    // A shirttail: the hem rises SHIRTTAIL at the sides and runs straight across
+                    // the last 4 cm to the centre, where the front is cut open.
+                    let s = body.scale();
+                    let x = hem_half.max(b.waist);
+                    let tail = SHIRTTAIL * s;
+                    right.push(seg(b.waist, b.waist_y, "hip-right"));
+                    right.push(curved(
+                        DVec2::new(x, hem - tail),
+                        "hem-right",
+                        DVec2::new(0.55 * x, hem - tail),
+                        DVec2::new(0.3 * x, hem),
+                    ));
+                    right.push(seg(0.04 * s, hem, "hem-centre-right"));
+                } else if hem > b.waist_y + 0.03 {
                     right.push(seg(b.waist, b.waist_y, "hip-right"));
                     right.push(seg(hem_half.max(b.waist), hem, "hem-right"));
                 } else if spec.straps == Straps::Strapless {
@@ -3635,21 +3681,36 @@ fn add_sleeves(
         let reverse = |half: &str| (side == "right") != (half == "cap-right");
         let r = |p: &str, e: &str| vec![(p.to_owned(), e.to_owned())];
         for (part, half) in [("front", front_half), ("back", back_half)] {
-            let pieces: Vec<String> = d
+            // The pieces that hold this armhole (a yoke's top and the back's rest, say), in a
+            // chain along it: down the right armhole, up the left.
+            let mut pieces: Vec<(f64, String)> = d
                 .pieces
                 .iter()
                 .filter(|p| p.id.starts_with(&format!("bodice-{part}")) && p.has(&arm_edge))
-                .map(|p| p.id.clone())
+                .map(|p| {
+                    let y = p
+                        .outline
+                        .iter()
+                        .find(|sg| sg.name == arm_edge)
+                        .map_or(0., |sg| sg.at.y);
+                    (y, p.id.clone())
+                })
                 .collect();
-            for p in pieces {
-                d.sew(
-                    &format!("{id}-{part}"),
-                    r(&p, &arm_edge),
-                    r(&id, half),
-                    reverse(half),
-                    true,
-                );
+            pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if side == "left" {
+                pieces.reverse();
             }
+            let chain: Vec<(String, String)> = pieces
+                .into_iter()
+                .map(|(_, p)| (p, arm_edge.clone()))
+                .collect();
+            d.sew(
+                &format!("{id}-{part}"),
+                chain,
+                r(&id, half),
+                reverse(half),
+                true,
+            );
         }
         d.sew(
             &format!("{id}-underarm"),
