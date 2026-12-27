@@ -841,7 +841,13 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             }
             starts_clear(t, &avatar.0, &what);
             assert!(!t.lacings.is_empty(), "{what}: laced");
-            assert!(t.lacings[0].eyelets.len() >= 10, "{what}: eyelets");
+            // A waspie is 15 cm deep: five eyelets a side at the lacing's spacing.
+            let waspie = style == CorsetStyle::Waspie;
+            assert!(
+                t.lacings[0].eyelets.len() >= if waspie { 8 } else { 10 },
+                "{what}: {} eyelets",
+                t.lacings[0].eyelets.len()
+            );
             // The gores' waist widths sum to the reduced half waist: the waist line is an
             // internal line of each gore from its back waist corner to its front one.
             // A stomacher across the centre front counts half to each side.

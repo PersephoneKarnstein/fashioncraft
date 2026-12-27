@@ -330,6 +330,66 @@ fn every_brief_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
     }
 }
 
+/// The foundations and bodies of the book's chapters 2 and 5 by the word that names each: the
+/// teddy and the cami-knickers on the bodysuit block, the waspie on the corset engine.
+const FOUNDATIONS: [(&str, &str); 5] = [
+    ("teddy", "the teddy"),
+    ("cami_knickers", "the cami-knickers"),
+    ("waspie", "the waspie"),
+    ("girdle", "the roll-on girdle"),
+    ("high_waisted_girdle", "the high-waisted girdle"),
+];
+
+/// The teddy, the cami-knickers and the waspie compile on both avatars into their pieces (a
+/// separate gusset; the bodice ended at the hip with French knickers hung from it; twelve
+/// laced panels), are sewn cleanly and start clear.
+#[test]
+fn every_foundation_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
+    for (name, avatar) in [("mannequin", mannequin()), ("petite", petite())] {
+        for (kind, label) in FOUNDATIONS {
+            let what = format!("{label} on the {name}");
+            let c = build(&json!({"kind": kind}), &avatar);
+            let t = &c.template;
+            let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
+            let expect: &[&str] = match kind {
+                "teddy" => &["bodice-front", "bodice-back", "gusset"],
+                "cami_knickers" => &[
+                    "bodice-front",
+                    "bodice-back",
+                    "front-right",
+                    "front-left",
+                    "back",
+                    "gusset",
+                ],
+                "waspie" => &["panel-1-right", "panel-6-right", "panel-6-left"],
+                _ => &[
+                    "panel-front",
+                    "side-front-right",
+                    "side-front-left",
+                    "panel-back",
+                ],
+            };
+            for id in expect {
+                assert!(ids.contains(id), "{what}: no {id} among {ids:?}");
+            }
+            if kind == "cami_knickers" {
+                assert!(
+                    !ids.contains(&"waistband-front"),
+                    "{what}: a waistband on hung knickers"
+                );
+            }
+            if kind == "waspie" {
+                assert!(!t.lacings.is_empty(), "{what}: laced");
+            }
+            sewn_cleanly(t, &what);
+            starts_clear(t, &avatar.0, &what);
+            if std::env::var_os("LINGERIE_DEBUG").is_some() {
+                eprintln!("{what}: {}", c.summary);
+            }
+        }
+    }
+}
+
 /// Every bra block compiles on both avatars into the pieces the book's construction gives
 /// (three cup pieces a side, a front band and a back band, straps on the full bra), is sewn
 /// cleanly and starts clear, and its summary says the size it was cut to.
@@ -415,7 +475,8 @@ fn every_lingerie_block_drafts_across_the_size_range() {
         let blocks = BRAS
             .iter()
             .map(|(k, l)| (*k, *l))
-            .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)));
+            .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)))
+            .chain(FOUNDATIONS);
         for (kind, label) in blocks {
             if only.as_deref().is_some_and(|o| o != kind) {
                 continue;
@@ -430,7 +491,7 @@ fn every_lingerie_block_drafts_across_the_size_range() {
             drafted += 1;
         }
     }
-    assert!(drafted >= 50, "{drafted} blocks drafted across the figures");
+    assert!(drafted >= 75, "{drafted} blocks drafted across the figures");
 }
 
 fn drape(
@@ -488,7 +549,8 @@ fn every_lingerie_block_drapes_on_the_mannequin() {
     let blocks = BRAS
         .iter()
         .map(|(k, l)| (*k, *l))
-        .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)));
+        .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)))
+        .chain(FOUNDATIONS.iter().copied().filter(|(k, _)| *k != "waspie"));
     for (kind, what) in blocks {
         if only.as_deref().is_some_and(|o| o != kind) {
             continue;
@@ -496,6 +558,7 @@ fn every_lingerie_block_drapes_on_the_mannequin() {
         let t = build(&json!({"kind": kind}), &avatar).template;
         let (garment, state) = drape(&t, &avatar, seconds, what);
         let is_bra = BRAS.iter().any(|(k, _)| *k == kind);
+        let is_brief = BRIEFS.iter().any(|(k, _, _)| *k == kind);
         let (gap, worst) = garment
             .seams
             .iter()
@@ -518,7 +581,14 @@ fn every_lingerie_block_drapes_on_the_mannequin() {
         if !is_bra {
             // A brief: its back's waist rests near the line it was drafted for (the gusset
             // and the hips hold it), every seam closes and no cloth is in the body.
-            let back = garment.panels.iter().find(|p| p.id == "back").unwrap();
+            // A teddy or a girdle: seams and the body only (the teddy hangs from its
+            // shoulders, the girdle is held by the hips).
+            let back_id = if is_brief { "back" } else { "panel-back" };
+            let back = garment
+                .panels
+                .iter()
+                .find(|p| p.id == back_id || (!is_brief && p.id == "bodice-back"))
+                .unwrap();
             let waist = back
                 .triangles
                 .clone()
@@ -528,7 +598,7 @@ fn every_lingerie_block_drapes_on_the_mannequin() {
             let drafted = t
                 .panels
                 .iter()
-                .find(|p| p.id == "back")
+                .find(|p| p.id == back.id)
                 .map(|p| {
                     p.placement.translation.y
                         - p.polygon
@@ -571,11 +641,13 @@ fn every_lingerie_block_drapes_on_the_mannequin() {
                 "{what}: {worst} is {:.1} mm open",
                 gap * 1000.
             );
-            assert!(
-                (waist - (drafted - 0.08)).abs() < 0.08,
-                "{what}: the waist rests {:.1} cm from its line",
-                (waist - drafted + 0.08) * 100.
-            );
+            if is_brief {
+                assert!(
+                    (waist - (drafted - 0.08)).abs() < 0.08,
+                    "{what}: the waist rests {:.1} cm from its line",
+                    (waist - drafted + 0.08) * 100.
+                );
+            }
             continue;
         }
         let cups = [cup_at("top-cup-right"), cup_at("top-cup-left")];
@@ -666,7 +738,8 @@ fn write_every_lingerie_block() {
     let blocks = BRAS
         .iter()
         .map(|(k, l)| (*k, *l))
-        .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)));
+        .chain(BRIEFS.iter().map(|(k, l, _)| (*k, *l)))
+        .chain(FOUNDATIONS);
     for (kind, what) in blocks {
         if only.as_deref().is_some_and(|o| o != kind) {
             continue;

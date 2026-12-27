@@ -102,6 +102,7 @@ pub(super) fn draft(
                 pouch,
                 LegCut::Classic,
                 BriefStyle::Hipster,
+                None,
             )?;
         }
         UnderwearStyle::Briefs => {
@@ -120,6 +121,7 @@ pub(super) fn draft(
                     _ => LegCut::Classic,
                 }),
                 brief,
+                None,
             )?;
         }
         UnderwearStyle::Bralette => {
@@ -129,6 +131,14 @@ pub(super) fn draft(
                 );
             }
             bralette(d, body, vertices, e)?;
+        }
+        UnderwearStyle::Girdle => {
+            if spec.pouch.is_some() || spec.leg_cut.is_some() {
+                d.notes.push(
+                    "A girdle has no pouch or leg openings: pouch and leg_cut left out".into(),
+                );
+            }
+            super::lingerie::girdle(d, spec, body, vertices)?;
         }
         UnderwearStyle::Bra => {
             if spec.pouch.is_some() || spec.leg_cut.is_some() {
@@ -148,6 +158,7 @@ pub(super) fn draft(
                 pouch,
                 spec.leg_cut.unwrap_or_default(),
                 spec.brief.unwrap_or_default(),
+                None,
             )?;
         }
     }
@@ -433,11 +444,19 @@ fn pouch_shape(pouch: Pouch, s: f64) -> Option<(f64, f64)> {
     }
 }
 
+/// A bottom hung from a bodice at the hip line (a teddy's cami-knickers): its waist line is
+/// the body's hip line, a quarter of it as long as the bodice's hem there, with no waistband
+/// and no lift.
+pub(super) struct Hung {
+    pub(super) waist_quarter: f64,
+}
+
 /// Briefs (`boxer` false) or boxer briefs (and, with `boxer`, a woman's boy shorts or French
 /// knickers): the pieces, their seams and their wrap. `brief` picks the brief family's rise,
-/// legs and back (see [`BriefStyle`]); boxer briefs pass its default.
+/// legs and back (see [`BriefStyle`]); boxer briefs pass its default. `hung` hangs the bottom
+/// from a bodice instead (see [`Hung`]).
 #[allow(clippy::too_many_arguments)]
-fn bottom(
+pub(super) fn bottom(
     d: &mut Draft,
     body: &Body,
     vertices: Option<&[DVec3]>,
@@ -446,6 +465,7 @@ fn bottom(
     pouch: Pouch,
     leg_cut: LegCut,
     brief: BriefStyle,
+    hung: Option<Hung>,
 ) -> Result<(), String> {
     let s = body.scale();
     // The waist line: low rise, as bruce's (its waist a little over the hip line) and uma's,
@@ -465,11 +485,25 @@ fn bottom(
         BriefStyle::Thong | BriefStyle::Tanga => (1. - 0.04 * s / span).max(0.4),
         BriefStyle::BoyShorts => 0.6,
     };
-    let l = Lower::of(body, rise, e)?;
+    let mut l = Lower::of(body, if hung.is_some() { 0. } else { rise }, e)?;
+    if let Some(h) = &hung {
+        // The join at the hip line: the waist as long as the bodice's hem, straight across
+        // the back, the hip line 2 cm under it so the side seam has a length.
+        l.wq = h.waist_quarter;
+        l.raise = 0.;
+        l.y_hip = 0.02 * s;
+    }
     // The thong's and tanga's side seams are 2.5 cm long; their backs narrow to a strip.
     let strip = matches!(brief, BriefStyle::Thong | BriefStyle::Tanga);
-    // Every piece starts START_LIFT higher than it is drafted to be worn.
-    let top = l.y_w + START_LIFT * s;
+    // Every piece starts START_LIFT higher than it is drafted to be worn (a hung bottom starts
+    // a centimetre under its bodice's hem: its ring crosses the bodice's plane toward the
+    // sides, and edges that meet there are not a start).
+    let top = l.y_w
+        + if hung.is_some() {
+            -0.01
+        } else {
+            START_LIFT * s
+        };
     let origin = |x: f64| DVec3::new(x, top, 0.);
     let t = DVec2::new(l.wg / 2., l.y_c);
     let shape = pouch_shape(pouch, s);
@@ -783,7 +817,8 @@ fn bottom(
             "centre",
         );
     }
-    if boxer {
+    let waistband = boxer && hung.is_none();
+    if waistband {
         // A waistband front and back, as long as the waist it is sewn to, interfaced as a
         // trousers' is: waistband elastic is much stiffer than the knit. Cut from the knit
         // alone, the closed waist slid steadily down (17 cm/s) over the hip to the crotch, its
@@ -879,11 +914,16 @@ fn bottom(
     d.built.push(format!(
         "{what}, a {:.1} cm crotch gusset, {}",
         l.wg * 100.,
-        if boxer {
+        if waistband {
             format!(
                 "legs {:.0} cm below the crotch and an elastic waistband {:.0} cm round",
                 (y_hem - (l.y_w - body.crotch_y)) * 100.,
                 l.wq * 400.
+            )
+        } else if boxer {
+            format!(
+                "legs {:.0} cm below the crotch, hung from the hip line",
+                (y_hem - (l.y_w - body.crotch_y)) * 100.
             )
         } else {
             format!(

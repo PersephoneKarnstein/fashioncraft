@@ -16,7 +16,7 @@ Every field is optional; a spec says only what it knows.
 
 | Field | Values | Default |
 |---|---|---|
-| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bikini_top`, `bikini`, `underwear_set`, `bra`, `strapless_bra`, `long_line_bra`), `polo` (`polo_shirt`, `shirt`, `button_up`), `corset` (`stays`, `pair_of_bodies`; `1860` and `closed_front` name its block: see [Corsets](#corsets-25-december-2026)) | `dress` |
+| `kind` | `dress`, `top`, `skirt`, `bodysuit` (also read: `leotard`, `swimsuit`, `one_piece`), `jacket` (`bomber`, `hoodie`, `coat`, `blazer`, `trench`, `peacoat`), `trousers` (`pants`, `cargo`, `shorts`), `jumpsuit` (`overalls`), `cape` (`cloak`), `underwear` (`boxer_briefs`, `boxers`, `trunks`, `briefs`, `panties`, `bikini_bottom`, `bralette`, `bikini_top`, `bikini`, `underwear_set`, `bra`, `strapless_bra`, `long_line_bra`), `polo` (`polo_shirt`, `shirt`, `button_up`), `corset` (`stays`, `pair_of_bodies`, `waspie`; `1860` and `closed_front` name its block: see [Corsets](#corsets-25-december-2026)) | `dress` |
 | `silhouette` | `fitted` (close, straight skirt), `a_line`, `fit_and_flare` (full skirt), `shift` (loose) | `a_line` |
 | `length` | tops: `crop`, `waist`, `hip`; dresses and skirts: `mini`, `knee`, `midi`, `ankle`, `floor` | `hip` for tops, `knee` otherwise |
 | `length_cm` | instead of `length`: the skirt from the waist down, or a top from the shoulder | |
@@ -46,7 +46,8 @@ Every field is optional; a spec says only what it knows.
 | `pockets` | `none`, `patch`, `cargo` (see below); jackets: `welt` | `none` |
 | `underwear` | which underwear `kind: underwear` is: `boxer_briefs`, `briefs`, `bralette`, `bikini`, `bra` (see below and [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `briefs` |
 | `bra` | which underwired bra `underwear: bra` is: `full`, `strapless`, `long_line` | `full` |
-| `brief` | which brief `underwear: briefs` is: `hipster`, `classic`, `bikini`, `thong`, `tanga`, `boy_shorts`, `french_knickers` (see [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `hipster` |
+| `brief` | which brief `underwear: briefs` is: `hipster`, `classic`, `bikini`, `thong`, `tanga`, `boy_shorts`, `french_knickers`; on a `bodysuit`, a teddy (`classic`: a separate gusset) or cami-knickers (`french_knickers`) (see [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `hipster` |
+| `girdle` | which girdle `underwear: girdle` is: `roll_on`, `high_waisted` | `roll_on` |
 | `pouch` | boxer briefs and briefs: `flat`, `contoured`, `full` | `contoured` for boxer briefs, `flat` for briefs |
 | `corset` | which historical block a `corset` is: `corset_1860` (an 1860 closed-front corset) | `corset_1860` |
 | `waist_reduction_cm` | a corset's waist taken in below the body's waist girth, 0 to 25 | the block's own reduction, 5 cm on a 1.75 m body |
@@ -84,6 +85,11 @@ canonical kind with those fields:
 | `boy_shorts`, `boyshorts` | `underwear`, `underwear: briefs`, `brief: boy_shorts`, `fabric: stretch`, `pouch: flat` |
 | `french_knickers`, `tap_pants` | `underwear`, `underwear: briefs`, `brief: french_knickers`, `fabric: stretch`, `pouch: flat` |
 | `hipster`, `bikini_brief`, `classic_brief` | `underwear`, `underwear: briefs`, `brief: hipster` / `bikini` / `classic`, `fabric: stretch`, `pouch: flat` |
+| `girdle`, `roll_on` | `underwear`, `underwear: girdle`, `girdle: roll_on`, `fabric: stretch` |
+| `high_waisted_girdle` | `underwear`, `underwear: girdle`, `girdle: high_waisted`, `fabric: stretch` |
+| `teddy`, `body_shaper` | `bodysuit`, `brief: classic`, `leg_cut: high`, `fabric: stretch` |
+| `cami_knickers`, `camiknickers` | `bodysuit`, `brief: french_knickers`, `fabric: stretch` |
+| `waspie`, `waist_cincher` | `corset`, `corset: waspie` |
 | `bikini`, `underwear_set` | `underwear`, `underwear: bikini`, `fabric: stretch`, `pouch: flat` |
 | `polo`, `polo_shirt` | `polo`, `collar: polo_rib`, `front_opening: placket`, `fabric: jersey`, `straps: short_sleeves`, `cuffs: rib` |
 | `shirt`, `button_up` | `polo`, `collar: shirt_collar`, `front_opening: single_breasted`, `fabric: cotton`, `straps: long_sleeves` |
@@ -624,6 +630,7 @@ against another.
 | `stays_1776` | `1776`, `half_boned` | 4 and 2 straps | underarm, waist | 2, 5 cm | Vol. 1 |
 | `stays_1785` | `1785`, `chertsey` | 8 and 2 straps | underarm, waist | 2, 5 cm | Vol. 1 |
 | `stays_1793` | `1793`, `short_stays` | 6 and 2 straps | bust, waist | 2, 5 cm | Vol. 1 |
+| `waspie` | `waist_cincher` | 12 | under-bust, waist, high mid-hip | 2, 5, 2 cm | Powell, *Lingerie Design* (see [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) |
 
 The first eight are gored corsets built the same way from a block table (`Style` in `corset.rs`): the
 rows they measure on (the under-bust line is halfway from the bust to the waist, the mid-hip
@@ -1259,6 +1266,58 @@ closes its seams to 0.6 mm (the legged blocks' waistband seams to 2.2 mm) with n
 body and rests within 2.5 cm of the waist it was drafted for (the gusset and the hips hold it; the
 tanga settles the most, 2.3 cm).
 
+### Teddies, the waspie and the girdles
+
+The book's bodies and foundations, re-expressed on the blocks that already fit the body, as the
+owner asked for them ahead of its slips and camisoles:
+
+- **Teddy** (`kind: teddy`, `body_shaper`: `bodysuit` with `brief: classic`, high-cut legs, stretch):
+  the bodysuit block as the book's body-shaper draft (a knit sloper carried to the crotch): the side
+  seams taken in 1.5 cm at the underarm, 6 mm at the waist and 3 mm at the hip (half on each piece),
+  and a separate crotch gusset, 6.5 by 10 cm, set between the front's and the back's crotch edges
+  (each gives up half the gusset's length), its sides free in the leg openings
+  (`bodysuit.rs`). The book's optional soft bra cup and back yoke are not cut.
+- **Cami-knickers** (`kind: cami_knickers`: `bodysuit` with `brief: french_knickers`): the book's
+  close-fitting sloper joined to the French knickers sloper at the hipline: the bodice ended at the
+  hip line with a hem, and French knickers hung from it (`underwear::bottom` with `Hung`: their
+  waist line is the hip line, a quarter of it as long as the hem's half, no waistband, no lift,
+  the back's waist straight), the side seams taken in as the teddy's.
+- **Waspie** (`kind: waspie`, `waist_cincher`: `corset` with `corset: waspie`): the book's wide belt
+  from under the bust to the high hip, 12.5–15 cm deep, drawn on the four-panel princess sloper
+  with the side panels split in half, boned beside the seams, laced at the back, the powernet's
+  stretch taken out at the waist. On the gored engine: the under-bust and high-mid-hip rows (about
+  16 cm apart on the mannequin), six even panels a side, the corsets' reductions (2, 5 and 2 cm),
+  closed at the front and laced at the back as the 1860 is; five eyelets a side. It appears in the
+  corset table and runs through every corset test (the sweep, the laced drape).
+- **Girdles** (`kind: girdle`, `roll_on`; `high_waisted_girdle`): the book's full girdle, drafted
+  on the body's lines (under the bust, the waist, the top hip halfway to the hip, the low hip and
+  the tops of the thighs) with each girth less the powernet's measured stretch (a fifth in its
+  example), a non-stretch control panel shaped like a diamond over the tummy, side front panels to
+  the side seams and a back panel, the hem shorter in front and curving down behind; the roll-on
+  follows it from the waist down. Here (`lingerie.rs`, `girdle`): the body's girths at those
+  lines (the thigh line's read as 92 % of the hip's, the book's example), cut 12 % under the body
+  (the stretch knit is softer than powernet), a `panel-front` whose sides run as a diamond (3 cm
+  half width at the top, 4.5 at the waist, 7 at the top hip, 6 at the low hip, 3.5 at the thighs,
+  scaled), `side-front-right` and `-left` out to the side seams (started a gap in from both
+  seams, the same polylines moved along x, so the seams are exactly as long), and a `panel-back`;
+  the hem level across the front, 1.5 cm lower at the side seams and 3 cm at the centre back; the
+  thigh line 2.5 cm under the crotch. The control panel is cut from the same knit (the book's is
+  woven); zippers, garters, boning and control bands are not modelled.
+
+![The roll-on girdle and the teddy draped on the mannequin, from the left front
+](images/lingerie/girdle-on-the-mannequin-three_quarter_left.png)
+![](images/lingerie/teddy-on-the-mannequin-three_quarter_left.png)
+
+All five compile on both avatars and on the six figures of the sweep, sew cleanly and start
+clear. Draped on the mannequin (2.5 s): the teddy closes its seams to 1.9 mm and the
+cami-knickers to 2.3 mm, both hanging from the shoulders where they were drafted; the roll-on
+girdle's seams close to 8.2 mm and the high-waisted girdle's to 10.3 mm (the control panel's
+seams, pulled by the 12 % reduction), the roll-on resting within a centimetre of its waist line
+and the high-waisted girdle 4 cm under its under-bust line, held by the hips; no cloth in the
+body. The waspie, laced shut on the mannequin as the corsets are, rests 2.3 cm under its draft
+with its seams closed to 3.8 mm and the back open 10.9 mm on average, and drafts on the six
+figures.
+
 **Limits.** The strapless and long-line blocks slide on the rigid mannequin (above). The briefs'
 elastic edges, the thong's string waist and the French knickers' gathers are not modelled: the
 waist is the knit's own edge, or an interfaced band on the legged blocks. The cup is
@@ -1268,8 +1327,8 @@ knit settles. Underwires, hooks, elastic edges, padding, power bars,
 collars, the bridge's stabiliser and the fabric's stretch direction are not modelled; the band's
 girths are the knit's 6 % under the body, not the book's stretch deductions. The soft cup, demi,
 balconette, triangle, bullet and sports blocks, the partial band, the brief with added fullness,
-the retro thong, the body-shaper leggings, and the slips, teddies, petticoats and foundations of
-the other chapters are not built yet.
+the retro thong, the body-shaper leggings, the slips and camisoles, petticoats, the S-bend
+corsets and the crinoline, bustle and pannier of the other chapters are not built.
 
 ## Underwear and swimwear
 

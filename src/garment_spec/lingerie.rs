@@ -21,10 +21,23 @@
 //! cut out of it. The straps are strips as wide as the tabs, laid over the avatar's shoulders
 //! and as long as the path over them. The strapless block rounds the top cup off without a
 //! tab; the long-line block (a bustier) runs the band down to the waist and has no straps.
+//!
+//! **The girdle** (`kind: girdle`). The book's full girdle is drafted on the lines of the body
+//! (underbust, waist, top hip, low hip, the tops of the thighs), each girth less the powernet's
+//! measured stretch, with a non-stretch control panel over the tummy shaped like a diamond
+//! from the bra's bridge to the crotch, side front panels out to the side seams and a back
+//! panel, the hem shorter in front and curving down behind; the roll-on follows it from the
+//! waist down. Here the girths are the body's own at those lines, taken in
+//! [`GIRDLE_EASE`] (the stretch knit is softer than powernet), the control panel is a
+//! diamond-sided front panel cut from the same knit, and the thigh line's girth is read from
+//! the hip's.
 use super::corset::LAYER_GAP;
-use super::outerwear::sew_pair;
+use super::outerwear::{sew_flat, sew_pair};
 use super::underwear::{Wrap, bowed, samples_at, wrap};
-use super::{Body, BraStyle, Draft, GarmentSpec, Piece, Seg, curved, mirror_path, seg, symmetric};
+use super::{
+    Body, BraStyle, Draft, GarmentSpec, GirdleStyle, Piece, Seg, curved, mirror_path, seg,
+    symmetric,
+};
 use crate::avatar::MeshCollider;
 use crate::garment::template::{PanelWrap, Placement};
 use glam::{DVec2, DVec3};
@@ -591,6 +604,200 @@ pub(super) fn bra(
         } else {
             String::new()
         }
+    ));
+    Ok(())
+}
+
+/// A girdle is cut this share under the body's girths (the book takes the powernet's measured
+/// stretch off, a fifth in its example; the stretch knit here is softer).
+pub(super) const GIRDLE_EASE: f64 = -0.12;
+
+/// Drafts a girdle into `d`: a front panel (the control panel) symmetric about the centre
+/// front, a side front panel each side out to the side seams, and a back panel symmetric
+/// about the centre back, from the top line down to the tops of the thighs.
+pub(super) fn girdle(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    vertices: Option<&[DVec3]>,
+) -> Result<(), String> {
+    let style = spec.girdle.unwrap_or_default();
+    let s = body.scale();
+    let e = GIRDLE_EASE;
+    let frame = |y: f64| body.shoulder_y - y;
+    if body.waist_y < body.hip_y + 0.06 || body.crotch_y > body.hip_y - 0.04 {
+        return Err(
+            "This avatar's waist, hip and crotch heights leave no room for a girdle".into(),
+        );
+    }
+    // The lines (world heights) and the quarter girth at each, with the knit's ease: the
+    // top (the waist, or under the bust), the waist, the top hip halfway to the hip, the
+    // low hip and the tops of the thighs just under the crotch.
+    let high = style == GirdleStyle::HighWaisted;
+    let thigh_y = body.crotch_y - 0.025 * s;
+    let mut lines: Vec<(f64, f64)> = Vec::new();
+    if high {
+        let y = body.bust_y - 0.075 * s;
+        lines.push((y, body.girth_at(y)));
+    }
+    lines.push((body.waist_y, body.waist));
+    let top_hip = (body.waist_y + body.hip_y) / 2.;
+    lines.push((top_hip, body.girth_at(top_hip)));
+    lines.push((body.hip_y, body.hip));
+    // The book's example measures the tops of the thighs together 8 % under the hip.
+    lines.push((thigh_y, 0.92 * body.hip));
+    let q = |g: f64| g * (1. + e) / 4.;
+    // The control panel's half width at each line: narrow at the top (the bra's bridge, or
+    // the waist), widest at the top hip, back in at the thighs: the book's diamond.
+    let cf = |i: usize| -> f64 {
+        let n = lines.len();
+        match n - i {
+            // the thigh line, the low hip, the top hip, the waist, the top
+            1 => 0.035 * s,
+            2 => 0.06 * s,
+            3 => 0.07 * s,
+            4 => 0.045 * s,
+            _ => 0.03 * s,
+        }
+    };
+    let n = lines.len();
+    let at = |i: usize, x: f64| DVec2::new(x, frame(lines[i].0));
+    // The hem: level across the front panel, down 1.5 cm at the side seams and 3 cm at the
+    // centre back.
+    let (hem_side, hem_cb) = (0.015 * s, 0.03 * s);
+    let origin = DVec3::new(0., body.shoulder_y, 0.);
+
+    // The front (control) panel, symmetric about the centre front.
+    let mut right = vec![seg(0., frame(lines[0].0), "top-right")];
+    for i in 0..n - 1 {
+        right.push(Seg {
+            at: at(i, cf(i)),
+            name: format!("control-right-{}", i + 1),
+            bend: None,
+        });
+    }
+    right.push(Seg {
+        at: at(n - 1, cf(n - 1)),
+        name: "hem-right".into(),
+        bend: None,
+    });
+    let front = symmetric(right, at(n - 1, 0.));
+    d.pieces.push(Piece::new(
+        "panel-front",
+        "front control panel",
+        front,
+        origin,
+    ));
+
+    // A side front panel: from the control line out to the side seam. It starts a gap in
+    // from both (the same polylines moved along x, so the seams are exactly as long): on one
+    // ring, edges that touch are not a start.
+    let g = DVec2::new(GAP, 0.);
+    let mut side = vec![Seg {
+        at: at(0, cf(0)) + g,
+        name: "top".into(),
+        bend: None,
+    }];
+    for (i, line) in lines.iter().enumerate().take(n - 1) {
+        side.push(Seg {
+            at: at(i, q(line.1)) - g,
+            name: format!("side-{}", i + 1),
+            bend: None,
+        });
+    }
+    let hem_out = at(n - 1, q(lines[n - 1].1)) + DVec2::new(0., hem_side);
+    side.push(Seg {
+        at: hem_out - g,
+        name: "hem".into(),
+        bend: None,
+    });
+    for i in (1..n).rev() {
+        side.push(Seg {
+            at: at(i, cf(i)) + g,
+            name: format!("control-{i}"),
+            bend: None,
+        });
+    }
+    let side_left = mirror_path(&side, side[0].at);
+    d.pieces.push(Piece::new(
+        "side-front-right",
+        "side front panel right",
+        side,
+        origin,
+    ));
+    d.pieces.push(Piece::new(
+        "side-front-left",
+        "side front panel left",
+        side_left,
+        origin,
+    ));
+
+    // The back panel, symmetric about the centre back.
+    let mut right = vec![seg(0., frame(lines[0].0), "top-right")];
+    for (i, line) in lines.iter().enumerate().take(n - 1) {
+        right.push(Seg {
+            at: at(i, q(line.1)),
+            name: format!("side-right-{}", i + 1),
+            bend: None,
+        });
+    }
+    right.push(Seg {
+        at: hem_out,
+        name: "hem-right".into(),
+        bend: None,
+    });
+    let back = symmetric(right, at(n - 1, 0.) + DVec2::new(0., hem_cb));
+    d.pieces
+        .push(Piece::new("panel-back", "back panel", back, origin));
+
+    // Seams: the control lines and the side seams, each a chain down the lines.
+    let r = |piece: &str, edge: String| (piece.to_owned(), edge);
+    for side in ["right", "left"] {
+        let sf = format!("side-front-{side}");
+        sew_flat(
+            d,
+            &format!("control-{side}"),
+            (1..n)
+                .map(|i| r("panel-front", format!("control-{side}-{i}")))
+                .collect(),
+            (1..n).map(|i| r(&sf, format!("control-{i}"))).collect(),
+            false,
+        );
+        sew_flat(
+            d,
+            &format!("side-{side}"),
+            (1..n).map(|i| r(&sf, format!("side-{i}"))).collect(),
+            (1..n)
+                .map(|i| r("panel-back", format!("side-{side}-{i}")))
+                .collect(),
+            false,
+        );
+    }
+
+    let trunk = body.leg[0].x + 0.16 * s;
+    wrap(
+        d,
+        body,
+        vertices,
+        &Wrap {
+            front: &["panel-front", "side-front-right", "side-front-left"],
+            back: &["panel-back"],
+            lo: thigh_y - 0.05 * s,
+            hi: lines[0].0 + 0.03 * s,
+            trunk,
+            side: body.leg[0].x + 0.1 * s,
+            bulge: None,
+        },
+    )?;
+    d.built.push(format!(
+        "a {} girdle: a diamond front control panel, side front panels and a back panel from \
+         {} down to the tops of the thighs ({:.0} cm under the crotch), cut {:.0} % under the \
+         body's girths, the hem {:.0} cm lower behind",
+        if high { "high-waisted" } else { "roll-on" },
+        if high { "under the bust" } else { "the waist" },
+        (body.crotch_y - thigh_y) * 100.,
+        -e * 100.,
+        hem_cb * 100.
     ));
     Ok(())
 }

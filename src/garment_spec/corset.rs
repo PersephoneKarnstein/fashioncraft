@@ -521,6 +521,29 @@ const CORSET_1915_SKIRTED: Style = Style {
     not_built: Some("its six suspenders, and the front seam's slit below the hip"),
 };
 
+/// The waspie of Powell's *Lingerie Design* (2016): a wide belt from under the bust to the
+/// high hip, about 15 cm deep, its four-panel princess sloper's side panels split in half (six
+/// panels a side), boned beside the seams, laced at the centre back with a centimetre taken in
+/// there; the powernet's stretch is taken out at the waist. Re-expressed on the gored engine:
+/// the under-bust and high-mid-hip rows, even shares, the waist taken in as a corset's is.
+const WASPIE: Style = Style {
+    name: "waspie",
+    gores: 6,
+    rows: [Row::UnderBust, Row::HighMidHip],
+    bust: &[0.18, 0.16, 0.16, 0.16, 0.16, 0.18],
+    waist: &[0.18, 0.16, 0.16, 0.16, 0.16, 0.18],
+    hip: &[0.18, 0.16, 0.16, 0.16, 0.16, 0.18],
+    reduction: [0.02, 0.05, 0.02],
+    front_gap: 0.,
+    lean: &[[0.5; 3]; 6],
+    top: &[[ROW; 2]; 6],
+    bottom: &[[ROW; 2]; 6],
+    front_slit: false,
+    description: "a wide belt from under the bust to the high hip, twelve panels, boned beside \
+                  the seams, closed at the front and laced at the back",
+    not_built: Some("its garters, and a front opening in place of the busk"),
+};
+
 fn style_of(style: CorsetStyle) -> &'static Style {
     match style {
         CorsetStyle::Corset1820 | CorsetStyle::Corset1875 => {
@@ -542,11 +565,12 @@ fn style_of(style: CorsetStyle) -> &'static Style {
         CorsetStyle::Corset1890Bridal => &CORSET_1890_BRIDAL,
         CorsetStyle::Corset1905Plunge => &CORSET_1905_PLUNGE,
         CorsetStyle::Corset1915Skirted => &CORSET_1915_SKIRTED,
+        CorsetStyle::Waspie => &WASPIE,
     }
 }
 
 /// Every block, for the tests: the gored ones, the gusseted ones and the stays.
-pub(super) const ALL: [CorsetStyle; 18] = [
+pub(super) const ALL: [CorsetStyle; 19] = [
     CorsetStyle::Corset1860,
     CorsetStyle::Corset1830,
     CorsetStyle::Corset1890Riding,
@@ -565,6 +589,7 @@ pub(super) const ALL: [CorsetStyle; 18] = [
     CorsetStyle::Stays1776,
     CorsetStyle::Stays1785,
     CorsetStyle::Stays1793,
+    CorsetStyle::Waspie,
 ];
 
 /// The block's name, as the answer gives it.

@@ -1,6 +1,6 @@
 # Repository handoff
 
-## Lingerie: the underwired bra and the brief family (`feature/corset`) — 26 December 2026
+## Lingerie: the bra, the brief family, teddies, the waspie and girdles (`feature/corset`) — 26 December 2026
 
 `kind: bra` (`strapless_bra`, `long_line_bra`; `kind: underwear` with `underwear: bra` and the
 `bra` field) drafts an underwired bra after the bra chapter of Powell's *Lingerie Design* (2016),
@@ -18,6 +18,13 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   boy shorts and French knickers on the boxer-briefs block) and the words that set it; the brief
   test measures back areas with curved edges flattened, waist heights and hem widths. The
   crate's `recursion_limit` is 256: the schema's `json!` literal recurses once per field.
+- **Teddies, the waspie and the girdles** (same day, the owner's priority over slips): the
+  teddy and cami-knickers on the bodysuit block (`brief` now allowed on a bodysuit: a separate
+  gusset, or the bodice ended at the hip with French knickers hung from it through
+  `underwear::bottom`'s `Hung`), the waspie as `CorsetStyle::Waspie` on the gored engine (the
+  under-bust and high-mid-hip rows, six panels a side; the corset tests' eyelet count allows it
+  eight), and the girdle engine (`lingerie::girdle`, `UnderwearStyle::Girdle`, `GirdleStyle`
+  roll_on / high_waisted). The owner deferred childrenswear until a child avatar exists.
 - **Measured:** see the garment-spec section. The full bra holds on the mannequin (seams under
   1 mm, cups over the bust). The strapless and long-line blocks slide down the mannequin's taper
   under the bust (22 cm and 8 cm in 2.5 s, seams closed to a millimetre): held by nothing but the band's grip on a rigid body. A diagnostic
@@ -47,8 +54,8 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   fitted skirt block and its adaptations, the fitted trouser block, the tailored jacket, Armstrong's
   strapless foundation and bias-cut dress); childrenswear from Aldrich's *Metric Pattern Cutting
   for Children's Wear and Babywear* (4th ed.) and Armstrong's part II (the 'flat' body, trouser and
-  sleepsuit blocks and the classic bodice, sized by height: these need a child avatar, which the
-  mannequin's reshape only approximates); and Rustin's *How to Draft a Pattern* (2014) for its
+  sleepsuit blocks and the classic bodice, sized by height: deferred by the owner until there is a
+  child avatar, which the mannequin's reshape only approximates); and Rustin's *How to Draft a Pattern* (2014) for its
   made-to-measure adjustments by figure (broad, corpulent, swayed back, curved spine), read with
   Aldrich's chapters on individual figures.
 - **Tests:** `tests/garment_spec_lingerie.rs` (bras and briefs: compile on both avatars, the
