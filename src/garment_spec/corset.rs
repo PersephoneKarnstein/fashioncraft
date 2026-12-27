@@ -32,9 +32,13 @@
 //! gore's corners lie above and below the rows: a [`Style`] holds all of that, and the gores are
 //! built the same way from it. Where a top or bottom corner lies inside the rows (the 1905's
 //! plunge front, the 1915's short front) the row corner is left out of the outline.
+use super::bodysuit::STRETCH_EASE;
 use super::outerwear::sew_flat;
-use super::underwear::samples_at;
-use super::{Body, CorsetStyle, Draft, GarmentSpec, Piece, curved, mirror_path, seg};
+use super::underwear::{Hung, bottom, samples_at};
+use super::{
+    Body, BriefStyle, CorsetStyle, Draft, GarmentSpec, LegCut, Piece, Pouch, curved, mirror_path,
+    seg,
+};
 use crate::avatar::MeshCollider;
 use crate::garment::domain::InternalLine;
 use crate::garment::lacing::Lacing;
@@ -544,6 +548,103 @@ const WASPIE: Style = Style {
     not_built: Some("its garters, and a front opening in place of the busk"),
 };
 
+/// The S-bend corset of the Belle Époque after Powell's *Lingerie Design* (2016), drawn on
+/// her four-panel princess sloper: a heart-shaped neckline over the bust, a centre-front panel
+/// 3 cm wide at the waist, two bust panels shaped by darts, a side panel, two back panels and
+/// a centre-back panel with 2.5 cm taken in at the waist, hip yokes under the side panels, the
+/// hem a centimetre lower at the centre front and higher at the side. Re-expressed on the
+/// gored engine: seven gores a side from the bust row to the hip, narrow at the front and
+/// wide at the side and back, the front tops raised over the bust, the hem shaped; the hip
+/// yokes and the bust panels' darts are not built. The book lets it be laced tighter than the
+/// corsets' 5 cm.
+const CORSET_1900_SBEND: Style = Style {
+    name: "1900 S-bend corset",
+    gores: 7,
+    rows: [Row::Bust, Row::Hip],
+    bust: &[0.19, 0.17, 0.18, 0.15, 0.12, 0.10, 0.09],
+    waist: &[0.19, 0.16, 0.16, 0.15, 0.12, 0.11, 0.11],
+    hip: &[0.20, 0.17, 0.19, 0.15, 0.11, 0.09, 0.09],
+    reduction: [0.02, 0.05, 0.02],
+    front_gap: 0.,
+    lean: &[[0.5; 3]; 7],
+    top: &[
+        [At(Base::Row, 1.), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Row, 1.5)],
+        [At(Base::Row, 1.5), At(Base::TowardUnderarm(0.3), 0.)],
+        [
+            At(Base::TowardUnderarm(0.3), 0.),
+            At(Base::TowardUnderarm(0.4), 0.),
+        ],
+        [
+            At(Base::TowardUnderarm(0.4), 0.),
+            At(Base::TowardUnderarm(0.45), 0.),
+        ],
+        [
+            At(Base::TowardUnderarm(0.45), 0.),
+            At(Base::TowardUnderarm(0.4), 0.),
+        ],
+        [
+            At(Base::TowardUnderarm(0.4), 0.),
+            At(Base::TowardUnderarm(0.55), 0.),
+        ],
+    ],
+    bottom: &[
+        [At(Base::Row, 0.6), At(Base::Row, 0.)],
+        [At(Base::Row, 0.), At(Base::Row, -1.)],
+        [At(Base::Row, -1.), At(Base::Row, -1.)],
+        [At(Base::Row, -1.), At(Base::Row, 0.)],
+        [At(Base::Row, 0.), At(Base::Row, 0.5)],
+        [At(Base::Row, 0.5), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Row, 1.)],
+    ],
+    front_slit: false,
+    description: "fourteen panels from a neckline over the bust to the hip, narrow bust panels \
+                  at the front and wide ones at the side and back, a busk at the front and \
+                  laced at the back",
+    not_built: Some("its hip yokes, the bust panels' darts and a tighter lacing"),
+};
+
+/// The S-bend corset lengthened into a dress (Powell): the panels run on from the hip line
+/// to the hem with equal fullness added to each, here a whole waist-to-hip drop below the hip
+/// along the gores' own lines.
+const CORSET_1900_SBEND_DRESS: Style = Style {
+    name: "1900 S-bend corset dress",
+    gores: 7,
+    rows: [Row::Bust, Row::Hip],
+    bust: &[0.19, 0.17, 0.18, 0.15, 0.12, 0.10, 0.09],
+    waist: &[0.19, 0.16, 0.16, 0.15, 0.12, 0.11, 0.11],
+    hip: &[0.20, 0.17, 0.19, 0.15, 0.11, 0.09, 0.09],
+    reduction: [0.02, 0.05, 0.02],
+    front_gap: 0.,
+    lean: &[[0.5; 3]; 7],
+    top: &[
+        [At(Base::Row, 1.), At(Base::Row, 1.)],
+        [At(Base::Row, 1.), At(Base::Row, 1.5)],
+        [At(Base::Row, 1.5), At(Base::TowardUnderarm(0.3), 0.)],
+        [
+            At(Base::TowardUnderarm(0.3), 0.),
+            At(Base::TowardUnderarm(0.4), 0.),
+        ],
+        [
+            At(Base::TowardUnderarm(0.4), 0.),
+            At(Base::TowardUnderarm(0.45), 0.),
+        ],
+        [
+            At(Base::TowardUnderarm(0.45), 0.),
+            At(Base::TowardUnderarm(0.4), 0.),
+        ],
+        [
+            At(Base::TowardUnderarm(0.4), 0.),
+            At(Base::TowardUnderarm(0.55), 0.),
+        ],
+    ],
+    bottom: &[[At(Base::BelowHip(1.), 0.); 2]; 7],
+    front_slit: false,
+    description: "the S-bend corset's fourteen panels run on below the hip into a dress, a \
+                  busk at the front and laced at the back",
+    not_built: Some("its hip yokes and the skirt's added fullness beyond the gores' own flare"),
+};
+
 fn style_of(style: CorsetStyle) -> &'static Style {
     match style {
         CorsetStyle::Corset1820 | CorsetStyle::Corset1875 => {
@@ -566,11 +667,16 @@ fn style_of(style: CorsetStyle) -> &'static Style {
         CorsetStyle::Corset1905Plunge => &CORSET_1905_PLUNGE,
         CorsetStyle::Corset1915Skirted => &CORSET_1915_SKIRTED,
         CorsetStyle::Waspie => &WASPIE,
+        CorsetStyle::Corset1900Sbend | CorsetStyle::Corset1900SbendCrotch => &CORSET_1900_SBEND,
+        CorsetStyle::Corset1900SbendDress => &CORSET_1900_SBEND_DRESS,
+        CorsetStyle::CorsetShoulders => {
+            unreachable!("the corset with shoulders is drafted by stays")
+        }
     }
 }
 
 /// Every block, for the tests: the gored ones, the gusseted ones and the stays.
-pub(super) const ALL: [CorsetStyle; 19] = [
+pub(super) const ALL: [CorsetStyle; 23] = [
     CorsetStyle::Corset1860,
     CorsetStyle::Corset1830,
     CorsetStyle::Corset1890Riding,
@@ -590,6 +696,10 @@ pub(super) const ALL: [CorsetStyle; 19] = [
     CorsetStyle::Stays1785,
     CorsetStyle::Stays1793,
     CorsetStyle::Waspie,
+    CorsetStyle::Corset1900Sbend,
+    CorsetStyle::Corset1900SbendDress,
+    CorsetStyle::Corset1900SbendCrotch,
+    CorsetStyle::CorsetShoulders,
 ];
 
 /// The block's name, as the answer gives it.
@@ -1097,6 +1207,100 @@ pub(super) fn draft(
          slide through them)"
             .into(),
     );
+    if spec.corset == Some(CorsetStyle::Corset1900SbendCrotch) {
+        hang_briefs(d, body, vertices, n)?;
+    }
+    Ok(())
+}
+
+/// Briefs hung from the hem at the hip line (Powell's corset with a crotch: the brief sloper's
+/// lower hipline laid on the corset's hipline, the leg and crotch reshaped there). The hem is
+/// split between back and front gores where their bottoms sum nearest half of it; the front
+/// gores' hems, from the centre front, take the briefs' front waist and the back gores' the
+/// back, each a quarter of the briefs' waist as long as its chain.
+fn hang_briefs(
+    d: &mut Draft,
+    body: &Body,
+    vertices: Option<&[DVec3]>,
+    n: usize,
+) -> Result<(), String> {
+    let r = |k: usize, side: &str| (format!("panel-{}-{side}", k + 1), "bottom".to_owned());
+    // Each gore's bottom measured as the template measures it (its cubic flattened), so the
+    // briefs' waist is exactly as long as the hems it is sewn to.
+    let bottom_of = |k: usize| -> Result<f64, String> {
+        let p = d.piece(&format!("panel-{}-right", k + 1));
+        let i = p
+            .outline
+            .iter()
+            .position(|sg| sg.name == "bottom")
+            .ok_or("a gore has a bottom")?;
+        let a = p.outline[i].at;
+        let b = p.outline[(i + 1) % p.outline.len()].at;
+        Ok(match p.outline[i].bend {
+            Some([c1, c2]) => {
+                crate::garment::curves::flatten([a, c1, c2, b], crate::garment::curves::FLATNESS_M)?
+                    .windows(2)
+                    .map(|w| w[0].distance(w[1]))
+                    .sum()
+            }
+            None => a.distance(b),
+        })
+    };
+    let lens: Vec<f64> = (0..n).map(bottom_of).collect::<Result<_, _>>()?;
+    let half: f64 = lens.iter().sum();
+    let mut split = 0;
+    let mut acc = 0.;
+    let mut best = f64::INFINITY;
+    for (k, len) in lens.iter().enumerate() {
+        acc += len;
+        if (acc - half / 2.).abs() < best {
+            best = (acc - half / 2.).abs();
+            split = k + 1;
+        }
+    }
+    let back: f64 = lens[..split].iter().sum();
+    let front = half - back;
+    bottom(
+        d,
+        body,
+        vertices,
+        STRETCH_EASE,
+        false,
+        Pouch::Flat,
+        LegCut::Classic,
+        BriefStyle::Hipster,
+        Some(Hung {
+            waist_quarter: front,
+            back_quarter: Some(back),
+        }),
+    )?;
+    // Each gore's bottom runs from its front corner to its back one; the briefs' front waist
+    // runs from the centre front to the side and the back's from the centre back to the side,
+    // their left halves the other way round. The left gores are the right's outlines placed
+    // mirrored, so as worn each bottom runs the other way along the chain: those segments are
+    // marked reversed (sewn with the gaps peaking at every gore's ends otherwise).
+    for k in 0..n {
+        d.reversed
+            .insert((format!("panel-{}-left", k + 1), "bottom".to_owned()));
+    }
+    for (side, front_rev, back_rev) in [("right", false, true), ("left", true, false)] {
+        d.sew(
+            &format!("crotch-front-{side}"),
+            (split..n).rev().map(|k| r(k, side)).collect(),
+            vec![("front".to_owned(), format!("waist-{side}"))],
+            front_rev,
+            false,
+        );
+        d.sew(
+            &format!("crotch-back-{side}"),
+            (0..split).rev().map(|k| r(k, side)).collect(),
+            vec![("back".to_owned(), format!("waist-{side}"))],
+            back_rev,
+            false,
+        );
+    }
+    d.built
+        .push("briefs hung from the hem at the hip line, a crotch gusset between them".into());
     Ok(())
 }
 

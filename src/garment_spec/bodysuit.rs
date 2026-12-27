@@ -224,6 +224,7 @@ pub(super) fn pieces(
             BriefStyle::FrenchKnickers,
             Some(Hung {
                 waist_quarter: b.hip,
+                back_quarter: None,
             }),
         )?;
         for side in ["right", "left"] {

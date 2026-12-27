@@ -805,7 +805,7 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             assert!(c.summary.contains(style.name()), "{what}: {}", c.summary);
             let t = &c.template;
             let gusseted = matches!(style, CorsetStyle::Corset1820 | CorsetStyle::Corset1875);
-            let stays = key.as_str().unwrap().starts_with("stays_");
+            let stays = key.as_str().unwrap().starts_with("stays_") || key == "corset_shoulders";
             let gores = t
                 .panels
                 .iter()
@@ -822,7 +822,8 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                 "{what}: {}",
                 serde_json::to_string(&report.seams).unwrap()
             );
-            if !gusseted && !stays {
+            // The S-bend with a crotch adds the briefs' seams.
+            if !gusseted && !stays && key != "corset_1900_sbend_crotch" {
                 assert_eq!(report.seams.len(), 2 * (gores - 1) + 1, "{what}: seams");
             }
             for sm in &report.seams {
@@ -971,7 +972,7 @@ fn every_block_drapes_laced_shut_on_the_mannequin() {
                 );
             }
             for sm in &garment.seams {
-                if sm.id.starts_with("strap") {
+                if sm.id.starts_with("strap") || sm.id.starts_with("crotch") {
                     eprintln!(
                         "  {what}: {} gap {:.1} mm",
                         sm.id,
@@ -1011,7 +1012,7 @@ fn every_block_drapes_laced_shut_on_the_mannequin() {
         // 7 cm over the bust line, slides about 5 cm; the rest under 3 cm.
         // The stays, started as flat sheets in front of and behind the body with their
         // straps flat above the shoulders, settle 2–6 cm as the straps take up.
-        let stays = key.as_str().unwrap().starts_with("stays_");
+        let stays = key.as_str().unwrap().starts_with("stays_") || key == "corset_shoulders";
         assert!(
             (mean_y - start_y).abs() < if stays { 0.07 } else { 0.06 },
             "{what} rested {:.1} cm from where it was drafted",
@@ -1063,7 +1064,11 @@ fn every_block_drapes_laced_shut_on_the_mannequin() {
         // straps' seams to 5–20 mm: stiffened panels started flat and drawn round the body,
         // and straps drawn down over the shoulders, in 2.5 s.
         let gusseted = matches!(style, CorsetStyle::Corset1820 | CorsetStyle::Corset1875);
-        let limit = if stays {
+        // The corset with shoulders' straps pull its front panel up and open the top of the
+        // side-front seam to 36 mm.
+        let limit = if key == "corset_shoulders" {
+            0.040
+        } else if stays {
             0.030
         } else if gusseted {
             0.020

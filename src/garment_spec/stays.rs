@@ -586,8 +586,66 @@ const STAYS_1793: StaysStyle = StaysStyle {
                 stiffened as interfaced cloth)",
 };
 
+/// A corset with shoulders after Powell's *Lingerie Design* (2016): the close-fitting sloper
+/// with its side seams curved in a centimetre at the waist and out over the hips (Dior's New
+/// Look hourglass), cut into panels with the darts moved into the seams, shoulders kept so
+/// that straps, cap sleeves, a collar or a lapel can be added. Re-expressed on the stays
+/// engine: four panels a side from the bust row to the hip line, the back panel rising to the
+/// shoulder, the front to a strap point, 4 cm straps over the shoulders, sewn at the centre
+/// front and laced at the back; no tabs.
+const CORSET_SHOULDERS: StaysStyle = StaysStyle {
+    name: "corset with shoulders",
+    row: Row::Bust,
+    bust: &[0.25, 0.25, 0.25, 0.25],
+    waist: &[0.24, 0.26, 0.26, 0.24],
+    stomacher: false,
+    reduction: [0.02, 0.05],
+    panels: &[
+        Panel {
+            top: [H::AcrossBack(0.5), H::Bust(1.)],
+            bottom: [H::Drop(1., 0.), H::Drop(1., 0.)],
+            ..P
+        },
+        Panel {
+            top: [H::Bust(1.), H::Bust(2.)],
+            bottom: [H::Drop(1., 0.), H::Drop(1., 0.)],
+            ..P
+        },
+        Panel {
+            top: [H::Bust(2.), H::Bust(2.)],
+            bottom: [H::Drop(1., 0.), H::Drop(1., 0.)],
+            ..P
+        },
+        Panel {
+            top: [H::Bust(2.), H::BustUp(0.4)],
+            bottom: [H::Drop(1., 0.), H::Drop(1., -1.)],
+            ..P
+        },
+    ],
+    back: Back {
+        neck: Some((SpX::AcrossBack(0.4), H::AcrossBack(2.))),
+        shoulder: (SpX::Panel(0.8), H::ShoulderDown(0.1)),
+        seat: 4.,
+        seat_beyond: false,
+    },
+    front: Front {
+        strap: (0.6, H::BustUp(0.5)),
+        landing: 4.,
+        neck_bow: -2.,
+        grown: None,
+        cf: H::BustUp(0.4),
+    },
+    strap: 4.,
+    closure: Closure::Seam,
+    description: "four panels a side from the shoulders to the hip, the hourglass of the New \
+                  Look, straps over the shoulders, sewn at the front and laced at the back",
+    not_built: "its cap sleeves, collar and lapel options, the optional hip panel and its boning \
+                (the panels are stiffened as interfaced cloth)",
+};
+
 fn style_of(style: CorsetStyle) -> &'static StaysStyle {
     match style {
+        CorsetStyle::CorsetShoulders => &CORSET_SHOULDERS,
         CorsetStyle::Stays1598 => &STAYS_1598,
         CorsetStyle::Stays1680 => &STAYS_1680,
         CorsetStyle::Stays1735 => &STAYS_1735,
@@ -601,7 +659,7 @@ fn style_of(style: CorsetStyle) -> &'static StaysStyle {
 }
 
 /// Every stays block.
-pub(super) const ALL: [CorsetStyle; 8] = [
+pub(super) const ALL: [CorsetStyle; 9] = [
     CorsetStyle::Stays1598,
     CorsetStyle::Stays1680,
     CorsetStyle::Stays1735,
@@ -610,6 +668,7 @@ pub(super) const ALL: [CorsetStyle; 8] = [
     CorsetStyle::Stays1776,
     CorsetStyle::Stays1785,
     CorsetStyle::Stays1793,
+    CorsetStyle::CorsetShoulders,
 ];
 
 pub(super) fn is_stays(style: CorsetStyle) -> bool {

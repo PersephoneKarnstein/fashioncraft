@@ -1,6 +1,6 @@
 # Repository handoff
 
-## Lingerie: the bra, the brief family, teddies, the waspie and girdles (`feature/corset`) — 26 December 2026
+## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/corset`) — 26 December 2026
 
 `kind: bra` (`strapless_bra`, `long_line_bra`; `kind: underwear` with `underwear: bra` and the
 `bra` field) drafts an underwired bra after the bra chapter of Powell's *Lingerie Design* (2016),
@@ -25,6 +25,13 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   under-bust and high-mid-hip rows, six panels a side; the corset tests' eyelet count allows it
   eight), and the girdle engine (`lingerie::girdle`, `UnderwearStyle::Girdle`, `GirdleStyle`
   roll_on / high_waisted). The owner deferred childrenswear until a child avatar exists.
+- **The S-bend corsets** (same day, at the owner's ask before the other genres):
+  `CorsetStyle::Corset1900Sbend`, `Corset1900SbendDress` and `Corset1900SbendCrotch` on the gored
+  engine (the crotch one hangs briefs from the hem through `corset::hang_briefs`, the hem split
+  between back and front gores, `Hung` widened with a back quarter and the briefs' back side
+  seam kept as long as the front's) and `CorsetShoulders` on the stays engine; the corset tests
+  treat `corset_shoulders` as stays and exempt the crotch block from the seam count. Twenty-three
+  corset blocks now.
 - **Measured:** see the garment-spec section. The full bra holds on the mannequin (seams under
   1 mm, cups over the bust). The strapless and long-line blocks slide down the mannequin's taper
   under the bust (22 cm and 8 cm in 2.5 s, seams closed to a millimetre): held by nothing but the band's grip on a rigid body. A diagnostic

@@ -386,6 +386,8 @@ struct Lower {
     /// A quarter of the girth at the waist line, and at the hip, with ease.
     wq: f64,
     hq: f64,
+    /// The back's waist quarter, the same unless the bottom is hung from a hem split unevenly.
+    wqb: f64,
     /// The hip, the front's crotch edge and the back's (pattern y, down from the waist line).
     y_hip: f64,
     y_c: f64,
@@ -422,6 +424,7 @@ impl Lower {
             y_w,
             wq: girth * (1. + e) / 4.,
             hq: body.hip * (1. + e) / 4.,
+            wqb: girth * (1. + e) / 4.,
             y_hip: y_w - body.hip_y,
             y_c: y_w - body.crotch_y + 0.025 * s,
             y_cb: y_w - body.crotch_y + 0.05 * s,
@@ -449,6 +452,9 @@ fn pouch_shape(pouch: Pouch, s: f64) -> Option<(f64, f64)> {
 /// and no lift.
 pub(super) struct Hung {
     pub(super) waist_quarter: f64,
+    /// The back's quarter when it differs from the front's (a corset's hem split between its
+    /// front and back gores); the back's side seam is then kept as long as the front's.
+    pub(super) back_quarter: Option<f64>,
 }
 
 /// Briefs (`boxer` false) or boxer briefs (and, with `boxer`, a woman's boy shorts or French
@@ -490,17 +496,18 @@ pub(super) fn bottom(
         // The join at the hip line: the waist as long as the bodice's hem, straight across
         // the back, the hip line 2 cm under it so the side seam has a length.
         l.wq = h.waist_quarter;
+        l.wqb = h.back_quarter.unwrap_or(h.waist_quarter);
         l.raise = 0.;
         l.y_hip = 0.02 * s;
     }
     // The thong's and tanga's side seams are 2.5 cm long; their backs narrow to a strip.
     let strip = matches!(brief, BriefStyle::Thong | BriefStyle::Tanga);
     // Every piece starts START_LIFT higher than it is drafted to be worn (a hung bottom starts
-    // a centimetre under its bodice's hem: its ring crosses the bodice's plane toward the
+    // 3 cm under its hem: its ring crosses the bodice's plane toward the
     // sides, and edges that meet there are not a start).
     let top = l.y_w
         + if hung.is_some() {
-            -0.01
+            -0.03
         } else {
             START_LIFT * s
         };
@@ -618,9 +625,18 @@ pub(super) fn bottom(
             l.wq + (l.hq - l.wq) * y_lt / l.y_hip
         };
         let outer = DVec2::new(side_x, y_lt);
+        // The back's side point: the same, or, with a back quarter of its own, as far along
+        // its side seam as the front's is along the front's.
+        let outer_b = if l.wqb == l.wq {
+            outer
+        } else {
+            let len = DVec2::new(outer.x - l.wq, y_lt).length();
+            DVec2::new(l.wqb + (len * len - y_lt * y_lt).max(0.).sqrt(), y_lt)
+        };
         // The leg openings, as a bodysuit's: scooped in on the front along the crease of the
         // leg, fuller on the back over the seat, both arriving steeply at the gusset.
         let leg_curve = |end: DVec2, front: bool| {
+            let outer = if front { outer } else { outer_b };
             let (dx, h) = (outer.x - end.x, end.y - outer.y);
             if front {
                 [
@@ -677,8 +693,9 @@ pub(super) fn bottom(
         let [c1, c2] = leg_curve(b, false);
         let mut back = vec![
             seg(0., -l.raise, "waist-right"),
-            seg(l.wq, 0., "side-right"),
+            seg(l.wqb, 0., "side-right"),
         ];
+        let outer = outer_b;
         match brief {
             // A V-shaped strip: from the side seam's end the edge runs in almost along the
             // waist, then turns down to the crotch, hollowing the back to a narrowing V.

@@ -592,7 +592,7 @@ and the crotch out of the most strained spots (32.6 % before, now under 25 %).
 
 `kind: corset` (`src/garment_spec/corset.rs`, the gusseted blocks in `corset_gusset.rs`, the
 stays in `stays.rs`) drafts a historical corset or stays from the avatar's own
-measurements: eighteen blocks from the two volumes (the table below), the `corset_1860` (also written
+measurements: eighteen blocks from the two volumes and five from Powell's *Lingerie Design* (the table below), the `corset_1860` (also written
 `1860` or `closed_front`) by default, a ten-panel closed-front corset of the 1860s with a wooden busk
 and a laced back, cotton corded. The method is
 Mandy Barrington's (*Stays and Corsets: Historical Patterns Translated for the Modern Body*, Focal Press
@@ -631,6 +631,10 @@ against another.
 | `stays_1785` | `1785`, `chertsey` | 8 and 2 straps | underarm, waist | 2, 5 cm | Vol. 1 |
 | `stays_1793` | `1793`, `short_stays` | 6 and 2 straps | bust, waist | 2, 5 cm | Vol. 1 |
 | `waspie` | `waist_cincher` | 12 | under-bust, waist, high mid-hip | 2, 5, 2 cm | Powell, *Lingerie Design* (see [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) |
+| `corset_1900_sbend` | `sbend`, `s_bend`, `1900` | 14 | bust, waist, hip | 2, 5, 2 cm | Powell (see Lingerie) |
+| `corset_1900_sbend_dress` | `sbend_dress`, `corset_dress` | 14 | bust, waist, hip; skirted a drop below the hip | 2, 5, 2 cm | Powell (see Lingerie) |
+| `corset_1900_sbend_crotch` | `sbend_crotch`, `corset_with_crotch` | 14 and briefs | bust, waist, hip | 2, 5, 2 cm | Powell (see Lingerie) |
+| `corset_shoulders` | `corset_with_shoulders`, `new_look` | 8, straps | bust, waist; to the hip | 2, 5 cm | Powell (see Lingerie), on the stays engine |
 
 The first eight are gored corsets built the same way from a block table (`Style` in `corset.rs`): the
 rows they measure on (the under-bust line is halfway from the bust to the waist, the mid-hip
@@ -1232,6 +1236,61 @@ over μ, about 0.24 over 0.8 at worst) is open; the band rests 8–12 mm off the
 contact. A stiffer band fabric (an elastic or powernet band, as a real one is) is the next thing to
 try.
 
+### The S-bend corsets
+
+Powell's foundations chapter builds its corsets on a four-panel princess sloper (the
+close-fitting sloper with the darts moved into the seams, the side seams taken in, the centre
+back 1 cm in at the waist). Four of them are re-expressed on the corset engines, so they draft
+from the avatar's girths, lace, sweep the six figures and drape as the historical blocks do
+(`corset.rs`, `stays.rs`; the corset table lists them):
+
+- **S-bend corset** (`kind: corset` with `corset: corset_1900_sbend`; `sbend`, `s_bend`, `1900`):
+  the book's Belle Époque block with bust and hip panels: a heart-shaped neckline over the bust,
+  a centre-front panel 3 cm wide at the waist, two bust panels shaped by darts, a side panel, two
+  back panels and a centre-back panel with 2.5 cm taken in, hip yokes under the side panels, the
+  hem a centimetre lower at the centre front and higher at the side, laced tightly. On the gored
+  engine: seven gores a side from the bust row to the hip line, their shares narrow at the front
+  (9–12 %) and wide at the side and back (15–20 %), the front tops raised over the bust (the
+  centre-front corner 55 % of the way to the underarm, the side 30 %), the hem shaped, the
+  corsets' reductions. Not built: the hip yokes, the bust panels' darts and the tighter lacing.
+- **S-bend corset dress** (`corset_1900_sbend_dress`; `sbend_dress`, `corset_dress`): the book
+  lengthens the corset from the hipline to the hem with equal fullness added to every panel;
+  here the gores run on a whole waist-to-hip drop below the hip along their own lines (as the
+  1915 skirted corset's do), which gives the flare the gores' slopes allow and no more.
+- **S-bend corset with a crotch** (`corset_1900_sbend_crotch`; `sbend_crotch`,
+  `corset_with_crotch`): the book lays the brief sloper's lower hipline on the corset's hipline
+  and reshapes the leg and crotch there. Here briefs are hung from the S-bend's hem
+  (`corset::hang_briefs`): the hem is split between back and front gores where their bottoms,
+  flattened as the template measures them, sum nearest half of it; the briefs' front waist is
+  cut as long as the front gores' hems and the back's as long as the back gores', the back's side
+  seam kept as long as the front's (`underwear::Hung` with a back quarter of its own), and each
+  chain of hems is sewn to its waist edge.
+- **Corset with shoulders** (`corset_shoulders`; `corset_with_shoulders`, `new_look`): the book's
+  hourglass with shoulders (the side seams curved in a centimetre at the waist and out over the
+  hips, Dior's New Look), its darts moved into nine panel seams, with cap sleeves, a collar or a
+  lapel as options. On the stays engine, whose blocks reach the shoulders: four panels a side
+  from the bust row to the hip line (even shares, the waist 24/26/26/24 %), the back panel rising
+  to the shoulder and the front to a strap point, 4 cm straps over the shoulders, sewn at the
+  centre front and laced at the back, no tabs. Not built: the sleeves, collar and lapel, the
+  optional hip panel; the panels are stiffened as interfaced cloth, as the stays are.
+- The off-the-shoulder corset (the centre-front and centre-back panels manipulated into a
+  shoulder band, with a full-headed sleeve) is not built.
+
+![The S-bend corset laced on the mannequin, from the left front
+](images/corsets/corset-1900-sbend-on-the-mannequin-three_quarter_left.png)
+
+All four compile on both avatars and on the six figures of the sweep, sew cleanly, start clear
+and meet the reduced waist. Laced shut on the mannequin as the corsets are (2.5 s): the S-bend
+rests 1.2 cm under its draft with its seams closed to 4.6 mm and the back open 11 mm on average,
+the dress 1.6 cm with seams to 7.4 mm, the S-bend with a crotch 1.2 cm with the briefs' four hem
+seams closed to 4–7 mm and the gusset's to 14 mm, and the corset with shoulders 0.6 cm with its
+back open 13 mm; its straps pull the front panel up and open the top of the side-front seam to
+36 mm (the drape test allows it 40 mm, the stays 30), the rest of that seam closed to a few
+millimetres. A first start of the hung briefs a centimetre under the hem cut the gores' rings on
+the pear figure (they now start 3 cm under it), and their left seams, sewn by the right's rule,
+opened 5 cm with the gaps peaking at every gore's ends: the left gores are the right's outlines
+placed mirrored, so their bottoms run the other way along the chain and are marked reversed.
+
 ### The brief family
 
 `underwear: briefs` with `brief` (or the words `thong`, `tanga`, `boy_shorts`, `french_knickers`,
@@ -1327,8 +1386,9 @@ knit settles. Underwires, hooks, elastic edges, padding, power bars,
 collars, the bridge's stabiliser and the fabric's stretch direction are not modelled; the band's
 girths are the knit's 6 % under the body, not the book's stretch deductions. The soft cup, demi,
 balconette, triangle, bullet and sports blocks, the partial band, the brief with added fullness,
-the retro thong, the body-shaper leggings, the slips and camisoles, petticoats, the S-bend
-corsets and the crinoline, bustle and pannier of the other chapters are not built.
+the retro thong, the body-shaper leggings, the slips and camisoles, petticoats, the
+off-the-shoulder corset and the crinoline, bustle and pannier of the other chapters are not
+built.
 
 ## Underwear and swimwear
 
