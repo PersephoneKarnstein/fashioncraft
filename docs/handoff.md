@@ -11,14 +11,22 @@ the owner asked for; the method and what is measured in
   chest ease, the back hem 7.5 cm under the waist, no lapels, the options allowing a buttoned
   front without a lapel collar), `waistcoat_fronts` (the V to the top button, the lapped front
   edge, the pointed hem, the waist taken in at the side seams of fronts and back, sewn as chains),
-  the jackets' button loop factored into `fasten`, `welt_pockets` taking a height. Tests in
-  `tests/garment_spec_menswear.rs` on men made from MakeHuman's targets (slim, muscular, heavy)
-  and the mannequin; pictures in `docs/images/menswear/`.
-- **Known limits:** the buttons' tacks stay 8–20 mm open on the muscular man (the interfaced
-  fronts short of closing over the chest); the drape must put the waistcoat on open and button it
-  after it hangs (the test's `BUTTON_AFTER`), since buttoned from the shell's violent start the
-  short fronts fold up and are tacked into a tent; chest welts, back darts, facings, the back belt
-  and the collar and lapel options are not built. `front_opening: open` wears it open.
+  the jackets' button loop factored into `fasten`, `welt_pockets` taking a height; the shell's
+  neck point moved to the measured neck base and its shoulder seam to the shoulder tip for the
+  waistcoat (`neck_base` in `outerwear.rs`, 27 December). Tests in
+  `tests/garment_spec_menswear.rs` on men made from MakeHuman's targets (slim, muscular, heavy),
+  posed with their upper arms 30° out (`arms_down`, the rig's pose), and the mannequin; the drape
+  test and the pictures in `docs/images/menswear/` use the slim man.
+- **Known limits:** the drape must put the waistcoat on open and button it after it hangs (the
+  test's `BUTTON_AFTER`, the editor's fasten edit): buttoned from the shell's violent start (its
+  shoulder seams begin 45 cm open on a man) the short fronts are dragged up over the chest and
+  tacked there; on the muscular man the free fronts are flung over his arm roots at every arm
+  angle and the buttons then cross them, so he is a diagnostic (`MENSWEAR_MAN=muscular`), see the
+  day's account in garment-spec.md; the buttons' tacks stay up to 18 mm open (the interfaced
+  fronts short of closing over the chest); chest welts, back darts, facings, the back belt and the
+  collar and lapel options are not built. `front_opening: open` wears it open. A gentler shell
+  start (seams brought together over time, or pieces bent over the shoulders) is the engine work
+  that would free sleeveless open garments from the arms' pose.
 - **Next in the sample:** Aldrich's classic suit jacket (the side body and the two-piece
   sleeve: `sleeve_style two_piece` is still reserved), the classic trousers and the classic
   shirt, read with Jungclaus's jacket, pants and shirt and Poulin's coat and trouser formulas;

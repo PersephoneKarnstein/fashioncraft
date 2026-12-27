@@ -1916,6 +1916,19 @@ fn jacket(
             b.neck = b.neck.max(neck_half_x + 0.015 * s).min(max_neck);
         }
     }
+    // A waistcoat is collarless and sleeveless: its neck point sits at the neck base, where the
+    // neck meets the shoulder, and its shoulder seam ends at the shoulder tip. The shell's
+    // shoulder line crosses a muscular man's trapezius 13 cm from the centre, and a sleeveless
+    // front hung from a neck opening that wide slid outward off his shoulders, its edge 8 cm
+    // from the centre, before it could be buttoned.
+    let neck_rise = if vest {
+        let (x, rise) = neck_base(body, vertices);
+        b.neck = x.min(b.neck);
+        b.shoulder = (body.shoulders / 2. + 0.01 * s).max(b.neck + 0.055 * s);
+        rise
+    } else {
+        0.
+    };
     let length = spec.length.unwrap_or(Length::Hip);
     // The finished hem, below the shoulder line.
     let finished = match spec.length_cm {
@@ -1993,6 +2006,7 @@ fn jacket(
             &b,
             &torso,
             o.opening == FrontOpening::SingleBreasted,
+            neck_rise,
         )?)
     } else if tailored {
         Some(tailor_fronts(
@@ -2618,6 +2632,60 @@ fn fasten(d: &mut Draft, on: &str, hole_in: &str, x: f64, rows: &[f64], j: usize
     }
 }
 
+/// Where the neck meets the shoulder on the avatar: half the neck base's width (a centimetre
+/// out from the body) and how far the body's top at that distance from the centre rises over
+/// the shoulder line (negative on a figure whose shoulders fall away under the line). The
+/// neck column's narrowest slice 1 to 10 cm over the shoulder line is found first, and the
+/// base is the first slice under it 2 cm wider. Without the avatar's vertices: a fifth of the
+/// neck girth, on the shoulder line.
+fn neck_base(body: &Body, vertices: Option<&[DVec3]>) -> (f64, f64) {
+    let s = body.scale();
+    let fallback = ((body.neck_girth / 5.).max(0.07 * s), 0.);
+    let Some(verts) = vertices else {
+        return fallback;
+    };
+    let width = |y: f64| {
+        verts
+            .iter()
+            .filter(|v| (v.y - y).abs() < 0.005 && v.x.abs() < 0.14 * s)
+            .map(|v| v.x.abs())
+            .fold(0., f64::max)
+    };
+    let slices: Vec<(f64, f64)> = (-8..=20)
+        .map(|k| {
+            let y = body.shoulder_y + 0.005 * f64::from(k);
+            (y, width(y))
+        })
+        .collect();
+    let Some(&(narrow_y, narrow)) = slices
+        .iter()
+        .filter(|(y, w)| *y >= body.shoulder_y + 0.01 * s && *w > 0.03 * s)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+    else {
+        return fallback;
+    };
+    let base = slices
+        .iter()
+        .rev()
+        .filter(|(y, _)| *y < narrow_y)
+        .find(|(_, w)| *w >= narrow + 0.02 * s)
+        .or(slices.first())
+        .map_or(fallback.0, |(_, w)| *w);
+    let x = (base + 0.01 * s).max(0.06 * s);
+    // The body's top at that distance from the centre.
+    let top = verts
+        .iter()
+        .filter(|v| (v.x.abs() - x).abs() < 0.005 && (v.y - body.shoulder_y).abs() < 0.08 * s)
+        .map(|v| v.y)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let rise = if top.is_finite() {
+        (top - body.shoulder_y).clamp(-0.04 * s, 0.04 * s)
+    } else {
+        0.
+    };
+    (x, rise)
+}
+
 /// How far a waistcoat's fronts run on past the centre line (the fronts lap an inch, Poulin).
 const VEST_EXTENSION: f64 = 0.0125;
 /// How far below the back's hem a waistcoat's front points reach (Aldrich: the front edge
@@ -2639,12 +2707,16 @@ const VEST_WAIST: f64 = 0.015;
 /// [`VEST_BUTTON_ROWS`] apart from the top button down to 5 cm over the points; the hem run
 /// down from the side to a point at the front edge [`VEST_POINT`] below the back's hem; the
 /// waist shaped by [`VEST_WAIST`] taken in at each side seam on every piece (the back's too).
+/// The shell is cut with its neck point at the neck base and its shoulder seam ending at the
+/// shoulder tip ([`neck_base`], set in [`jacket`]); `neck_rise` lifts the neck points of the
+/// fronts and the back to the body's top there.
 fn waistcoat_fronts(
     d: &mut Draft,
     body: &Body,
     b: &Block,
     torso: &TorsoWrap,
     buttoned: bool,
+    neck_rise: f64,
 ) -> Result<Tailoring, String> {
     let s = body.scale();
     // Worn open, the fronts meet at the centre and are not lapped.
@@ -2667,7 +2739,9 @@ fn waistcoat_fronts(
             "A waistcoat's front is cut from a shoulder, an armhole, a side and a hem".into(),
         );
     }
-    let neck = o[i_sh].at;
+    // The neck point, raised to the body's top at the neck base ([`neck_base`]).
+    let neck_y = o[i_sh].at.y;
+    let neck = o[i_sh].at - DVec2::new(0., neck_rise);
     let under = o[i_side].at;
     let corner = o[i_hem].at;
     let e = corner.y;
@@ -2686,6 +2760,7 @@ fn waistcoat_fronts(
     let t = ((waist_y - under.y) / (corner.y - under.y)).clamp(0., 1.);
     let waist = DVec2::new(under.x + (corner.x - under.x) * t - VEST_WAIST * s, waist_y);
     let mut right: Vec<Seg> = o[i_sh..i_side].to_vec();
+    right[0].at = neck;
     right.push(seg(under.x, under.y, "side-right"));
     right.push(seg(waist.x, waist.y, "side-right-2"));
     // The hem runs down from the side corner to the point at the front edge.
@@ -2698,6 +2773,51 @@ fn waistcoat_fronts(
         return Err("This avatar's proportions leave no room for a waistcoat's front".into());
     }
     let left = mirror_path(&right, right[0].at);
+    // The back's side seams shaped in at the waist too: its right side runs down from the
+    // underarm, its left up to it.
+    {
+        let back = d
+            .pieces
+            .iter_mut()
+            .find(|p| p.id == bk)
+            .expect("the shell's back");
+        let mut o = back.outline.clone();
+        // Its neck points raised with the fronts' (the back neck's curve ends there).
+        let at_neck = |p: DVec2| (p.x.abs() - b.neck).abs() < 1e-6 && (p.y - neck_y).abs() < 0.015;
+        for sg in &mut o {
+            if at_neck(sg.at) {
+                sg.at.y -= neck_rise;
+            }
+            if let Some(bend) = sg.bend.as_mut() {
+                for c in bend {
+                    if at_neck(*c) {
+                        c.y -= neck_rise;
+                    }
+                }
+            }
+        }
+        let mut shaped: Vec<Seg> = Vec::with_capacity(o.len() + 2);
+        for (i, sg) in o.iter().enumerate() {
+            let next = o[(i + 1) % o.len()].at;
+            if sg.name == "side-right" {
+                let t = ((waist_y - sg.at.y) / (next.y - sg.at.y)).clamp(0., 1.);
+                let w = DVec2::new(sg.at.x + (next.x - sg.at.x) * t - VEST_WAIST * s, waist_y);
+                shaped.push(sg.clone());
+                shaped.push(seg(w.x, w.y, "side-right-2"));
+            } else if sg.name == "side-left" {
+                let t = ((waist_y - next.y) / (sg.at.y - next.y)).clamp(0., 1.);
+                let w = DVec2::new(next.x + (sg.at.x - next.x) * t + VEST_WAIST * s, waist_y);
+                shaped.push(Seg {
+                    name: "side-left-2".into(),
+                    ..sg.clone()
+                });
+                shaped.push(seg(w.x, w.y, "side-left"));
+            } else {
+                shaped.push(sg.clone());
+            }
+        }
+        back.outline = shaped;
+    }
     let origin = DVec3::new(0., front.origin.y, 0.);
     let (wr, zr) = torso.of(true, &right, origin);
     let (wl, zl) = torso.of(true, &left, origin);
@@ -2724,37 +2844,6 @@ fn waistcoat_fronts(
         piece.outline = outline.clone();
         piece.origin = at;
         piece.layer = layer;
-    }
-    // The back's side seams shaped in at the waist too: its right side runs down from the
-    // underarm, its left up to it.
-    {
-        let back = d
-            .pieces
-            .iter_mut()
-            .find(|p| p.id == bk)
-            .expect("the shell's back");
-        let o = back.outline.clone();
-        let mut shaped: Vec<Seg> = Vec::with_capacity(o.len() + 2);
-        for (i, sg) in o.iter().enumerate() {
-            let next = o[(i + 1) % o.len()].at;
-            if sg.name == "side-right" {
-                let t = ((waist_y - sg.at.y) / (next.y - sg.at.y)).clamp(0., 1.);
-                let w = DVec2::new(sg.at.x + (next.x - sg.at.x) * t - VEST_WAIST * s, waist_y);
-                shaped.push(sg.clone());
-                shaped.push(seg(w.x, w.y, "side-right-2"));
-            } else if sg.name == "side-left" {
-                let t = ((waist_y - next.y) / (sg.at.y - next.y)).clamp(0., 1.);
-                let w = DVec2::new(next.x + (sg.at.x - next.x) * t + VEST_WAIST * s, waist_y);
-                shaped.push(Seg {
-                    name: "side-left-2".into(),
-                    ..sg.clone()
-                });
-                shaped.push(seg(w.x, w.y, "side-left"));
-            } else {
-                shaped.push(sg.clone());
-            }
-        }
-        back.outline = shaped;
     }
     d.sews
         .retain(|sw| sw.id != "side-right" && sw.id != "side-left");

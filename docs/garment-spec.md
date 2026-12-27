@@ -1422,6 +1422,13 @@ place of lapels:
   and the side seams sewn as two-segment chains), two welt pockets 8 cm over the back's hem. The
   buttons are fastened as the jackets' are (the shared `fasten` helper: a button bar on both
   fronts, tacked at its ends).
+- The neck point sits at the neck base, where the neck meets the shoulder, measured on the
+  avatar (`neck_base`: the neck column's narrowest slice over the shoulder line, then the first
+  slice under it 2 cm wider, a centimetre out; a fifth of the neck girth without vertices), and
+  the fronts' and the back's neck points are raised to the body's top there; the shoulder seam
+  ends a centimetre past the shoulder tip. The jacket shell's own neck point lands on a
+  muscular man's trapezius 13 cm from the centre, where a jacket's collar hides it and a
+  collarless waistcoat slides.
 - The fronts are interfaced as the books' are (Poulin's wigan over the foreparts): stiffened as
   a corset's gores are. `front_opening: open` cuts the fronts to meet at the centre, unlapped
   and unbuttoned, for a waistcoat worn open.
@@ -1429,18 +1436,21 @@ place of lapels:
   the back belt and buckle, the collar and lapel options. The back is cut whole with its side
   seams shaped; the books' back dart would shape it further over the blades.
 
-![The waistcoat draped on the muscular man, from his left front
+![The waistcoat draped on the slim man, from his left front
 ](images/menswear/waistcoat-on-the-man-three_quarter_left.png)
 
 **Measured** (`tests/garment_spec_menswear.rs`): the waistcoat compiles on the muscular man
 (180 cm, muscle 0.85, weight 0.7, made from MakeHuman's targets) and on the mannequin into its
 two fronts, back and two welts with five buttons, is sewn cleanly and starts clear, and drafts on a
 slim man (172 cm), the muscular man and the heavy man of the polo tests, whose waist is wider than
-his hip. Draped on the muscular man as the editor drapes, put on open and buttoned after two
-seconds, it settles by 3.3 s with its seams closed to 12 mm (the shoulders to 1 mm), its back hem
-within a centimetre of where it was drafted and its front points 5 cm above theirs, no cloth in
-the body; the buttons' tacks stay 8–20 mm open, the top one most, the interfaced fronts a
-centimetre or two short of closing over the chest.
+his hip. The men are posed with their upper arms 30° out from their sides (the rig's pose on the
+made bodies' 40° A-pose; `MENSWEAR_ARMS` changes it, `MENSWEAR_APOSE` keeps the A-pose), for the
+reason under *what it took*. Draped on the slim man as the editor drapes, put on open and
+buttoned after two seconds (the editor's fasten edit), it settles by 3 s with its seams closed to
+7 mm, its back hem 2 cm and its front points within half a centimetre of where they were drafted,
+no cloth in the body; the buttons' tacks stay up to 18 mm open, the top one most, the interfaced
+fronts a centimetre or two short of closing over the chest. `MENSWEAR_MAN=muscular` drapes it on
+the muscular man instead, where it does not pass (below).
 
 What it took. A first draft hemmed 7.5 cm under the measured waist, as Aldrich's seat line is:
 the measured waist of a man is the torso's narrowest girth, which on the muscular man lies high
@@ -1454,8 +1464,35 @@ tack the swung-up flaps together (one button, they recover; two, half; five, a t
 pairs, a wider lap, softer shoulder and side seams and a longer vest were tried: only length
 helped (a 55 cm vest hangs), which a waistcoat cannot have. Worn open the fronts swing and fall
 back; so the drape puts the waistcoat on open and buttons it after two seconds, as a vest is worn,
-and the fronts are interfaced, without which they fold again when buttoned. On a rigid avatar
-whose fronts cannot be smoothed by hand, that is the state of the block.
+and the fronts are interfaced, without which they fold again when buttoned.
+
+The owner's picture of that first drape, on the muscular man, still showed the fronts crossed
+over each other with a fold at the lap, and a second day went into why (27 December). Traced
+with the fronts' positions every tenth of a second: the shell's start is a body's depth of snap
+(on the muscular man its shoulder seams begin 45 cm open and its side seams 22 cm, and close in
+the first tenth of a second at 3–4 m/s); the free fronts of a waistcoat are flung open by it, the
+over front swinging out over one arm, and when the buttons are fastened from that uneven opening
+the under front is dragged across under the over front, which is the crossed picture. Two
+drafting faults compounded it: the shell's neck point sat on the trapezius edge, 13 cm from the
+centre, so the collarless neck had nothing to hold (fixed: the neck base above), and the shoulder
+seam ran 4 cm past the shoulder tip (fixed: the tip). Neither alone drapes the waistcoat on the
+muscular man, whose chest and arm roots in the A-pose hold the armholes up; the mannequin, with
+its arms nearer its body, draped it cleanly from the first (fronts at the centre while open, the
+buttons closing to 2.5 mm), which pointed at the arms. Tried and failed: starting the shell 6 cm
+over the shoulders (the fronts fly further), tapering the start's wrap to the shoulders' width at
+the top (the torso wrap is already narrower than the pieces on a man, and the taper vanished),
+tilting the pieces (an ellipse-bent sheet cannot be tilted without its side seams parting or
+crossing: the start would need a bend over the shoulder the template's wraps do not have),
+buttoning from the start on every figure (the snap drags the fronts 10–18 cm up over the chest
+and the buttons lock the fold), unbuttoning after the snap and buttoning again, fastening the
+lowest button alone through the start (it locks the ride-up too), and the arms lowered to the
+rig's 12° preset (the hanging upper arm then stands where the side seams start, and they close
+through it). What drapes: the slim man with his upper arms 30° out, open and then buttoned,
+which the drape test and the pictures now use; the muscular man's waistcoat still rides on his
+arm roots at every arm angle (points 6–14 cm high). A sleeveless garment on a rigid avatar
+depends on the arms' pose in a way the sleeved ones do not; a gentler start for the shell (the
+seams brought together over time, or a start bent over the shoulders) is the engine work that
+would free it.
 
 ## Underwear and swimwear
 

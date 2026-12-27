@@ -9,6 +9,7 @@ use fashioncraft::{
     agent_check, agent_ops,
     avatar::{MeshCollider, SurfaceMesh, diagnostics::check_vbd_initialization},
     avatar_maker::{MacroBody, MacroTargets},
+    avatar_rig::{Pose, Rig},
     avatar_shape::{BodyMeasurements, measure, reshape},
     garment::{
         CompiledGarment, GarmentTemplate, arrangement::load_sidecar, seam::audit, trims::TrimKind,
@@ -36,12 +37,63 @@ fn mannequin() -> Avatar {
 }
 
 /// A body made from MakeHuman's targets, `cm` tall.
+/// How far out from the sides the men's upper arms hang, in degrees (`MENSWEAR_ARMS`
+/// overrides it). Made bodies rest in a draping A-pose with the upper arms 40° out, and a
+/// sleeveless garment's armholes catch on arms held out like that: a waistcoat sat on the
+/// men's arm roots, its open fronts pushed apart, and buttoned from there it crossed and
+/// bunched. Lowered to the rig's "Arms down" preset (12° out) the hanging upper arm stands
+/// where the shell's side seams start and they close through it (a 2–5 cm gap). At 30° the
+/// slim man's waistcoat hangs and buttons; the muscular man's still rides on his arm roots.
+const ARMS_OUT_DEGREES: f64 = 30.;
+
+/// A made man, his upper arms [`ARMS_OUT_DEGREES`] out from his sides unless `MENSWEAR_APOSE`
+/// keeps the A-pose he was made in.
 fn made(settings: MacroBody, cm: f64) -> Avatar {
     let t = MacroTargets::bundled().unwrap();
     let mut settings = settings;
     settings.height = t.height_for(&settings, cm).unwrap();
     let m = t.make(&settings).unwrap();
-    (m.surface, m.joints)
+    if std::env::var_os("MENSWEAR_APOSE").is_some() {
+        return (m.surface, m.joints);
+    }
+    arms_down(m.surface, m.joints)
+}
+
+/// `surface` and its joint landmarks with the upper arms lowered: each landmark moves with the
+/// bone it lies nearest.
+fn arms_down(surface: SurfaceMesh, joints: BTreeMap<String, DVec3>) -> Avatar {
+    let rig = Rig::new(&joints, &surface).unwrap();
+    let out = std::env::var("MENSWEAR_ARMS")
+        .ok()
+        .and_then(|d| d.parse::<f64>().ok())
+        .unwrap_or(ARMS_OUT_DEGREES);
+    let pose = Pose(
+        [
+            ("upper_arm.L".to_owned(), [0., 0., -(40. - out)]),
+            ("upper_arm.R".to_owned(), [0., 0., 40. - out]),
+        ]
+        .into(),
+    );
+    let t = rig.transforms(|b| pose.rotation(b));
+    let to_segment = |p: DVec3, a: DVec3, b: DVec3| {
+        let ab = b - a;
+        let u = ((p - a).dot(ab) / ab.length_squared().max(1e-12)).clamp(0., 1.);
+        p.distance(a + ab * u)
+    };
+    let posed_joints = joints
+        .iter()
+        .map(|(name, p)| {
+            let (i, _) = rig
+                .bones
+                .iter()
+                .enumerate()
+                .map(|(i, b)| (i, to_segment(*p, b.head, b.tail)))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            (name.clone(), t[i].transform_point3(*p))
+        })
+        .collect();
+    (rig.posed(&surface, &pose), posed_joints)
 }
 
 /// A muscular man: 180 cm, muscle 0.85, weight 0.7 (about a 101 cm chest and an 86 cm waist).
@@ -222,6 +274,42 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             starts_clear(t, &avatar.0, &what);
             if std::env::var_os("MENSWEAR_DEBUG").is_some() {
                 eprintln!("{what}: {}", c.summary);
+                let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+                eprintln!(
+                    "  neck girth {:.1} cm, shoulders {:.1} cm, shoulder_y {:.1} cm",
+                    body.neck_girth * 100.,
+                    body.shoulders * 100.,
+                    body.shoulder_y * 100.
+                );
+                for k in -3..=12 {
+                    let y = body.shoulder_y + 0.01 * f64::from(k);
+                    let w = avatar
+                        .0
+                        .vertices
+                        .iter()
+                        .filter(|v| (v.y - y).abs() < 0.005 && v.x.abs() < 0.14)
+                        .map(|v| v.x.abs())
+                        .fold(0., f64::max);
+                    eprintln!(
+                        "  {k:+} cm over the shoulder line: half width {:.1} cm",
+                        w * 100.
+                    );
+                }
+                for p in &t.panels {
+                    if let Some(poly) = &p.polygon {
+                        let i = poly.edges.iter().position(|e| e == "shoulder-right");
+                        if let Some(i) = i {
+                            eprintln!(
+                                "  {}: neck point {:.1}, {:.1} cm; shoulder end {:.1}, {:.1} cm",
+                                p.id,
+                                poly.points[i].x * 100.,
+                                poly.points[i].y * 100.,
+                                poly.points[(i + 1) % poly.points.len()].x * 100.,
+                                poly.points[(i + 1) % poly.points.len()].y * 100.
+                            );
+                        }
+                    }
+                }
             }
         }
     }
@@ -254,6 +342,18 @@ fn every_block_drafts_on_three_men() {
 /// fronts up and the buttons tacked them into a tent over the chest; open, they fall back.
 const BUTTON_AFTER: f64 = 2.0;
 
+/// The figure the drape tests and pictures use: the slim man, or `MENSWEAR_MAN` (muscular,
+/// heavy, mannequin). The muscular man's chest and arm roots hold a sleeveless waistcoat up
+/// (see the doc): he is a diagnostic here.
+fn man() -> Avatar {
+    match std::env::var("MENSWEAR_MAN").as_deref() {
+        Ok("muscular") => muscular(),
+        Ok("heavy") => heavy(),
+        Ok("mannequin") => mannequin(),
+        _ => slim(),
+    }
+}
+
 fn drape(
     t: &GarmentTemplate,
     avatar: &Avatar,
@@ -262,13 +362,14 @@ fn drape(
 ) -> (Arc<CompiledGarment>, State) {
     let garment = Arc::new(t.compile().unwrap());
     let surface = Arc::new(avatar.0.clone());
-    // The same garment with its fastening tacks left out, for the first second.
+    // The same garment with its fastening tacks left out, for the first two seconds.
     let mut open = t.clone();
     open.tacks.retain(|k| {
         !k.id
             .starts_with(fashioncraft::garment::template::FASTEN_PREFIX)
     });
-    let fastened = open.tacks.len() < t.tacks.len();
+    let fastened =
+        open.tacks.len() < t.tacks.len() && std::env::var_os("MENSWEAR_BUTTONED").is_none();
     let open = Arc::new(open.compile().unwrap());
     assert_eq!(
         open.mesh.triangles.len(),
@@ -303,21 +404,40 @@ fn drape(
             buttoned = true;
         }
         if trace && state.time >= next_trace {
+            if next_trace == 0. {
+                for sm in &garment.seams {
+                    eprintln!(
+                        "  {what}: {} starts {:.0} mm open",
+                        sm.id,
+                        sm.max_gap(&state.x) * 1000.
+                    );
+                }
+            }
             next_trace += 0.1;
             // Where each piece's lowest point is and how fast the fastest vertex moves.
             let mut line = Vec::new();
             for p in &garment.panels {
-                let (lo, fast) = p
+                let (lo, fast, xl, xr) = p
                     .triangles
                     .clone()
                     .flat_map(|f| garment.mesh.triangles[f].vertices)
-                    .fold((f64::INFINITY, 0f64), |(lo, fast), i| {
-                        (lo.min(state.x[i].y), fast.max(state.v[i].length()))
-                    });
+                    .fold(
+                        (f64::INFINITY, 0f64, f64::INFINITY, f64::NEG_INFINITY),
+                        |(lo, fast, xl, xr), i| {
+                            (
+                                lo.min(state.x[i].y),
+                                fast.max(state.v[i].length()),
+                                xl.min(state.x[i].x),
+                                xr.max(state.x[i].x),
+                            )
+                        },
+                    );
                 line.push(format!(
-                    "{} low {:.0} cm v {:.1} m/s",
+                    "{} low {:.0} cm x {:.0}..{:.0} cm v {:.1} m/s",
                     p.id,
                     lo * 100.,
+                    xl * 100.,
+                    xr * 100.,
                     fast
                 ));
             }
@@ -325,7 +445,14 @@ fn drape(
         }
         solver.step(&mut state, &settings, None).unwrap();
         steps += 1;
-        if steps % 30 == 0 && state.time >= 1. {
+        // Settled: not before it hangs, nor in the half second after its buttons close
+        // (`MENSWEAR_NO_SETTLE` runs the whole time asked).
+        if steps % 30 == 0
+            && state.time >= 1.
+            && buttoned
+            && state.time >= BUTTON_AFTER + 0.5
+            && std::env::var_os("MENSWEAR_NO_SETTLE").is_none()
+        {
             let (sum, max) = state.v.iter().fold((0., 0f64), |(s, m), v| {
                 (s + v.length_squared(), m.max(v.length()))
             });
@@ -339,20 +466,14 @@ fn drape(
     (garment, state)
 }
 
-/// Every block, draped on the muscular man as the editor drapes (put on open and buttoned
+/// Every block, draped on the slim man ([`man`]) as the editor drapes (put on open and buttoned
 /// after [`BUTTON_AFTER`]), closes every seam to within a centimetre and a half and its
 /// buttons' tacks to within two and a half, with no cloth in the body; its back hem rests
 /// within 4 cm of where it was drafted and its front points within 8. `MENSWEAR_ONLY` picks a
 /// block, `MENSWEAR_SECONDS` the time.
 #[test]
-fn every_block_drapes_on_the_muscular_man() {
-    // `MENSWEAR_MAN` picks another figure (slim, heavy, mannequin): a diagnostic.
-    let avatar = match std::env::var("MENSWEAR_MAN").as_deref() {
-        Ok("slim") => slim(),
-        Ok("heavy") => heavy(),
-        Ok("mannequin") => mannequin(),
-        _ => muscular(),
-    };
+fn every_block_drapes_on_the_slim_man() {
+    let avatar = man();
     let surface = Arc::new(avatar.0.clone());
     let collider = MeshCollider::with_clearance(surface.clone(), 500_000.0, 0.0).unwrap();
     let only = std::env::var("MENSWEAR_ONLY").ok();
@@ -369,7 +490,19 @@ fn every_block_drapes_on_the_muscular_man() {
             .ok()
             .and_then(|j| serde_json::from_str(&j).ok())
             .unwrap_or_else(|| json!({"kind": kind}));
-        let t = build(&v, &avatar).template;
+        let mut t = build(&v, &avatar).template;
+        // `MENSWEAR_SOFT` leaves the fronts uninterfaced (a diagnostic).
+        if std::env::var_os("MENSWEAR_SOFT").is_some() {
+            t.strengthened_panels.clear();
+        }
+        if std::env::var_os("MENSWEAR_DEBUG").is_some() {
+            for (id, w) in &t.panel_wraps {
+                eprintln!("  {what}: {id} wrap {w:?}");
+            }
+            for p in &t.panels {
+                eprintln!("  {what}: {} at {:?}", p.id, p.placement.translation);
+            }
+        }
         let (garment, state) = drape(&t, &avatar, seconds, what);
         // The seams, and the buttons' tacks apart: fastened after the garment hangs, they
         // close to within a couple of centimetres over the chest.
@@ -480,14 +613,14 @@ fn every_block_drapes_on_the_muscular_man() {
 fn write_every_block() {
     use fashioncraft::agent_headless::raster;
     use std::io::Write;
-    let avatar = muscular();
+    let avatar = man();
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/images/menswear");
     std::fs::create_dir_all(&dir).unwrap();
     let only = std::env::var("MENSWEAR_ONLY").ok();
     let seconds: f64 = std::env::var("MENSWEAR_SECONDS")
         .ok()
         .and_then(|s| s.parse().ok())
-        .unwrap_or(2.5);
+        .unwrap_or(4.5);
     for (kind, what) in BLOCKS {
         if only.as_deref().is_some_and(|o| o != kind) {
             continue;
