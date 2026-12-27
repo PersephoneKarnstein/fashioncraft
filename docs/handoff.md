@@ -1,5 +1,37 @@
 # Repository handoff
 
+## Home card: "From measurements" (`feature/corset`) — 27 December 2026
+
+The Home card (`src/atelier/home.rs`) now begins with three rows: **New empty project**, **From
+a template** (the four bundled tiles and "More templates…", unfolded under its row; the skirt and
+trousers tiles no longer claim to be drafted from the avatar's measurements, which only the
+blocks below are) and **From measurements**, which unfolds the made-to-measure blocks by group
+(everyday, outerwear, menswear, lingerie, underwear and swimwear, and the corsets and stays from
+`CorsetStyle::ALL`). A block is built through the assistant's own path (`agent_spec`:
+`garment_spec::compile` on the avatar's measurements, placed round it), replacing the document
+after the usual save-or-discard prompt. `MEASURED` is the table, `measured_spec` the spec a
+word names; `every_measured_block_drafts_on_the_mannequin` compiles each; Spanish is in
+`home::spanish`, Chinese and Portuguese in `scripts/*/v029_home_measurements.tsv`.
+
+## Menswear: the classic trousers (`feature/corset`) — 27 December 2026
+
+`kind: suit_trousers` (`slacks`, `pleated_trousers`; `trousers: classic | pleated` on `kind:
+trousers`) drafts the classic tailored trousers after Aldrich's classic trouser block, Jungclaus's
+pants and Poulin's trouser formula; the method and what is measured in
+[garment-spec.md](garment-spec.md#menswear-the-classic-trousers-27-december-2026).
+
+- **What changed:** `TrouserStyle` and the `trousers` field, `Cuffs::TurnUp` (trousers only),
+  `lower::classic_legs` (the waistband a body rise over the crotch with the trouser waist measured
+  there, seat-proportioned forks, matched seam lengths front and back, back darts, a zipped fly,
+  drawn creases and pocket mouths, pleats eased into the front band, turn-up bands). The menswear
+  tests carry a block table with specs (`blocks()`), measure trousers by their waistband top and
+  hems, and allow only the pleated fronts' easing.
+- **Known limits:** the waistband, cut to the trouser waist measured where it sits, slides 2.4
+  cm (suit) to 4.1 cm (pleated) down the rigid slim man before the body holds it (with 2 cm of
+  ease it slid 5); turn-ups are one layer in the leg's surface, not a fold (a band laid over the
+  leg snapped into a ring at the start and held the hem up); the fly facing, pocket bags, belt
+  loops and the band's closure are not built; pleats are eased fullness rather than folds.
+
 ## Menswear: the waistcoat (`feature/corset`) — 27 December 2026
 
 `kind: waistcoat` (`vest`, `gilet`) drafts a waistcoat on the jacket engine after the three
@@ -28,10 +60,10 @@ the owner asked for; the method and what is measured in
   start (seams brought together over time, or pieces bent over the shoulders) is the engine work
   that would free sleeveless open garments from the arms' pose; skin-range friction (0.55
   instead of the scene's 0.3, `MENSWEAR_FRICTION`) already buttons it on the muscular man.
-- **Next in the sample:** Aldrich's classic suit jacket (the side body and the two-piece
-  sleeve: `sleeve_style two_piece` is still reserved), the classic trousers and the classic
-  shirt, read with Jungclaus's jacket, pants and shirt and Poulin's coat and trouser formulas;
-  then the womenswear sample (Aldrich's women's volume and Armstrong).
+- **Next in the sample:** the classic shirt (yoke, collar stand, placket, shirt cuffs, read
+  with Jungclaus's shirt), then Aldrich's classic suit jacket (the side body and the two-piece
+  sleeve: `sleeve_style two_piece` is still reserved) read with Jungclaus's jacket and Poulin's
+  coat formula; then the womenswear sample (Aldrich's women's volume and Armstrong).
 
 ## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/corset`) — 26 December 2026
 

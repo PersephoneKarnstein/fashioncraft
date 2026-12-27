@@ -19,13 +19,13 @@ pub(super) struct AvatarShapeUi {
     error: Option<String>,
 }
 
-struct Measured {
-    body: SurfaceMesh,
-    joints: BTreeMap<String, glam::DVec3>,
+pub(super) struct Measured {
+    pub(super) body: SurfaceMesh,
+    pub(super) joints: BTreeMap<String, glam::DVec3>,
     now: BodyMeasurements,
 }
 
-fn measure(path: &std::path::Path) -> Result<Measured, String> {
+pub(super) fn measure(path: &std::path::Path) -> Result<Measured, String> {
     let body = SurfaceMesh::load_obj(path)?;
     let sidecar = arrangement::load_sidecar(path)?
         .ok_or("This avatar's joints are unknown and cannot be estimated from its shape")?;
