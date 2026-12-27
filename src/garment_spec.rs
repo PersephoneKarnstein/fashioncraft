@@ -198,6 +198,8 @@ pub enum Cuffs {
     /// A ribbed cuff eased onto the sleeve's hem.
     Rib,
     ShirtCuff,
+    /// Trousers' turn-ups (cuffs) at the hems.
+    TurnUp,
 }
 
 /// What finishes the hem of a jacket (or the waist of trousers).
@@ -330,6 +332,20 @@ pub enum GirdleStyle {
     RollOn,
     /// From under the bust to the tops of the thighs.
     HighWaisted,
+}
+
+/// Which trouser block `kind: trousers` is cut from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrouserStyle {
+    /// The casual four-panel block (shorts, cargo trousers).
+    #[default]
+    Casual,
+    /// The classic tailored trousers: a waistband a body rise over the crotch, back darts, a
+    /// zipped fly, pressed creases.
+    Classic,
+    /// The classic trousers with two pleats in each front.
+    Pleated,
 }
 
 /// Which underwired bra a [`UnderwearStyle::Bra`] is.
@@ -804,6 +820,9 @@ pub struct GarmentSpec {
     /// Which girdle `underwear: girdle` is: roll_on (the default) or high_waisted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub girdle: Option<GirdleStyle>,
+    /// Which trouser block `kind: trousers` is: casual (the default), classic or pleated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trousers: Option<TrouserStyle>,
     /// A polo's placket (or a shirt's buttoned front): depth, width and buttons.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub placket: Option<PlacketSpec>,
@@ -955,6 +974,8 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
         "shorts" => ("trousers", vec![("length", "mini")]),
         "cargo" => ("trousers", vec![("pockets", "cargo")]),
         "pants" => ("trousers", vec![]),
+        "suit_trousers" | "slacks" => ("trousers", vec![("trousers", "classic")]),
+        "pleated_trousers" => ("trousers", vec![("trousers", "pleated")]),
         "overalls" => ("jumpsuit", vec![]),
         "cloak" => ("cape", vec![]),
         "polo" | "polo_shirt" => (
@@ -1174,10 +1195,10 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
 /// tool's).
 pub fn schema_properties() -> Value {
     json!({
-        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie", "waistcoat", "vest"], "description": "waistcoat (vest): sleeveless, buttoned, pointed fronts, welt pockets. corset (stays, waspie): the block in corset. polo (polo_shirt): a knit polo, ribbed collar (collar polo_rib), placket, short sleeves, jersey unless given; shirt (button_up): a shirt collar, buttoned to the hem (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields (length, opening, lapels, pockets, fabric) where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
+        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie", "waistcoat", "vest", "suit_trousers", "slacks", "pleated_trousers"], "description": "suit_trousers (slacks, pleated_trousers): classic trousers. waistcoat (vest): sleeveless, buttoned, pointed fronts. corset (stays, waspie): the block in corset. polo (polo_shirt): a knit polo, ribbed collar (collar polo_rib), placket, short sleeves, jersey unless given; shirt (button_up): a shirt collar, buttoned to the hem (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields (length, opening, lapels, pockets, fabric) where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
         "silhouette": {"type": "string", "enum": ["fitted", "a_line", "fit_and_flare", "shift"], "description": "fitted: close, straight skirt; a_line (default); fit_and_flare: full skirt; shift: loose"},
         "length": {"type": "string", "enum": ["crop", "waist", "hip", "mini", "knee", "midi", "ankle", "floor"], "description": "crop/waist/hip for tops and jackets (hip by default); knee by default for dresses and skirts; trousers: mini (shorts), knee, midi or ankle (default)"},
-        "length_cm": {"type": "number", "description": "Instead of length: the skirt or trousers from the waist down, or a top, jacket or cape from the shoulder"},
+        "length_cm": {"type": "number", "description": "Instead of length: a skirt or trousers from the waist, a top, jacket or cape from the shoulder"},
         "neckline": {"type": "string", "enum": ["round", "scoop", "v", "square", "sweetheart", "cowl", "boat", "straight"]},
         "neckline_depth_cm": {"type": "number", "description": "How far it drops below its ends; a cowl: how far its folds fall"},
         "straps": {"type": "string", "enum": ["sleeveless", "wide_straps", "spaghetti", "halter", "strapless", "short_sleeves", "long_sleeves"], "description": "Also a jacket's sleeves (sleeveless: none) and a jumpsuit's upper body (sleeveless: bib overalls)"},
@@ -1189,7 +1210,7 @@ pub fn schema_properties() -> Value {
         "slit": {
             "type": "object",
             "properties": {
-                "position": {"type": "string", "enum": ["left", "right", "front", "back", "front_left", "front_right"], "description": "The wearer's side: left is on the right of a photo from the front. left/right: in that side seam; front_left/front_right: over that leg, in front"},
+                "position": {"type": "string", "enum": ["left", "right", "front", "back", "front_left", "front_right"], "description": "The wearer's side (left is on the right of a photo from the front). left/right: in that side seam; front_left/front_right: over that leg"},
                 "height_cm": {"type": "number", "description": "From the hem up"}
             },
             "required": ["position", "height_cm"]
@@ -1219,19 +1240,20 @@ pub fn schema_properties() -> Value {
             }
         },
         "sleeve_style": {"type": "string", "enum": ["set_in", "raglan"], "description": "A jacket's or jumpsuit's sleeves: set_in (default) or raglan"},
-        "collar": {"type": "string", "enum": ["none", "band_rib", "hood", "stand", "polo_rib", "shirt_collar", "lapel"], "description": "Jackets (coats too), jumpsuits, capes: band_rib (a bomber's ribbed neck band), hood, stand (a stand-up collar). Polos, and jackets, coats and jumpsuits with set_in sleeves (not raglan): polo_rib (a one-piece ribbed collar, stand and fall folded at a roll line) or shirt_collar (a stand and a fall sewn at the roll seam). Jackets and coats with set_in sleeves and a single_breasted or double_breasted front: lapel (lapels cut on the fronts and rolled back from the top button, an upper collar sewn to the back neckline and the gorges)"},
+        "collar": {"type": "string", "enum": ["none", "band_rib", "hood", "stand", "polo_rib", "shirt_collar", "lapel"], "description": "Jackets, coats, jumpsuits, capes: band_rib (a bomber's ribbed neck band), hood, stand. Polos, and jackets, coats and jumpsuits with set_in sleeves: polo_rib (one-piece ribbed, folded at a roll line) or shirt_collar (a stand and a fall sewn at the roll seam). Jackets and coats with set_in sleeves and a single_ or double_breasted front: lapel (lapels rolled back from the top button, an upper collar sewn to the back neck and the gorges)"},
         "lapel": {"type": "string", "enum": ["notched", "peaked"], "description": "collar lapel: notched (default) or peaked lapels"},
         "belt": {"type": "boolean", "description": "Jackets and coats: a belt round the waist over the coat, closed at the front (a trench's)"},
-        "cuffs": {"type": "string", "enum": ["none", "rib"], "description": "Ribbed cuffs on a jacket's, jumpsuit's or polo's sleeves (a short sleeve's arm band)"},
+        "cuffs": {"type": "string", "enum": ["none", "rib", "turn_up"], "description": "rib: ribbed cuffs on a jacket's, jumpsuit's or polo's sleeves; turn_up: trousers' turn-ups"},
         "hem_band": {"type": "string", "enum": ["none", "rib", "waistband"], "description": "A jacket's hem: rib (eased in) or waistband (straight); trousers: waistband"},
-        "front_opening": {"type": "string", "enum": ["closed", "zip", "open", "placket", "single_breasted", "double_breasted"], "description": "Jackets, jumpsuits, capes: closed (a pullover), zip (sewn shut, the zipper drawn), open. Capes are open by default. Jackets and coats with collar lapel: single_breasted (one column of buttons) or double_breasted (a wide overlap, two columns). Polos: placket (a buttoned slit from the neckline, the polo's default), single_breasted (buttoned to the hem, a shirt) or closed"},
+        "front_opening": {"type": "string", "enum": ["closed", "zip", "open", "placket", "single_breasted", "double_breasted"], "description": "Jackets, jumpsuits, capes: closed (a pullover), zip (sewn shut, the zipper drawn), open (capes' default). Jackets and coats with collar lapel: single_breasted (one column of buttons) or double_breasted (a wide overlap, two columns). Polos: placket (a buttoned slit, the default), single_breasted (buttoned to the hem, a shirt) or closed"},
         "placket": {"type": "object", "properties": {"depth_cm": {"type": "number", "description": "A placket's slit from the neckline (13 by default)"}, "width_cm": {"type": "number", "description": "The placket's width (3; a buttoned front 3.5)"}, "buttons": {"type": "integer", "minimum": 1, "maximum": 10, "description": "2 on a placket; a buttoned front one about every 9 cm"}}, "description": "Polos: the placket's or buttoned front's size"},
         "tipping_stripes": {"type": "array", "maxItems": 3, "items": {"type": "object", "properties": {"color_rgb": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3}, "width_mm": {"type": "number", "minimum": 8, "maximum": 15}, "offset_mm": {"type": "number", "minimum": 0, "maximum": 30, "description": "From the outer edge: 0, or 8 or more, and 8 mm or more past the stripe before"}}, "required": ["color_rgb", "width_mm"]}, "description": "Polos: contrast stripes knitted along the ribbed collar's and cuffs' outer edges, e.g. [{\"color_rgb\": [245, 245, 245], \"width_mm\": 8, \"offset_mm\": 8}]"},
-        "pockets": {"type": "string", "enum": ["none", "patch", "cargo", "welt"], "description": "patch: on a jacket's fronts or the trousers' back; cargo: larger, on a jacket's fronts or over the trousers' thighs; welt: a narrow welt on each of a jacket's or coat's lower fronts"},
+        "pockets": {"type": "string", "enum": ["none", "patch", "cargo", "welt"], "description": "patch: on a jacket's fronts or trousers' back; cargo: larger, on a jacket's fronts or trousers' thighs; welt: a narrow welt on each of a jacket's or coat's lower fronts"},
         "underwear": {"type": "string", "enum": ["boxer_briefs", "briefs", "bralette", "bikini", "bra", "girdle"], "description": "Which underwear (briefs by default); the kind's own words set it"},
         "bra": {"type": "string", "enum": ["full", "strapless", "long_line"], "description": "full, strapless or long_line"},
         "brief": {"type": "string", "enum": ["hipster", "classic", "bikini", "thong", "tanga", "boy_shorts", "french_knickers"], "description": "The brief's cut"},
         "girdle": {"type": "string", "enum": ["roll_on", "high_waisted"], "description": "The girdle's top"},
+        "trousers": {"type": "string", "enum": ["casual", "classic", "pleated"], "description": "The trouser block"},
         "pouch": {"type": "string", "enum": ["flat", "contoured", "full"], "description": "Boxer briefs and briefs: flat (a plain front), contoured (a pouch set in along curved seams; boxer briefs' default) or full (more room)"},
         "corset": {"type": "string", "enum": ["corset_1860", "corset_1830", "corset_1890_riding", "corset_1890_wasp", "corset_1890_black", "corset_1890_bridal", "corset_1905_plunge", "corset_1915_skirted", "corset_1820", "corset_1875", "stays_1598", "stays_1680", "stays_1735", "stays_1760_brocade", "stays_1760_strapless", "stays_1776", "stays_1785", "stays_1793", "waspie", "corset_1900_sbend", "corset_1900_sbend_dress", "corset_1900_sbend_crotch", "corset_shoulders"], "description": "The block: corset_1860 (the default), corset_1830, corset_1890_riding, corset_1890_wasp, corset_1890_black, corset_1890_bridal, corset_1905_plunge, corset_1915_skirted, corset_1820 and corset_1875 (gusseted); stays with straps and tabs: stays_1598, stays_1680, stays_1735 (a stomacher), stays_1760_brocade, stays_1760_strapless, stays_1776, stays_1785, stays_1793"},
         "waist_reduction_cm": {"type": "number", "minimum": 0, "maximum": 25, "description": "Corsets: cm taken in at the waist (5 by default; 0 cuts it to the body's own girths)"}
@@ -2069,6 +2091,12 @@ pub fn compile(
                 spec.kind.word()
             ));
         }
+    }
+    if spec.trousers.is_some() && spec.kind != Kind::Trousers {
+        return Err(format!(
+            "trousers (the trouser block) is for kind trousers: leave it out of a {}",
+            spec.kind.word()
+        ));
     }
     // A brief style also cuts a bodysuit into a teddy (a separate gusset) or cami-knickers.
     if spec.brief.is_some() && !matches!(spec.kind, Kind::Underwear | Kind::Bodysuit) {

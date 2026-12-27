@@ -147,6 +147,12 @@ impl Options {
         if cuffs == Cuffs::ShirtCuff {
             return reserved("cuffs shirt_cuff");
         }
+        if cuffs == Cuffs::TurnUp && spec.kind != Kind::Trousers {
+            return Err(format!(
+                "cuffs turn_up finishes trousers' hems: a {} takes rib or none",
+                spec.kind.word()
+            ));
+        }
         let opening = spec.front_opening.unwrap_or(if spec.kind == Kind::Cape {
             FrontOpening::Open
         } else {

@@ -153,8 +153,18 @@ fn build(v: &Value, avatar: &Avatar) -> garment_spec::Compiled {
         .unwrap_or_else(|e| panic!("{v}: {e}"))
 }
 
-/// The sewing audit is valid and every seam joins equal lengths along every span.
-fn sewn_cleanly(t: &GarmentTemplate, what: &str) {
+/// The seams a block eases on purpose: the pleated trousers' fronts into their waistband.
+fn eased_seams(block: &str) -> &'static [&'static str] {
+    if block == "pleated_trousers" {
+        &["waistband-front-attach"]
+    } else {
+        &[]
+    }
+}
+
+/// The sewing audit is valid and every seam joins equal lengths along every span (but the
+/// block's `eased` seams).
+fn sewn_cleanly(t: &GarmentTemplate, what: &str, eased: &[&str]) {
     let report = audit::report(t).unwrap();
     assert!(
         report.valid,
@@ -163,6 +173,9 @@ fn sewn_cleanly(t: &GarmentTemplate, what: &str) {
     );
     for s in &report.seams {
         assert!(s.errors.is_empty(), "{what}: {} {:?}", s.seam_id, s.errors);
+        if eased.contains(&s.seam_id.as_str()) {
+            continue;
+        }
         assert!(!s.allow_ease, "{what}: {} is eased", s.seam_id);
         assert!(
             s.intervals.iter().all(|i| !i.requires_easing),
@@ -232,8 +245,53 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
         .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
 }
 
-/// The blocks by the word that names each.
-const BLOCKS: [(&str, &str); 1] = [("waistcoat", "the waistcoat")];
+/// The blocks: a name (`MENSWEAR_ONLY`, the picture files), the spec and a label.
+fn blocks() -> Vec<(&'static str, Value, &'static str)> {
+    vec![
+        ("waistcoat", json!({"kind": "waistcoat"}), "the waistcoat"),
+        (
+            "suit_trousers",
+            json!({"kind": "suit_trousers"}),
+            "the suit trousers",
+        ),
+        (
+            "pleated_trousers",
+            json!({"kind": "pleated_trousers", "cuffs": "turn_up"}),
+            "the pleated trousers with turn-ups",
+        ),
+    ]
+}
+
+/// The piece ids every block must make, and what else to check on its template.
+fn expected_pieces(name: &str) -> Vec<&'static str> {
+    match name {
+        "waistcoat" => vec![
+            "bodice-front-right",
+            "bodice-front-left",
+            "bodice-back",
+            "welt-right",
+            "welt-left",
+        ],
+        "suit_trousers" => vec![
+            "front-right",
+            "front-left",
+            "back-right",
+            "back-left",
+            "waistband-front",
+            "waistband-back",
+        ],
+        _ => vec![
+            "front-right",
+            "front-left",
+            "back-right",
+            "back-left",
+            "waistband-front",
+            "waistband-back",
+            "turn-up-front-right",
+            "turn-up-back-left",
+        ],
+    }
+}
 
 /// Every block compiles on the muscular man and on the mannequin into its pieces (the
 /// waistcoat: two fronts, a back and two welts, four to six buttons down the lapped fronts),
@@ -241,18 +299,12 @@ const BLOCKS: [(&str, &str); 1] = [("waistcoat", "the waistcoat")];
 #[test]
 fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
     for (name, avatar) in [("muscular man", muscular()), ("mannequin", mannequin())] {
-        for (kind, label) in BLOCKS {
+        for (block, v, label) in blocks() {
             let what = format!("{label} on the {name}");
-            let c = build(&json!({"kind": kind}), &avatar);
+            let c = build(&v, &avatar);
             let t = &c.template;
             let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
-            for id in [
-                "bodice-front-right",
-                "bodice-front-left",
-                "bodice-back",
-                "welt-right",
-                "welt-left",
-            ] {
+            for id in expected_pieces(block) {
                 assert!(ids.contains(&id), "{what}: no {id} among {ids:?}");
             }
             assert!(
@@ -268,9 +320,25 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                 .iter()
                 .filter(|tr| matches!(tr.kind, TrimKind::Button { .. }))
                 .count();
-            assert!((4..=6).contains(&buttons), "{what}: {buttons} buttons");
-            assert!(c.summary.contains("waistcoat"), "{what}: {}", c.summary);
-            sewn_cleanly(t, &what);
+            if block == "waistcoat" {
+                assert!((4..=6).contains(&buttons), "{what}: {buttons} buttons");
+                assert!(c.summary.contains("waistcoat"), "{what}: {}", c.summary);
+            } else {
+                assert_eq!(buttons, 0, "{what}: {buttons} buttons");
+                assert!(
+                    c.summary.contains("zipped fly") && c.summary.contains("back darts"),
+                    "{what}: {}",
+                    c.summary
+                );
+                assert!(
+                    t.seams.iter().any(|sm| sm.id.starts_with("dart-back")),
+                    "{what}: no back darts"
+                );
+                if block == "pleated_trousers" {
+                    assert!(c.summary.contains("turn-ups"), "{what}: {}", c.summary);
+                }
+            }
+            sewn_cleanly(t, &what, eased_seams(block));
             starts_clear(t, &avatar.0, &what);
             if std::env::var_os("MENSWEAR_DEBUG").is_some() {
                 eprintln!("{what}: {}", c.summary);
@@ -324,10 +392,10 @@ fn every_block_drafts_on_three_men() {
         ("muscular man", muscular()),
         ("heavy man", heavy()),
     ] {
-        for (kind, label) in BLOCKS {
+        for (block, v, label) in blocks() {
             let what = format!("{label} on the {name}");
-            let c = build(&json!({"kind": kind}), &avatar);
-            sewn_cleanly(&c.template, &what);
+            let c = build(&v, &avatar);
+            sewn_cleanly(&c.template, &what, eased_seams(block));
             starts_clear(&c.template, &avatar.0, &what);
             if std::env::var_os("MENSWEAR_DEBUG").is_some() {
                 eprintln!("{what}: {}", c.summary);
@@ -472,9 +540,10 @@ fn drape(
 
 /// Every block, draped on the slim man ([`man`]) as the editor drapes (put on open and buttoned
 /// after [`BUTTON_AFTER`]), closes every seam to within a centimetre and a half and its
-/// buttons' tacks to within two and a half, with no cloth in the body; its back hem rests
-/// within 4 cm of where it was drafted and its front points within 8. `MENSWEAR_ONLY` picks a
-/// block, `MENSWEAR_SECONDS` the time.
+/// buttons' tacks to within two and a half, with no cloth in the body; a waistcoat's back hem
+/// rests within 4 cm of where it was drafted and its front points within 8; trousers' waistband
+/// top and hems within 6 (a band cut to the measured trouser waist slides down the rigid body
+/// until the body is as wide as it). `MENSWEAR_ONLY` picks a block, `MENSWEAR_SECONDS` the time.
 #[test]
 fn every_block_drapes_on_the_slim_man() {
     let avatar = man();
@@ -485,15 +554,15 @@ fn every_block_drapes_on_the_slim_man() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(4.5);
-    for (kind, what) in BLOCKS {
-        if only.as_deref().is_some_and(|o| o != kind) {
+    for (block, v, what) in blocks() {
+        if only.as_deref().is_some_and(|o| o != block) {
             continue;
         }
         // `MENSWEAR_SPEC` replaces the spec (a diagnostic: the same block with a field changed).
         let v = std::env::var("MENSWEAR_SPEC")
             .ok()
             .and_then(|j| serde_json::from_str(&j).ok())
-            .unwrap_or_else(|| json!({"kind": kind}));
+            .unwrap_or(v);
         let mut t = build(&v, &avatar).template;
         // `MENSWEAR_SOFT` leaves the fronts uninterfaced (a diagnostic).
         if std::env::var_os("MENSWEAR_SOFT").is_some() {
@@ -522,31 +591,27 @@ fn every_block_drapes_on_the_slim_man() {
             .filter(|s| s.id.starts_with("tack:fasten"))
             .map(|s| s.max_gap(&state.x))
             .fold(0., f64::max);
-        // Where the back's hem rests against where it was drafted (25 cm over the crotch).
         let body = Body::measure(&avatar.0, &avatar.1).unwrap();
-        let back = garment
-            .panels
-            .iter()
-            .find(|p| p.id == "bodice-back")
-            .unwrap();
-        let hem = back
-            .triangles
-            .clone()
-            .flat_map(|f| garment.mesh.triangles[f].vertices)
-            .map(|i| state.x[i].y)
-            .fold(f64::INFINITY, f64::min);
-        let drafted = body.crotch_y + 0.25 * body.scale();
-        // And the fronts' points, drafted 6.5 cm lower.
+        let s_ = body.scale();
+        // The lowest point of a panel and of anything sewn under it (a turn-up band).
         let lowest = |id: &str| {
+            garment
+                .panels
+                .iter()
+                .filter(|p| p.id == id || p.id == format!("turn-up-{id}"))
+                .flat_map(|p| p.triangles.clone())
+                .flat_map(|f| garment.mesh.triangles[f].vertices)
+                .map(|i| state.x[i].y)
+                .fold(f64::INFINITY, f64::min)
+        };
+        let highest = |id: &str| {
             let p = garment.panels.iter().find(|p| p.id == id).unwrap();
             p.triangles
                 .clone()
                 .flat_map(|f| garment.mesh.triangles[f].vertices)
                 .map(|i| state.x[i].y)
-                .fold(f64::INFINITY, f64::min)
+                .fold(f64::NEG_INFINITY, f64::max)
         };
-        let points = [lowest("bodice-front-right"), lowest("bodice-front-left")];
-        let drafted_points = drafted - 0.065 * body.scale();
         if std::env::var_os("MENSWEAR_DEBUG").is_some() {
             for sm in &garment.seams {
                 eprintln!(
@@ -556,14 +621,41 @@ fn every_block_drapes_on_the_slim_man() {
                 );
             }
         }
+        // Where the garment rests against where it was drafted: a waistcoat's back hem (25 cm
+        // over the crotch) and front points (6.5 cm lower); trousers' waistband top (a body
+        // rise over the crotch) and hems (the ankles).
+        let (rests, limits): (Vec<(&str, f64)>, [f64; 2]) = if block == "waistcoat" {
+            let drafted = body.crotch_y + 0.25 * s_;
+            let drafted_points = drafted - 0.065 * s_;
+            (
+                vec![
+                    ("back hem", lowest("bodice-back") - drafted),
+                    ("right point", lowest("bodice-front-right") - drafted_points),
+                    ("left point", lowest("bodice-front-left") - drafted_points),
+                ],
+                [0.04, 0.08],
+            )
+        } else {
+            let band_top = body.crotch_y + 0.28 * s_;
+            let ankle = body.leg[2].y;
+            (
+                vec![
+                    ("waistband top", highest("waistband-front") - band_top),
+                    ("right hem", lowest("front-right") - ankle),
+                    ("left hem", lowest("front-left") - ankle),
+                ],
+                [0.06, 0.06],
+            )
+        };
         eprintln!(
-            "{what}: after {:.1} s its back hem rests {:+.1} cm and its front points {:+.1}/{:+.1} cm \
-             from where they were drafted, widest seam gap {:.1} mm ({worst}), the buttons' tacks \
-             {:.1} mm at most",
+            "{what}: after {:.1} s it rests {} from where it was drafted, widest seam gap \
+             {:.1} mm ({worst}), the buttons' tacks {:.1} mm at most",
             state.time,
-            (hem - drafted) * 100.,
-            (points[0] - drafted_points) * 100.,
-            (points[1] - drafted_points) * 100.,
+            rests
+                .iter()
+                .map(|(n, d)| format!("{n} {:+.1} cm", d * 100.))
+                .collect::<Vec<_>>()
+                .join(", "),
             gap * 1000.,
             buttons * 1000.
         );
@@ -595,16 +687,12 @@ fn every_block_drapes_on_the_slim_man() {
             "{what}: a button's tack is {:.1} mm open",
             buttons * 1000.
         );
-        assert!(
-            (hem - drafted).abs() < 0.04,
-            "{what}: the back hem rests {:.1} cm from where it was drafted",
-            (hem - drafted) * 100.
-        );
-        for p in points {
+        for (i, (name, d)) in rests.iter().enumerate() {
+            let limit = limits[usize::from(i > 0)];
             assert!(
-                (p - drafted_points).abs() < 0.08,
-                "{what}: a front's point rests {:.1} cm from where it was drafted",
-                (p - drafted_points) * 100.
+                d.abs() < limit,
+                "{what}: the {name} rests {:.1} cm from where it was drafted",
+                d * 100.
             );
         }
     }
@@ -625,12 +713,13 @@ fn write_every_block() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(4.5);
-    for (kind, what) in BLOCKS {
-        if only.as_deref().is_some_and(|o| o != kind) {
+    for (block, mut v, what) in blocks() {
+        if only.as_deref().is_some_and(|o| o != block) {
             continue;
         }
-        let slug = kind.replace('_', "-");
-        let c = build(&json!({"kind": kind, "color_rgb": [40, 50, 90]}), &avatar);
+        let slug = block.replace('_', "-");
+        v["color_rgb"] = json!([40, 50, 90]);
+        let c = build(&v, &avatar);
         let svg = fashioncraft::garment::export::pattern_svg(&c.template);
         std::fs::File::create(dir.join(format!("{slug}.svg")))
             .unwrap()

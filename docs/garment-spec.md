@@ -1500,6 +1500,70 @@ buttons close. The skin-friction half of the owner's soft-mannequin branch (meas
 textile-on-skin coefficients, off by default there) would bring that to the editor; the tissue
 half would not move this garment, which presses the body with nothing but its own weight.
 
+## Menswear: the classic trousers (27 December 2026)
+
+**The classic trousers** (`kind: suit_trousers`, `slacks`; `pleated_trousers`; or `kind:
+trousers` with `trousers: classic` or `pleated`; `lower.rs`, `classic_legs`) are re-expressed from
+Aldrich's classic trouser block, Jungclaus's pants and Poulin's trouser formula read together,
+drafted from the avatar's own measurements with nothing of the books copied:
+
+- Aldrich drafts from the seat, the trouser waist (4 cm under the natural waist), the body rise,
+  the inside leg and a bottom width, on a crease line: the front a quarter of the seat wide with a
+  fork a sixteenth of the seat past its fork line, the back fork half as far again, the back two
+  centimetres wider than the front at knee and hem and 1.5 cm wider still at the knee, the back
+  waist raised and darted, a crutch-ease wedge opened at the back fork, the waistband a separate
+  strip; Jungclaus builds on the break line (the crease) with the crotch line a quarter of the hip
+  plus a pleat's depth from the side, a slanting seat seam, two back darts, and transfers the
+  front's seam lengths to the back so the inseams and outseams match; Poulin's formula sets the
+  forepart a quarter of the waist across the top and a quarter of the seat across the crotch,
+  half the bottom at the hem, a waistband, a small front pleat for normal waists and the trouser
+  cut on the centre line so the legs can be widened or narrowed evenly.
+- Here the waistband tops a body rise of 28 cm (scaled) over the crotch and the trouser waist is
+  measured on the body there (the band cut to it exactly, 4 cm deep); the seat is the fullest hip;
+  the crotch line lies a centimetre under the crotch, the knee line half the inside leg and 5 cm
+  under it, the hem at the ankle (or `length`: knee, midi, mini for shorts). The front fork runs a
+  sixteenth of the seat past its fork line, the back's half as far again; the front is a quarter
+  of the seat wide, the back two centimetres wider; each hem is 0.45 of the seat round (the books'
+  22.6 cm half width on a 102 seat, 20 in on 40, 46 cm on 102), the back's two centimetres wider
+  than the front's each side, the knees 1.5 cm wider still; the crease halves each panel at the
+  crotch line and the hem and is drawn front (from the hip, or the waist when pleated) and back
+  (from the crotch). The front's centre slants a centimetre at the waist; the back's waist is
+  raised 3.5 cm at the seat seam (Aldrich's raise and crutch wedge together) and taken in by a
+  2.5 cm dart 12 cm long; the back's hip, waist and fork heights are set so every outseam and
+  inseam measures the same on both panels (Jungclaus's transfer), so the seams are sewn without
+  ease. The fly is the fronts' centre seam above the fork curve, zipped, its J topstitched on the
+  left front; slanted side pocket mouths run from 5 cm in on the waist to the side seam 18 cm
+  under it; a 14 cm jetted pocket mouth crosses each back dart 7 cm under the waist. `pleated`
+  adds two pleats (3 and 2 cm) to each front, drawn at the waist and eased into the front band,
+  which is cut to the trouser waist; `cuffs: turn_up` cuts the hems' last 4 cm as turn-up bands
+  of their own in the legs' surface, their ends sewn front to back (a band laid over the leg
+  outside it snapped into a ring round the shin at the start and held the hem 8 cm up, the leg
+  ruched above it), left out of shorts.
+- Not built: the fly facing and shield, pocket bags and facings, the waistband's closure and
+  belt loops, the back's second dart, dress provision, the hem's 1 cm back curve; pleats are
+  eased fullness, not folds, and a turn-up is one layer, not a fold.
+
+![The suit trousers draped on the slim man, from his left front
+](images/menswear/suit-trousers-on-the-man-three_quarter_left.png)
+
+**Measured** (`tests/garment_spec_menswear.rs`): both trouser blocks compile on the muscular man
+and the mannequin into four leg panels and a two-piece waistband (the pleated ones with four
+turn-up bands), with back darts and a zipped fly and no buttons, sewn without ease but for the
+pleated fronts' band, starting clear, and draft on the slim, muscular and heavy men (the heavy
+man's 130 cm trouser waist is his seat). Draped on the slim man the suit trousers settle in 2.7 s
+with every seam closed to 6 mm, the waistband 2.4 cm and the hems 2.2 cm under where they were
+drafted (cut to the measured trouser waist, the band slides down the rigid body until it is as
+wide as the band; with 2 cm of ease it slid 5 cm). The pleated trousers with turn-ups settle in 3.2 s with every seam closed to 5 mm, the
+waistband 4.1 cm and the hems 3.5 cm under where they were drafted, the legs hanging straight
+with a soft break over the turn-ups.
+
+What it took. The turn-ups were first bands laid over the legs outside the hems, as a sleeve's
+cuff is: the start snapped each into a ring round the shin and held the hem 8 cm up, the leg
+ruched above it (the owner's picture), while the same pleated trousers without them hung 3 cm
+under drafted; cut in the leg's surface instead they hang. A waistband with 2 cm of ease slid
+5 cm down the slim man before his seat stopped it; cut to the trouser waist exactly it rests
+2.4 cm down, and the pleated one, its fronts gathered onto it, 4.1.
+
 ## Underwear and swimwear
 
 `kind: underwear` (or one of its words, see the style table above) builds boxer briefs, briefs,
