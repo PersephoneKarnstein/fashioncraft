@@ -1337,6 +1337,16 @@ pub struct Body {
 }
 
 impl Body {
+    /// This body with its arms where `arms` (each shoulder and elbow) and `wrists` are: the
+    /// measurements of the body at rest, for a garment placed round it in another pose.
+    pub fn with_arms(&self, arms: [[DVec3; 2]; 2], wrists: [DVec3; 2]) -> Self {
+        Self {
+            arms,
+            wrists,
+            ..self.clone()
+        }
+    }
+
     /// Measures `surface` with its joints, as the avatar editor does.
     pub fn measure(
         surface: &SurfaceMesh,
@@ -1714,6 +1724,17 @@ pub struct Compiled {
 
 /// How far above the wrist joint a full-length sleeve (with its cuff) ends, metres.
 pub const WRIST_GAP: f64 = 0.02;
+/// How far out from the sides the avatar holds its upper arms while a garment that needs the
+/// armpit open is placed and sewn (see `crate::dressing`), degrees.
+pub const DRESSING_ARMS_DEGREES: f64 = 60.;
+
+/// How far out the avatar's upper arms are raised while `spec` is put on, when its pieces
+/// need the room: a suit jacket's two-piece sleeves, whose under sleeve starts between the
+/// arm and the torso. `None` for a garment that starts on the body as it stands.
+pub fn dressing_degrees(spec: &GarmentSpec) -> Option<f64> {
+    (spec.kind == Kind::Jacket && spec.sleeve_style == Some(SleeveStyle::TwoPiece))
+        .then_some(DRESSING_ARMS_DEGREES)
+}
 /// Grid step of the shell's points a set-in sleeve is started clear of, metres: finer than
 /// [`presets::SLEEVE_CLOTH_CLEARANCE_M`], so no triangle of the shell passes between them.
 const SLEEVE_CLOTH_STEP: f64 = 0.006;

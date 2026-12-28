@@ -1645,21 +1645,25 @@ Professional Way*), on the engine's tailored jacket, with nothing of the books c
   three buttons, and his sleeve on the chest scale with the under sleeve 2.5 in narrower.
 - Here the tailored jacket stands (the shell with 14 cm of ease, lapels rolled from the top
   button, the upper collar, buttons, welt pockets) and the suit adds its length, the hem 5 cm
-  under the crotch (the books' 76 to 81 cm from the nape). **The two-piece sleeve is drafted
-  but not sewn yet** (`two_piece_sleeves`, unwired; `sleeve_style: two_piece` says so in a
-  note and cuts set-in sleeves): the engine's long set-in sleeve cut at a fore seam a fifth of
-  the width from the underarm line and a hind seam 15 % short of it, the top sleeve two thirds
-  of the round, the under sleeve's fore side carried across the underarm line by the cone's
-  development so it has no seam there, each armhole sewn to the top sleeve's half of the head
-  and the under sleeve's part below it in one chain, three buttons at each hind seam's hem. No
-  start was found for the under sleeve: the one-piece sleeve starts on a cylinder lifted off the
-  arm's axis that wraps 330° and leaves the underside open, which is where the arm meets the
-  torso. On that cylinder's underside the under sleeve started inside the arm; on its own
-  cylinder round the arm's axis it started in the armpit; started further down the arm until it
-  cleared (10 to 25 cm), its hind seam exact and its fore seam the open wrap's 19 cm away, every
-  seam but the fore seams closed in the drape, yet its cap seams dragged the armholes outward
-  along the arms and the jacket climbed 20 cm up the chest. The sleeve placement would need to
-  take two pieces (or the gentler shell start).
+  under the crotch (the books' 76 to 81 cm from the nape), and **the two-piece sleeve**
+  (`two_piece_sleeves`): the engine's long set-in sleeve cut at a fore seam a fifth of the
+  width from the underarm line and a hind seam 15 % short of it, the top sleeve two thirds of
+  the round, the under sleeve's fore side carried across the underarm line by the cone's
+  development so it has no seam there, the left sleeve's pieces the right's mirrored (cut the
+  same way round on both arms, the two sleeves twisted the jacket the same way), each armhole
+  sewn to the top sleeve's half of the head and the under sleeve's part below it in one chain,
+  three buttons at each hind seam's hem. Both pieces start on one closed tube round the arm
+  (`presets::sleeves_on_arm_closed`: the top piece's centre over the arm, the under piece's
+  under it, the tube's radius the two widths over 2π grown until both clear the body and the
+  shell, its head levelled with the bodice's shoulder tip, the slack of a grown tube split
+  between the two seams). A closed tube round the arm root reaches into the armpit, where a
+  hanging arm leaves no room (on the set-in sleeve's lifted, open tube the under sleeve started
+  inside the arm; on its own tube round the arm, in the armpit; started further down the arm
+  until clear, its cap seams dragged the armholes out along the arms): **the suit jacket is
+  put on with the arms raised** (`crate::dressing`, `garment_spec::dressing_degrees`: the
+  upper arms turned to 60° out by the rig's bone angle, the garment measured on the body at
+  rest and placed round it raised, the arms brought down over 1.6 s by the animation recorder
+  with every seam that starts open pulling with at most 6 N until it shuts, `docs/sewing.md`).
 - **The side body is not sewn yet.** The books' side body spans a fifth of the chest at the
   armhole, between the back width and the forepart's seam. The shell draws its shoulder at its
   flat width, so its armhole is a 7 cm slant of pattern width from the shoulder tip to the side:
@@ -1669,22 +1673,25 @@ Professional Way*), on the engine's tailored jacket, with nothing of the books c
   seam and the wrap search are written and kept, unwired). It needs the shell's scye reworked,
   a front pitch an eighth of the chest forward of the side, which is engine work on the top block
   every sleeved garment shares; the centre back seam waits on the same pass.
-- Not built: the two-piece sleeve and the side body (above), the centre back seam, the front
-  dart, the breast welt and the hip pockets' flaps, the sleeve's elbow curve and vents, the
-  lining and facings, a shoulder pad. What `kind: suit_jacket` builds today is the tailored
-  jacket cut to a suit's length.
+- Not built: the side body (above), the centre back seam, the front dart, the breast welt
+  and the hip pockets' flaps, the sleeve's elbow curve and vents, the lining and facings, a
+  shoulder pad.
 
 ![The suit jacket draped on the slim man, from his left front
 ](images/menswear/suit-jacket-on-the-man-three_quarter_left.png)
 
-- Measured (27 December 2026, `tests/garment_spec_menswear.rs`, the slim man, 4.5 s on the
-  CPU): with his upper arms 15° out the jacket rests where it was drafted (the back hem 0.4 cm,
-  the fronts 0.2 and 0.1 cm from it), every seam within 3.2 mm and the buttons' tacks within
-  0.5 mm. With the arms 30° out, as the waistcoat's man holds them, the set-in sleeves carry
-  the same jacket 10 cm up the body in 4.5 s and 14 cm in 9 s, still climbing at 1 to 2 cm/s
-  for the first 6 s, in cotton as in wool, with every seam closed: a jacket rides up when the
-  arms are raised, and the test's man hangs a sleeved jacket's arms 15° out
-  (`JACKET_ARMS_OUT_DEGREES`). The shirt rests at either angle.
+- Measured (28 December 2026, `tests/garment_spec_menswear.rs`, the slim man, 4.5 s on the
+  CPU, put on with the arms raised): the jacket rests within 2.5 cm (back hem), 3.9 and 6.1 cm
+  (fronts) of where it was drafted, every seam within 2.8 mm and the buttons' tacks within
+  5.6 mm, the sleeves on the arms and the fronts hanging straight; a horizontal fold at the
+  midriff remains, the mark of the shell's snap in the first tenth of a second (the quiet
+  sewing of `docs/sewing.md` removes it on a garment put on as it stands, but does not
+  combine with the arms coming down). Held up until the seams were shut, the sleeves carried
+  the body 10 to 20 cm up the torso; sewn quietly with the arms up and then let go, it jumped
+  there; the dressing lowers the arms from the first tenth of a second with every open seam's
+  pull capped at 6 N. On the set-in jacket the same man's arms 30° out (47° by bone angle)
+  carried the jacket 10 cm up the body in 4.5 s and 14 in 9; at the test's 15° (32° by bone
+  angle) a set-in jacket rests where drafted.
 
 ## Underwear and swimwear
 
@@ -1883,12 +1890,14 @@ followed by unified 9-zone contact-pressure checks in `check_garment` (`src/agen
 - **3D-only OGC separation (`separate_for_ogc`):** when a 2D edit or placement creates an initial
   collision, separates only the 3D starting positions of the edited piece and its directly sewn
   child bands/cuffs, never altering 2D material rest geometry.
-- **Implicit seam stiffness ramp:** `open_seam_mask` skips pre-layered tailored lapel coats
-  (`lapel-*-roll`, which settle at `1.00×` from `t = 0`), excludes vertex tacks (`tack:*`) and rolled
-  fold seams (`*-roll`), and ramps only non-excluded open seams wider than 5 cm across three stages
-  (`0.25 -> 0.60 -> 1.00`, restored to `1.00` before rest evaluation) without post-Newton position
-  projections. `VbdSolver::set_garment` synchronizes internal stitch stiffnesses alongside
-  `self.garment.seams` across ramp transitions.
+- **Implicit seam stiffness ramp (superseded):** `open_seam_mask` skipped pre-layered tailored
+  lapel coats (`lapel-*-roll`), excluded vertex tacks (`tack:*`) and rolled fold seams (`*-roll`),
+  and ramped only non-excluded open seams wider than 5 cm across three stages
+  (`0.25 -> 0.60 -> 1.00`). Measured on the suit jacket (28 December 2026, `docs/sewing.md`) the
+  stages left the start's snap untouched, and the quiet sewing of `src/sewing.rs` replaced the
+  ramp wherever a garment is put on: the same exclusions, the open seams rising from a
+  hundred-thousandth of their stiffness over 0.3 s with gravity, and no speed kept meanwhile. `VbdSolver::set_garment` synchronizes the stitch stiffnesses as before, without
+  post-Newton position projections.
 - **9-zone `BodyComfort` in `check_garment`:** `evaluate_static` runs inside `check_garment` when
   an avatar and simulated state are present, returning per-zone metrics in `report["comfort"]` and
   flagging hotspots over `1.05×` their zone threshold (`SHOW_RATIO`) in `problems`.

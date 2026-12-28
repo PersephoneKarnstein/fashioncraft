@@ -11,11 +11,13 @@ use fashioncraft::{
     avatar_maker::{MacroBody, MacroTargets},
     avatar_rig::{Pose, Rig},
     avatar_shape::{BodyMeasurements, measure, reshape},
+    dressing::{self, Dressed, Dressing},
     garment::{
         CompiledGarment, GarmentTemplate, arrangement::load_sidecar, seam::audit, trims::TrimKind,
     },
-    garment_spec::{self, Body, GarmentSpec},
+    garment_spec::{Body, GarmentSpec},
     model::State,
+    sewing::Sewing,
     vbd::{VbdSettings, VbdSolver},
 };
 use glam::DVec3;
@@ -165,10 +167,18 @@ fn spec(v: Value) -> GarmentSpec {
     serde_json::from_value(v).unwrap()
 }
 
-fn build(v: &Value, avatar: &Avatar) -> garment_spec::Compiled {
-    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
-    garment_spec::compile(&spec(v.clone()), &body, Some(&avatar.0.vertices))
-        .unwrap_or_else(|e| panic!("{v}: {e}"))
+/// The block `v` compiled for `avatar` as it stands, with how it is put on: a suit jacket
+/// with the arms raised, the rest on the body as it is.
+fn build(v: &Value, avatar: &Avatar) -> Dressed {
+    let rig = Rig::new(&avatar.1, &avatar.0).ok();
+    dressing::compile(
+        &spec(v.clone()),
+        &avatar.0,
+        &avatar.1,
+        rig.as_ref(),
+        &Pose::default(),
+    )
+    .unwrap_or_else(|e| panic!("{v}: {e}"))
 }
 
 /// The seams a block eases on purpose: the pleated trousers' fronts into their waistband.
@@ -186,8 +196,8 @@ fn eased_seams(block: &str) -> &'static [&'static str] {
             "cuff-left-attach",
             "collar-stand-attach",
         ],
-        // Set-in sleeves are eased into the armholes; the upper collar onto the neck as the
-        // tailored coats' is.
+        // A two-piece sleeve's head is eased into the armhole; the upper collar onto the neck
+        // as the tailored coats' is.
         "suit_jacket" => &[
             "sleeve-right-front",
             "sleeve-right-back",
@@ -330,10 +340,10 @@ fn expected_pieces(name: &str) -> Vec<&'static str> {
             "lapel-right",
             "lapel-left",
             "collar-upper",
-            "sleeve-right",
-            "sleeve-left",
-            "welt-right",
-            "welt-left",
+            "sleeve-top-right",
+            "sleeve-top-left",
+            "sleeve-under-right",
+            "sleeve-under-left",
         ],
         "shirt" => vec![
             "bodice-front-right",
@@ -373,7 +383,8 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
     ] {
         for (block, v, label) in blocks() {
             let what = format!("{label} on the {name}");
-            let c = build(&v, &avatar);
+            let dressed = build(&v, &avatar);
+            let c = &dressed.built;
             let t = &c.template;
             let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
             for id in expected_pieces(block) {
@@ -400,12 +411,16 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                 assert!((4..=6).contains(&buttons), "{what}: {buttons} buttons");
                 assert!(c.summary.contains("waistcoat"), "{what}: {}", c.summary);
             } else if block == "suit_jacket" {
-                assert!(buttons >= 2, "{what}: {buttons} buttons");
+                // Two down the front and three at each sleeve's hem.
+                assert!(buttons >= 8, "{what}: {buttons} buttons");
                 assert!(
-                    c.summary.contains("single-breasted")
-                        && c.notes.iter().any(|n| n.contains("two-piece sleeve")),
+                    c.summary.contains("two-piece sleeves"),
                     "{what}: {}",
                     c.summary
+                );
+                assert!(
+                    dressed.dressing.is_some(),
+                    "{what}: put on with the arms raised"
                 );
             } else if block == "shirt" {
                 assert!(buttons >= 6, "{what}: {buttons} buttons");
@@ -433,6 +448,27 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             }
             sewn_cleanly(t, &what, eased_seams(block));
             if std::env::var_os("MENSWEAR_DEBUG").is_some() && block == "suit_jacket" {
+                for id in [
+                    "bodice-front-right",
+                    "bodice-back",
+                    "sleeve-top-right",
+                    "sleeve-under-right",
+                ] {
+                    if let Some(poly) = t
+                        .panels
+                        .iter()
+                        .find(|p| p.id == id)
+                        .and_then(|p| p.polygon.as_ref())
+                    {
+                        let edges: Vec<String> = poly
+                            .points
+                            .iter()
+                            .zip(&poly.edges)
+                            .map(|(q, e)| format!("{e} ({:.0},{:.0})", q.x * 100., q.y * 100.))
+                            .collect();
+                        eprintln!("  {what}: {id}: {}", edges.join(" > "));
+                    }
+                }
                 // Where each two-piece sleeve seam's ends start in the world.
                 let world = |id: &str, edge: &str| -> Option<(DVec3, DVec3)> {
                     let p = t.panels.iter().find(|p| p.id == id)?;
@@ -463,7 +499,8 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                     }
                 }
             }
-            starts_clear(t, &avatar.0, &what);
+            // A dressed garment starts round the body with its arms raised.
+            starts_clear(t, &dressed.start, &what);
             if std::env::var_os("MENSWEAR_DEBUG").is_some() {
                 eprintln!("{what}: {}", c.summary);
                 let body = Body::measure(&avatar.0, &avatar.1).unwrap();
@@ -518,9 +555,10 @@ fn every_block_drafts_on_three_men() {
     ] {
         for (block, v, label) in blocks() {
             let what = format!("{label} on the {name}");
-            let c = build(&v, &avatar);
+            let dressed = build(&v, &avatar);
+            let c = &dressed.built;
             sewn_cleanly(&c.template, &what, eased_seams(block));
-            starts_clear(&c.template, &avatar.0, &what);
+            starts_clear(&c.template, &dressed.start, &what);
             if std::env::var_os("MENSWEAR_DEBUG").is_some() {
                 eprintln!("{what}: {}", c.summary);
             }
@@ -552,18 +590,123 @@ fn man(block: &str) -> Avatar {
 /// shirt's long fronts ride it out as a jacket's do and are buttoned from the start (opened
 /// first, they drifted apart and the buttons dragged them across the chest).
 fn open_first(block: &str) -> bool {
+    // The suit jacket is dressed buttoned: open, its fronts swung round the body as the arms
+    // came down and the jacket slid off a shoulder.
     block == "waistcoat"
 }
 
+/// Where each piece's lowest point is and how fast its fastest vertex moves, and at the
+/// start how far open every seam is (`MENSWEAR_TRACE`).
+fn trace(garment: &CompiledGarment, what: &str, state: &State) {
+    if state.time == 0. {
+        for sm in &garment.seams {
+            eprintln!(
+                "  {what}: {} starts {:.0} mm open",
+                sm.id,
+                sm.max_gap(&state.x) * 1000.
+            );
+            // Each end of the seam: where its two sides are (`MENSWEAR_DEBUG`), to see that
+            // the ends pair up and not end for end.
+            if std::env::var_os("MENSWEAR_DEBUG").is_some()
+                && (sm.id.starts_with("sleeve-") || sm.id.starts_with("side-"))
+            {
+                let n = sm.probes.len();
+                for (end, probe) in sm
+                    .probes
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| i % 3 == 0 || *i == n - 1)
+                    .map(|(i, p)| (format!("{i}/{n}"), Some(p)))
+                {
+                    let Some(probe) = probe else { continue };
+                    let (mut a, mut b) = (DVec3::ZERO, DVec3::ZERO);
+                    for &(v, w) in &probe.terms {
+                        if w > 0. {
+                            a += state.x[v] * w;
+                        } else {
+                            b -= state.x[v] * w;
+                        }
+                    }
+                    eprintln!(
+                        "    {end}: a at x {:.0} y {:.0} z {:.0}, b at x {:.0} y {:.0} z {:.0} cm",
+                        a.x * 100.,
+                        a.y * 100.,
+                        a.z * 100.,
+                        b.x * 100.,
+                        b.y * 100.,
+                        b.z * 100.
+                    );
+                }
+            }
+        }
+    }
+    let mut line = Vec::new();
+    for p in &garment.panels {
+        let (lo, hi, fast, xl, xr) = p
+            .triangles
+            .clone()
+            .flat_map(|f| garment.mesh.triangles[f].vertices)
+            .fold(
+                (
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    0f64,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                ),
+                |(lo, hi, fast, xl, xr), i| {
+                    (
+                        lo.min(state.x[i].y),
+                        hi.max(state.x[i].y),
+                        fast.max(state.v[i].length()),
+                        xl.min(state.x[i].x),
+                        xr.max(state.x[i].x),
+                    )
+                },
+            );
+        line.push(format!(
+            "{} y {:.0}..{:.0} cm x {:.0}..{:.0} cm v {:.1} m/s",
+            p.id,
+            lo * 100.,
+            hi * 100.,
+            xl * 100.,
+            xr * 100.,
+            fast
+        ));
+    }
+    let (gap, worst) = garment
+        .seams
+        .iter()
+        .filter(|s| !s.id.starts_with("tack:"))
+        .map(|s| (s.max_gap(&state.x), s.id.as_str()))
+        .fold((0., ""), |m, c| if c.0 > m.0 { c } else { m });
+    eprintln!(
+        "  {what} at {:.2} s: widest seam {:.0} mm ({worst}); {}",
+        state.time,
+        gap * 1000.,
+        line.join("; ")
+    );
+}
+
+/// `t` draped on `avatar` for `seconds`: put on with the body moving as `dressing` says (the
+/// arms raised, then lowered) when it has one, open and buttoned after [`BUTTON_AFTER`] when
+/// `open_first`, then until it settles.
 fn drape(
     t: &GarmentTemplate,
     avatar: &Avatar,
     seconds: f64,
     what: &str,
     open_first: bool,
+    dressing: Option<&Dressing>,
 ) -> (Arc<CompiledGarment>, State) {
     let garment = Arc::new(t.compile().unwrap());
-    let surface = Arc::new(avatar.0.clone());
+    let trace_on = std::env::var_os("MENSWEAR_TRACE").is_some();
+    // `MENSWEAR_TRACE_STEP` is the trace's interval, seconds (0.1).
+    let trace_step: f64 = std::env::var("MENSWEAR_TRACE_STEP")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.1);
+    let mut next_trace = 0.;
     // The same garment with its fastening tacks left out, for the first two seconds.
     let mut open = t.clone();
     open.tacks.retain(|k| {
@@ -579,7 +722,57 @@ fn drape(
         garment.mesh.triangles.len(),
         "{what}: one mesh"
     );
-    let mut state = garment.initial_state.clone();
+    // The dressing first, the garment open when it is buttoned later: the body ends where
+    // the avatar stands.
+    let (surface, dressed_state) = match dressing {
+        Some(dressing) => {
+            let rig = Rig::new(&avatar.1, &avatar.0).unwrap();
+            let settings = VbdSettings {
+                dt: 1. / 120.,
+                iterations: 24,
+                ..Default::default()
+            };
+            if trace_on {
+                trace(&garment, what, &garment.initial_state);
+            }
+            let (state, body) = dressing::run(
+                t,
+                if fastened {
+                    open.clone()
+                } else {
+                    garment.clone()
+                },
+                rig,
+                &avatar.0,
+                dressing,
+                garment.initial_state.clone(),
+                &settings,
+                |state| {
+                    if trace_on && state.time >= next_trace {
+                        next_trace += trace_step;
+                        trace(&garment, what, state);
+                    }
+                    // `MENSWEAR_SECONDS` shorter than the dressing stops in it (pictures of it).
+                    state.time < seconds
+                },
+            )
+            .unwrap_or_else(|e| panic!("{what}: dressing: {}", whose(&garment, &e)));
+            eprintln!(
+                "{what}: dressed in {:.1} s, the widest seam {:.1} mm open",
+                state.time,
+                garment
+                    .seams
+                    .iter()
+                    .filter(|s| !s.id.starts_with("tack:fasten"))
+                    .map(|s| s.max_gap(&state.x))
+                    .fold(0., f64::max)
+                    * 1000.
+            );
+            (Arc::new(body), Some(state))
+        }
+        None => (Arc::new(avatar.0.clone()), None),
+    };
+    let mut state = dressed_state.unwrap_or_else(|| garment.initial_state.clone());
     let mut solver = VbdSolver::new(
         if fastened {
             open.clone()
@@ -602,55 +795,38 @@ fn drape(
         ..Default::default()
     };
     let mut steps = 0;
-    let trace = std::env::var_os("MENSWEAR_TRACE").is_some();
-    let mut next_trace = 0.;
+    // Put on as it stands, the garment's open seams are sewn quietly first (`sewing`).
+    let mut sewing = if dressing.is_none() {
+        Sewing::start(
+            if fastened {
+                open.clone()
+            } else {
+                garment.clone()
+            },
+            &state.x,
+            state.time,
+        )
+    } else {
+        None
+    };
     while state.time < seconds {
         if !buttoned && state.time >= BUTTON_AFTER {
             solver = VbdSolver::new(garment.clone(), Some(&surface), &state)
                 .unwrap_or_else(|e| panic!("{what}: buttoning: {}", whose(&garment, &e)));
             buttoned = true;
         }
-        if trace && state.time >= next_trace {
-            if next_trace == 0. {
-                for sm in &garment.seams {
-                    eprintln!(
-                        "  {what}: {} starts {:.0} mm open",
-                        sm.id,
-                        sm.max_gap(&state.x) * 1000.
-                    );
-                }
-            }
-            next_trace += 0.1;
-            // Where each piece's lowest point is and how fast the fastest vertex moves.
-            let mut line = Vec::new();
-            for p in &garment.panels {
-                let (lo, fast, xl, xr) = p
-                    .triangles
-                    .clone()
-                    .flat_map(|f| garment.mesh.triangles[f].vertices)
-                    .fold(
-                        (f64::INFINITY, 0f64, f64::INFINITY, f64::NEG_INFINITY),
-                        |(lo, fast, xl, xr), i| {
-                            (
-                                lo.min(state.x[i].y),
-                                fast.max(state.v[i].length()),
-                                xl.min(state.x[i].x),
-                                xr.max(state.x[i].x),
-                            )
-                        },
-                    );
-                line.push(format!(
-                    "{} low {:.0} cm x {:.0}..{:.0} cm v {:.1} m/s",
-                    p.id,
-                    lo * 100.,
-                    xl * 100.,
-                    xr * 100.,
-                    fast
-                ));
-            }
-            eprintln!("  {what} at {:.2} s: {}", state.time, line.join("; "));
+        if trace_on && state.time >= next_trace {
+            next_trace += trace_step;
+            trace(&garment, what, &state);
         }
-        solver.step(&mut state, &settings, None).unwrap();
+        match sewing.as_mut() {
+            Some(s) if !s.done(state.time, &state.x) => {
+                s.step(&mut solver, &mut state, &settings).unwrap();
+            }
+            _ => {
+                solver.step(&mut state, &settings, None).unwrap();
+            }
+        }
         steps += 1;
         // Settled: not before it hangs, nor in the half second after its buttons close
         // (`MENSWEAR_NO_SETTLE` runs the whole time asked).
@@ -698,7 +874,8 @@ fn every_block_drapes_on_the_slim_man() {
             .ok()
             .and_then(|j| serde_json::from_str(&j).ok())
             .unwrap_or(v);
-        let mut t = build(&v, &avatar).template;
+        let dressed = build(&v, &avatar);
+        let mut t = dressed.built.template.clone();
         // `MENSWEAR_SOFT` leaves the fronts uninterfaced (a diagnostic).
         if std::env::var_os("MENSWEAR_SOFT").is_some() {
             t.strengthened_panels.clear();
@@ -711,7 +888,14 @@ fn every_block_drapes_on_the_slim_man() {
                 eprintln!("  {what}: {} at {:?}", p.id, p.placement.translation);
             }
         }
-        let (garment, state) = drape(&t, &avatar, seconds, what, open_first(block));
+        let (garment, state) = drape(
+            &t,
+            &avatar,
+            seconds,
+            what,
+            open_first(block),
+            dressed.dressing.as_ref(),
+        );
         // The seams, and the buttons' tacks apart: fastened after the garment hangs, they
         // close to within a couple of centimetres over the chest.
         let (gap, worst) = garment
@@ -881,17 +1065,35 @@ fn write_every_block() {
             .and_then(|j| serde_json::from_str(&j).ok())
             .unwrap_or(v);
         v["color_rgb"] = json!([40, 50, 90]);
-        let c = build(&v, &avatar);
+        let dressed = build(&v, &avatar);
+        let c = &dressed.built;
         let svg = fashioncraft::garment::export::pattern_svg(&c.template);
         std::fs::File::create(dir.join(format!("{slug}.svg")))
             .unwrap()
             .write_all(svg.as_bytes())
             .unwrap();
-        let (garment, state) = drape(&c.template, &avatar, seconds, what, open_first(block));
+        let (garment, state) = drape(
+            &c.template,
+            &avatar,
+            seconds,
+            what,
+            open_first(block),
+            dressed.dressing.as_ref(),
+        );
         let mut tris = Vec::new();
-        for tri in &avatar.0.triangles {
+        // A picture taken while the body is still raised for the dressing draws it raised.
+        let body = if dressed
+            .dressing
+            .as_ref()
+            .is_some_and(|d| seconds < d.duration())
+        {
+            &dressed.start
+        } else {
+            &avatar.0
+        };
+        for tri in &body.triangles {
             tris.push(raster::Tri {
-                p: tri.map(|i| avatar.0.vertices[i]),
+                p: tri.map(|i| body.vertices[i]),
                 rgb: [214, 208, 204],
             });
         }

@@ -1081,43 +1081,49 @@ pub(super) fn finish_upper(
                     0.
                 };
                 if o.sleeve_style == SleeveStyle::TwoPiece {
-                    d.notes.push(
-                        "The suit's two-piece sleeve and side body are drafted but not sewn yet \
-                         (their start on the arm is engine work, see the doc): set-in sleeves \
-                         cut instead"
-                            .into(),
-                    );
-                }
-                let (length, hem, depth) = add_sleeves(
-                    d,
-                    top,
-                    body,
-                    b,
-                    width,
-                    vertices,
-                    cuff.unwrap_or(0.),
-                    least,
-                    BAND_GAP,
-                )?;
-                if cuff.is_some() {
-                    for id in ["sleeve-right", "sleeve-left"] {
-                        let x = width / 2.;
-                        cuff_on(
-                            d,
-                            id,
-                            (
-                                DVec2::new(x + hem / 2., length),
-                                DVec2::new(x - hem / 2., length),
-                            ),
-                            depth,
-                            cuff_ratio,
+                    two_piece_sleeves(d, top, body, b, width, vertices)?;
+                    if cuff.is_some() {
+                        d.notes.push(
+                            "A two-piece sleeve ends in a plain hem with its buttons: cuffs was \
+                             left out"
+                                .into(),
                         );
                     }
+                    d.built.push(
+                        "two-piece sleeves to the wrist, three buttons at each hind seam".into(),
+                    );
+                } else {
+                    let (length, hem, depth) = add_sleeves(
+                        d,
+                        top,
+                        body,
+                        b,
+                        width,
+                        vertices,
+                        cuff.unwrap_or(0.),
+                        least,
+                        BAND_GAP,
+                    )?;
+                    if cuff.is_some() {
+                        for id in ["sleeve-right", "sleeve-left"] {
+                            let x = width / 2.;
+                            cuff_on(
+                                d,
+                                id,
+                                (
+                                    DVec2::new(x + hem / 2., length),
+                                    DVec2::new(x - hem / 2., length),
+                                ),
+                                depth,
+                                cuff_ratio,
+                            );
+                        }
+                    }
+                    d.built.push(format!(
+                        "set-in sleeves {}",
+                        if long { "to the wrist" } else { "short" }
+                    ));
                 }
-                d.built.push(format!(
-                    "set-in sleeves {}",
-                    if long { "to the wrist" } else { "short" }
-                ));
             }
             Some(rag) => {
                 raglan_sleeves(d, body, rag, long, cuff.map(|c| (c, cuff_ratio)), vertices)?;
@@ -1134,7 +1140,7 @@ pub(super) fn finish_upper(
             }
         }
     }
-    if cuff.is_some() && sleeves.is_some() {
+    if cuff.is_some() && sleeves.is_some() && o.sleeve_style != SleeveStyle::TwoPiece {
         d.built.push("ribbed cuffs eased on".into());
     }
     // The neckline, from the front's centre round to the other front's, as chains.
@@ -2931,7 +2937,6 @@ fn waistcoat_fronts(
 
 /// A piece's point in the world as it starts: placed and wrapped as a sleeve, or at its origin
 /// on its wrap.
-#[allow(dead_code)]
 fn world_of(d: &Draft, piece: &str, p: DVec2) -> DVec3 {
     let local = DVec3::new(p.x, -p.y, 0.);
     if let Some((_, placement, wrap)) = d.sleeves.iter().find(|(id, ..)| id == piece) {
@@ -2948,7 +2953,6 @@ fn world_of(d: &Draft, piece: &str, p: DVec2) -> DVec3 {
 
 /// Sews two chains whose pieces start in different frames, the direction read off where
 /// their ends start in the world (each chain in its outline's order).
-#[allow(dead_code)]
 fn sew_3d(d: &mut Draft, id: &str, a: Vec<(String, String)>, b: Vec<(String, String)>, ease: bool) {
     let ends = |d: &Draft, chain: &[(String, String)]| {
         let (first, last) = (&chain[0], &chain[chain.len() - 1]);
@@ -3246,7 +3250,6 @@ fn side_body_wrap(torso: &TorsoWrap, outline: &[Seg], origin: DVec3) -> (PanelWr
 
 /// A closed outline mirrored about x = 0: the same ring the other way round, its names' sides
 /// swapped (as [`mirror_path`] does for an open path).
-#[allow(dead_code)]
 fn mirror_ring(o: &[Seg]) -> Vec<Seg> {
     let n = o.len();
     (0..n)
@@ -3268,9 +3271,7 @@ fn mirror_ring(o: &[Seg]) -> Vec<Seg> {
 /// underarm line: the fore seam a little under the front fold, the hind seam under the back
 /// fold (Jungclaus's 2 cm and a quarter of the head's depth; Aldrich's 2 and 2.5 cm from the
 /// folds), so the top sleeve is two thirds of the round.
-#[allow(dead_code)]
 const FORE_SEAM: f64 = 0.20;
-#[allow(dead_code)]
 const HIND_SEAM: f64 = 0.85;
 
 /// The suit's two-piece sleeves: the engine's long set-in sleeve, placed round each arm as it
@@ -3281,14 +3282,11 @@ const HIND_SEAM: f64 = 0.85;
 /// from Aldrich's suit two-piece sleeve block, Jungclaus's jacket sleeve and Poulin's sleeve
 /// formula; the elbow's curve is not drawn.
 ///
-/// Not called yet (27 December 2026): the pieces draft and sew, but no start was found for the
-/// under sleeve. The one-piece sleeve starts on a cylinder lifted off the arm's axis that
-/// wraps 330° and leaves the underside open, which is where the arm meets the torso; an under
-/// sleeve on that cylinder's underside starts inside the arm, on its own cylinder round the
-/// arm's axis it starts in the armpit, and started further down the arm until it cleared (10 to
-/// 25 cm) its cap seams dragged the armholes outward along the arms and the jacket climbed 20
-/// cm up the chest. It needs the sleeve placement to take two pieces, or the gentler start.
-#[allow(dead_code)]
+/// Both pieces start on one closed tube round the arm, which reaches into the armpit: the
+/// jacket is put on with the arms raised (`crate::dressing`). On the arm hanging, no start was
+/// found (27 December 2026): on the one-piece sleeve's lifted, open tube the under sleeve
+/// started inside the arm, on its own tube round the arm in the armpit, and started further
+/// down the arm until clear its cap seams dragged the armholes out along the arms.
 fn two_piece_sleeves(
     d: &mut Draft,
     spec: &GarmentSpec,
@@ -3308,18 +3306,7 @@ fn two_piece_sleeves(
     let length =
         (body.arm_length(0).min(body.arm_length(1)) + cap_rise - WRIST_GAP).max(cap + 0.05);
     let hem = body.wrist_hem().min(width * 0.85);
-    // The pieces start on a plain cylinder round the arm, not the one-piece sleeve's tapering
-    // cone: on a cone a shift along the round is not a rigid turn, so the under sleeve, turned
-    // to its place, sat right at the head and 5 cm off at the hem.
-    let taper = None;
     let w = width;
-    let outline = [
-        DVec2::new(w / 2., 0.),
-        DVec2::new(w, cap),
-        DVec2::new(w / 2. + hem / 2., length),
-        DVec2::new(w / 2. - hem / 2., length),
-        DVec2::new(0., cap),
-    ];
     let cloth: Vec<DVec3> = d
         .pieces
         .iter()
@@ -3339,12 +3326,14 @@ fn two_piece_sleeves(
     let (a_cap, h_cap) = (at_cap(xa), at_cap(xh));
     let (a_hem, h_hem) = (at_hem(xa), at_hem(xh));
     // The top sleeve: fore seam, cap to the top and down to the hind seam, hind seam, hem.
+    // In its own frame, from its fore seam's foot (the hem is narrower than the head).
+    let top_x0 = a_hem.x.min(a_cap.x);
     let top: Vec<Seg> = vec![
-        seg(a_cap.x, a_cap.y, "cap-left"),
-        seg(w / 2., 0., "cap-right"),
-        seg(h_cap.x, h_cap.y, "hind"),
-        seg(h_hem.x, h_hem.y, "hem"),
-        seg(a_hem.x, a_hem.y, "fore"),
+        seg(a_cap.x - top_x0, a_cap.y, "cap-left"),
+        seg(w / 2. - top_x0, 0., "cap-right"),
+        seg(h_cap.x - top_x0, h_cap.y, "hind"),
+        seg(h_hem.x - top_x0, h_hem.y, "hem"),
+        seg(a_hem.x - top_x0, a_hem.y, "fore"),
     ];
     // The under sleeve: the head's two sides below the seams, glued along the underarm edges
     // into one piece. The one-piece sleeve tapers, so its two underarm edges are mirror images
@@ -3364,9 +3353,7 @@ fn two_piece_sleeves(
     let turn = |p: DVec2, about: DVec2, a: f64| about + DVec2::from_angle(a).rotate(p - about);
     let carry = |p: DVec2| turn(p + DVec2::new(w, 0.), p_under_cap, ang);
     let (p_fore_cap, p_fore_hem) = (carry(a_cap), carry(a_hem));
-    // Its frame starts at its leftmost point (the hind hem, the hem being narrower); its
-    // angular centre on the sleeve's cone, in the one-piece frame, is midway between its hind
-    // cap and its carried fore cap.
+    // Its frame starts at its leftmost point (the hind hem, the hem being narrower).
     let under_x0 = [
         p_hind_cap,
         p_under_cap,
@@ -3378,8 +3365,6 @@ fn two_piece_sleeves(
     .iter()
     .map(|p| p.x)
     .fold(f64::INFINITY, f64::min);
-    let under_centre = 0.5 * (p_hind_cap.x + p_fore_cap.x);
-    let under_axis = under_centre - under_x0;
     let under: Vec<Seg> = [
         (p_hind_cap, "cap-right"),
         (p_under_cap, "cap-left"),
@@ -3392,136 +3377,70 @@ fn two_piece_sleeves(
     .map(|(p, name)| seg(p.x - under_x0, p.y, name))
     .collect();
     let axis = |k: usize| [body.arms[k][0], body.wrists[k]];
+    // The left sleeve's pieces are the right's mirrored (the under sleeve is not symmetric,
+    // and a sleeve's frame on the left arm runs the other way round it): cut the same way
+    // round on both arms, the two sleeves twisted the jacket the same way and it turned 12 cm
+    // round the body.
+    let mirrored = |o: &[Seg]| -> Vec<Seg> {
+        let w = o.iter().map(|sg| sg.at.x).fold(0., f64::max);
+        mirror_ring(o)
+            .into_iter()
+            .map(|sg| Seg {
+                at: DVec2::new(sg.at.x + w, sg.at.y),
+                bend: sg
+                    .bend
+                    .map(|[a, b]| [DVec2::new(a.x + w, a.y), DVec2::new(b.x + w, b.y)]),
+                ..sg
+            })
+            .collect()
+    };
+    // The bodice's shoulder tip in the world: the highest end of the back's armhole edges. The
+    // sleeve head's top starts level with it, however far out the arm is held (5 cm under it,
+    // the armhole seams pulled the bodice down the arm and its length folded up the body).
+    let tip_y = {
+        let back = d.piece("bodice-back");
+        let n = back.outline.len();
+        (0..n)
+            .filter(|&i| back.outline[i].name.starts_with("armhole-"))
+            .flat_map(|i| [back.outline[i].at, back.outline[(i + 1) % n].at])
+            .map(|p| world_of(d, "bodice-back", p).y)
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let head_top = DVec2::new(w / 2. - top_x0, 0.);
     for (k, side) in ["right", "left"].into_iter().enumerate() {
-        let (placement, wrap) = presets::sleeve_on_arm_fitted_clear(
+        let (top, under) = if k == 0 {
+            (top.clone(), under.clone())
+        } else {
+            (mirrored(&top), mirrored(&under))
+        };
+        let top_ring: Vec<DVec2> = top.iter().map(|sg| sg.at).collect();
+        let under_ring: Vec<DVec2> = under.iter().map(|sg| sg.at).collect();
+        let head_top = if k == 0 {
+            head_top
+        } else {
+            let tw = top_ring.iter().map(|p| p.x).fold(0., f64::max);
+            DVec2::new(tw - head_top.x, head_top.y)
+        };
+        // Both pieces on one closed tube round the arm, the top piece over it and the under
+        // piece beneath; the arm is held out from the body while they start (`dressing`).
+        let [(placement, wrap), (under_placement, under_wrap)] = presets::sleeves_on_arm_closed(
             axis(k),
             k == 0,
-            &outline,
-            None,
-            taper,
+            [&top_ring, &under_ring],
             cap_rise,
             vertices,
             &cloth,
+            tip_y.is_finite().then_some((head_top, tip_y)),
         )?;
         let world = |u: f64, v: f64| placement.transform(wrap.bend(DVec3::new(u, -v, 0.)));
-        let right_in_front = world(w * 0.75, cap / 2.).z > world(w * 0.25, cap / 2.).z;
+        let tw = top_ring.iter().map(|p| p.x).fold(0., f64::max);
+        let right_in_front = world(tw * 0.75, cap / 2.).z > world(tw * 0.25, cap / 2.).z;
         let (front_half, back_half) = if right_in_front {
             ("cap-right", "cap-left")
         } else {
             ("cap-left", "cap-right")
         };
         let (top_id, under_id) = (format!("sleeve-top-{side}"), format!("sleeve-under-{side}"));
-        // The under sleeve on the same cone, turned about the cone's axis to its own angular
-        // centre under the arm, so every point of it lies on the arc: its hind seam starts a
-        // few degrees from the top sleeve's and its fore seam the open wrap's gap away (the
-        // sleeve wraps 330° of its round), both closing as the one-piece underarm seam does.
-        // The one-piece sleeve's cylinder is lifted off the arm's axis to clear the arm on top
-        // and leaves the underside open; its bottom lies inside the arm. The under sleeve
-        // hangs instead on its own cylinder round the arm's axis, the upper arm's radius and a
-        // clearance, turned half round so its centre is underneath.
-        let [joint, toward] = axis(k);
-        let down = (toward - joint).normalize();
-        let r0 = wrap.radius_m;
-        let r_u = (body.upper_arm_girth / std::f64::consts::TAU + 0.025).max(0.05);
-        let rotation = placement.rotation();
-        let q = rotation * glam::DQuat::from_rotation_y(std::f64::consts::PI);
-        let a_top = DVec3::new(wrap.axis_x_m, 0., -r0);
-        let a_under = DVec3::new(under_axis, 0., -r_u);
-        let (rx, ry, rz) = q.to_euler(glam::EulerRot::XYZ);
-        let under_wrap = PanelWrap {
-            axis_x_m: under_axis,
-            radius_m: r_u,
-            max_angle_degrees: 180.,
-            ..wrap
-        };
-        // The one-piece sleeve's start leaves the underside of the arm open, which is where
-        // the arm meets the torso: the under sleeve, filling it, is started further down the
-        // arm, the first 5 cm step at which every point of it clears the avatar and the shell;
-        // its seams pull it up as the sleeve's own underarm seam does.
-        let under_samples: Vec<DVec3> = {
-            let ring: Vec<DVec2> = under.iter().map(|sg| sg.at).collect();
-            let mut pts = Vec::new();
-            for i in 0..ring.len() {
-                let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-                let n = (a.distance(b) / 0.02).ceil().max(1.) as usize;
-                pts.extend((0..n).map(|j| a.lerp(b, j as f64 / n as f64)));
-            }
-            let (lo, hi) = ring.iter().fold(
-                (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY)),
-                |(l, h), p| (l.min(*p), h.max(*p)),
-            );
-            let mut y = lo.y;
-            while y <= hi.y {
-                let mut x = lo.x;
-                while x <= hi.x {
-                    let p = DVec2::new(x, y);
-                    if inside(&ring, p) {
-                        pts.push(p);
-                    }
-                    x += 0.02;
-                }
-                y += 0.02;
-            }
-            pts.into_iter()
-                .map(|p| under_wrap.bend(DVec3::new(p.x, -p.y, 0.)))
-                .collect()
-        };
-        let near: Vec<DVec3> = vertices
-            .unwrap_or_default()
-            .iter()
-            .filter(|v| {
-                let along = (**v - joint).dot(down);
-                along > -0.2 && along < length + 0.3 && (**v - joint - down * along).length() < 0.4
-            })
-            .copied()
-            .collect();
-        // Where the top sleeve's cylinder axis crosses the arm's axis: the under sleeve's
-        // cylinder starts there, on the arm's axis itself.
-        let top_axis_point = placement.transform(a_top);
-        let start_point = joint + down * (top_axis_point - joint).dot(down);
-        let mut under_placement = Placement {
-            translation: start_point - q * a_under,
-            rotation_degrees: DVec3::new(rx, ry, rz) * (180. / std::f64::consts::PI),
-        };
-        // The nearest the piece comes to the avatar or the shell at a placement, and where.
-        let nearest = |pl: &Placement| -> (f64, DVec3) {
-            under_samples
-                .iter()
-                .map(|p| {
-                    let world = pl.transform(*p);
-                    let body = near
-                        .iter()
-                        .map(|v| v.distance(world))
-                        .fold(f64::INFINITY, f64::min);
-                    let shell = cloth
-                        .iter()
-                        .map(|c| c.distance(world) + 0.004)
-                        .fold(f64::INFINITY, f64::min);
-                    (body.min(shell), world)
-                })
-                .fold(
-                    (f64::INFINITY, DVec3::ZERO),
-                    |m, c| if c.0 < m.0 { c } else { m },
-                )
-        };
-        const UNDER_CLEARANCE: f64 = 0.008;
-        let mut shifted = 0.;
-        let mut worst = nearest(&under_placement);
-        while shifted < 0.30 && worst.0 < UNDER_CLEARANCE {
-            shifted += 0.025;
-            under_placement.translation += down * 0.025;
-            worst = nearest(&under_placement);
-        }
-        if worst.0 < UNDER_CLEARANCE {
-            return Err(format!(
-                "The under sleeves cannot start clear of this avatar's arms (the nearest they \
-                 come is {:.0} mm, at x {:.0} y {:.0} z {:.0} cm)",
-                worst.0 * 1000.,
-                worst.1.x * 100.,
-                worst.1.y * 100.,
-                worst.1.z * 100.
-            ));
-        }
         for (id, name, o, pl, wr) in [
             (&top_id, "top sleeve", &top, placement.clone(), wrap),
             (
@@ -3531,7 +3450,13 @@ fn two_piece_sleeves(
                 under_placement,
                 under_wrap,
             ),
-        ] {
+        ]
+        .into_iter()
+        .take(if std::env::var_os("FC_NO_UNDER").is_some() {
+            1
+        } else {
+            2
+        }) {
             d.pieces.push(Piece::new(
                 id,
                 &format!("{name} {side}"),
@@ -3545,8 +3470,17 @@ fn two_piece_sleeves(
         // underarm: the top sleeve's `cap-right` runs down to the hind seam and the under
         // sleeve's on to the underarm; the under sleeve's `cap-left` runs from the underarm up
         // to the fore seam and the top sleeve's on to the top.
-        let right_chain = vec![r(&top_id, "cap-right"), r(&under_id, "cap-right")];
-        let left_chain = vec![r(&under_id, "cap-left"), r(&top_id, "cap-left")];
+        let no_under = std::env::var_os("FC_NO_UNDER").is_some();
+        let right_chain = if no_under {
+            vec![r(&top_id, "cap-right")]
+        } else {
+            vec![r(&top_id, "cap-right"), r(&under_id, "cap-right")]
+        };
+        let left_chain = if no_under {
+            vec![r(&top_id, "cap-left")]
+        } else {
+            vec![r(&under_id, "cap-left"), r(&top_id, "cap-left")]
+        };
         let (front_chain, back_chain) = if front_half == "cap-right" {
             (right_chain, left_chain)
         } else {
@@ -3567,20 +3501,22 @@ fn two_piece_sleeves(
             back_chain,
             true,
         );
-        sew_3d(
-            d,
-            &format!("sleeve-{side}-fore"),
-            vec![r(&top_id, "fore")],
-            vec![r(&under_id, "fore")],
-            false,
-        );
-        sew_3d(
-            d,
-            &format!("sleeve-{side}-hind"),
-            vec![r(&top_id, "hind")],
-            vec![r(&under_id, "hind")],
-            false,
-        );
+        if std::env::var_os("FC_NO_SLEEVE_SEAMS").is_none() {
+            sew_3d(
+                d,
+                &format!("sleeve-{side}-fore"),
+                vec![r(&top_id, "fore")],
+                vec![r(&under_id, "fore")],
+                false,
+            );
+            sew_3d(
+                d,
+                &format!("sleeve-{side}-hind"),
+                vec![r(&top_id, "hind")],
+                vec![r(&under_id, "hind")],
+                false,
+            );
+        }
         // Three buttons up from the hem beside the hind seam.
         for k in 0..3 {
             let y = length - 0.03 * s - 0.02 * s * f64::from(k);
@@ -3588,7 +3524,14 @@ fn two_piece_sleeves(
                 id: format!("sleeve-button-{side}-{}", k + 1),
                 piece: top_id.clone(),
                 kind: TrimKind::Button {
-                    center_m: DVec2::new(h_hem.x - 0.02 * s, y),
+                    center_m: DVec2::new(
+                        if k == 0 {
+                            h_hem.x - top_x0 - 0.02 * s
+                        } else {
+                            tw - (h_hem.x - top_x0 - 0.02 * s)
+                        },
+                        y,
+                    ),
                     diameter_m: 0.015,
                 },
             });

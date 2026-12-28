@@ -13,32 +13,63 @@ after the usual save-or-discard prompt. `MEASURED` is the table, `measured_spec`
 word names; `every_measured_block_drafts_on_the_mannequin` compiles each; Spanish is in
 `home::spanish`, Chinese and Portuguese in `scripts/*/v029_home_measurements.tsv`.
 
-## Menswear: the suit jacket (`feature/corset`) — 27 December 2026
+## Quiet sewing and the dressing start (`feature/corset`) — 28 December 2026
+
+The made-to-measure menswear found a systemic fault in how every garment started: seams at
+full stiffness across gaps of 40 cm closed in three steps at 8 m/s, and the momentum turned or
+folded the garment (the waistcoat's crossed fronts, the shirt's bundled chest, the suit's
+twist and midriff fold). Survey, measurements and the fix in [sewing.md](sewing.md); the
+research entry in [research.md](research.md).
+
+- **`src/sewing.rs`, `Sewing`:** seams that start more than 5 cm open rise from a
+  hundred-thousandth of their stiffness over 0.3 s on a geometric curve, gravity with them,
+  and the cloth's velocities are dropped after every step meanwhile, on the same implicit
+  objective, nothing projected. Falsified by
+  `sewing::tests` on the two-panel demo (closes either way; sewn as it stands the cloth moves
+  at over 1 m/s, sewn quietly at under a quarter of that). Wired into the editor's worker
+  (`atelier/worker.rs`, a `Sewing` beside each generation's solver; `Done::sewing` keeps the
+  window from sleeping at rest meanwhile and the window agent's old staged ramp
+  (`agent_tools.rs`) is gone), the headless agent's `simulate` (`quiet_sewing` in its answer)
+  and the menswear test's drape. The older `sdf_arrange` ramp helpers stay for their tests.
+- **`src/dressing.rs`, `Dressing`:** a garment put on with the body moving. `arms_raised`
+  turns the upper arms to a bone angle (`garment_spec::dressing_degrees`, 60° for a two-piece
+  sleeve), `compile` measures the body at rest and places the garment round it raised, and
+  `run` brings the arms down with the animation recorder (`Recorder::on_rig`, a rig and a
+  surface without a project) while every seam that starts open pulls with at most 6 N until
+  it shuts; where a moving limb caught a hem the cloth is separated from the body at the end
+  (`separate_for_ogc`). The quiet sewing does not combine with a moving body (cloth held still
+  or slowed cannot slip out of the pinch between an arm and the torso; sewn still with the
+  arms up and let go, the body jumps 15 to 20 cm up the torso), so the dressing uses the cap:
+  its shell still snaps, and the suit's midriff fold is the mark.
+- Only the suit jacket is dressed; everything else starts as before, sewn quietly. The editor
+  and the agent do not dress yet: `dressing::compile` and `run` are library and test only.
+- The test's `arms_down` poses the made men by rotating the rig's upper arms from the A-pose;
+  the rig's bone angle of a "15°" man is 32° (the humerus slants inside the deltoid), which
+  is what `Dressing::arms_raised` measures and raises from.
+- Left: a per-sample force cap (a Huber stitch energy) in the solver and its WGSL kernels,
+  welded seams, a body shrunk and grown back for a start near it (Vellum's "Inflate
+  Collisions"), and the dressing in the editor (the pose transition exists:
+  `begin_pose_transition`).
+
+## Menswear: the suit jacket (`feature/corset`) — 27 to 28 December 2026
 
 `kind: suit_jacket` (`suit`) builds the tailored jacket (single-breasted, notched lapels, welt
-pockets, wool) cut to a suit's length, the hem 5 cm under the crotch; `sleeve_style: two_piece`
-is accepted and says in a note that the two-piece sleeve is not sewn yet. The suit's two
-signature pieces are drafted in code but parked, with the findings in
-[garment-spec.md](garment-spec.md#menswear-the-suit-jacket-27-december-2026):
+pockets, wool) cut to a suit's length, the hem 5 cm under the crotch, with the two-piece
+sleeve (`two_piece_sleeves`, both pieces on one closed tube round the arm,
+`presets::sleeves_on_arm_closed`), put on with the arms raised (`crate::dressing`, above).
+Findings in [garment-spec.md](garment-spec.md#menswear-the-suit-jacket-27-december-2026):
 
-- **Side body** (`side_bodies`, `side_body_wrap`, `mirror_ring`, unwired): the shell draws its
-  shoulder at its flat width, so its armhole is a 7 cm slant from the shoulder tip to the side; a
-  side body can only be as wide as the armhole it meets, its front seam lands by the shoulder
-  tip, and its wrap, grown to clear the arm root, started through the sleeve. Needs the shell's
-  scye reworked (a front pitch an eighth of the chest forward of the side) on the shared top
-  block; the centre back seam waits on the same pass (the upper collar is cut on a whole back).
-- **Two-piece sleeve** (`two_piece_sleeves`, `world_of`, `sew_3d`, unwired): the pieces draft and
-  sew (the under sleeve's fore side carried across the underarm line by the cone's development),
-  but no start was found for the under sleeve: the set-in sleeve's start is a cylinder lifted off
-  the arm's axis, wrapping 330° with the underside open where the arm meets the torso; on it the
-  under sleeve starts inside the arm, on its own cylinder in the armpit, and started down the arm
-  until clear its cap seams dragged the armholes outward and the jacket climbed 20 cm. Needs the
-  sleeve placement (`presets::sleeve_on_arm_fitted_clear`) to take two pieces, or the gentler
-  start.
-- The menswear tests carry the suit jacket as built, its man's arms 15° out: at the
-  waistcoat's 30° the set-in sleeves carried the jacket 10 to 14 cm up the body (numbers in
-  the doc). `MENSWEAR_DEBUG` prints where the two-piece seams would start when the pieces
-  exist.
+- **Side body** (`side_bodies`, `side_body_wrap`, unwired): the shell draws its shoulder at its
+  flat width, so its armhole is a 7 cm slant from the shoulder tip to the side; a side body can
+  only be as wide as the armhole it meets, its front seam lands by the shoulder tip, and its
+  wrap, grown to clear the arm root, started through the sleeve. Needs the shell's scye
+  reworked (a front pitch an eighth of the chest forward of the side) on the shared top block;
+  the centre back seam waits on the same pass (the upper collar is cut on a whole back).
+- **Measured** (slim man, 4.5 s, CPU): rests within 2.5 cm (back hem), 3.9 and 6.1 cm
+  (fronts) of the draft, seams within 2.8 mm, tacks within 5.6 mm; a midriff fold remains
+  from the shell's snap (the dressing cannot use the quiet sewing, see above).
+- `MENSWEAR_DEBUG` prints where the two-piece seams start; `MENSWEAR_SECONDS` shorter than the
+  dressing stops in it and pictures the raised body.
 
 ## Menswear: the classic shirt (`feature/corset`) — 27 December 2026
 
@@ -105,11 +136,24 @@ the owner asked for; the method and what is measured in
   start (seams brought together over time, or pieces bent over the shoulders) is the engine work
   that would free sleeveless open garments from the arms' pose; skin-range friction (0.55
   instead of the scene's 0.3, `MENSWEAR_FRICTION`) already buttons it on the muscular man.
-- **Next in the sample:** the womenswear sample (Aldrich's women's volume and Armstrong), and
-  the engine work the suit jacket waits on: a wider scye on the shared top block (for the side
-  body and the centre back seam) and a sleeve placement that takes two pieces (for the two-piece
-  sleeve), both helped by the gentler shell start. After the soft-body and friction branch
-  lands, a pass over the existing garments' mechanics.
+- **Next in the sample (the owner's list, 28 December 2026):** menswear's overcoat and a
+  double-breasted suit on the single-breasted suit's machinery, and the suit's side body,
+  centre back seam and front dart once the shared top block's scye is wider; the womenswear
+  sample (Aldrich's women's volume and Armstrong: the basic bodice block, the fitted skirt
+  block and its adaptations, the fitted trouser block, the tailored jacket, the strapless
+  foundation and the bias-cut dress) with three dresses added, a princess line, an empire line
+  and an evening gown, from the seven dress books the owner supplied on 28 December 2026 (in
+  `~/Downloads`: *Fashion Patternmaking Techniques* vol. 2, *Practical Dress Design*, *Cutting
+  and Draping Party and Eveningwear* (epub), *Pattern Drafting for Dressmaking*, *Dress Pattern
+  Designing* and *More Dress Pattern Designing*, and *Metric Pattern Cutting*; re-expressed as
+  the others are, nothing copied); Rustin's figure adjustments, read with the four fitting
+  and alteration books the owner supplied the same day (*Pattern Fitting with Confidence*
+  (epub), *The Perfect Fit: the Classic Guide to Altering Patterns*, *The Vogue Sewing Book
+  of Fitting Adjustments* and *The Tailoring Book* (epub), in `~/Downloads`). Dropped from the lingerie leftovers: the slip, camisole
+  and half-slip (not made to measure) and the petticoats, crinoline, bustle and pannier
+  (specialty garments); the off-the-shoulder corset and the other cup styles stay. Childrenswear
+  stays parked until there is a child avatar. After the soft-body and friction branch lands, a
+  pass over the existing garments' mechanics.
 
 ## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/corset`) — 26 December 2026
 
@@ -306,7 +350,8 @@ documentation is [lacing.md](lacing.md); the corset's use of it is in
   law is `½·k·max(0, |g| − rest)²` (`StitchPoint::energy` / `element`, exact Hessian, PSD), the sewn
   law unchanged at `rest = 0`. Carried through CPU VBD (`Stitch.rest`, `local`, `set_garment`), the GPU
   (kind-2 terms' `b.y`, both the term kernel and the energy probe in `vbd.wgsl`), the Newton reference,
-  `audit_energy`, the contact exclusions and the seam ramp mask (laces at `1.0×` with the tacks).
+  `audit_energy`, the contact exclusions and the quiet sewing's mask (laces at full stiffness
+  with the tacks).
   `CompiledSeam::tensions`, `lacing::tensions` and `current_lengths` give the pull and the stretch
   lengths. Commands `AddLacing`, `SetLacing`, `RemoveLacings` and `LaceEdges` (rows of eyelets down two
   edges, criss-cross, spiral or ladder, cord lengths from the edges' geometry held `gap_m` apart);
@@ -1609,10 +1654,10 @@ with lapels, overlap and belt) merged.
   `authoring::apply` and the history as the window's editor installs them (drape kept where it
   starts clear, otherwise the flat arrangement); changes that leave cloth inside cloth or the body
   are separated (`sdf_arrange::separate_for_ogc`) or undone, as in the window. `garment_spec` and
-  `simulate` drape on the CPU (VBD + OGC) for simulated seconds, with the window's transient seam
-  stiffness ramp (0.25 → 0.60 → 1.00 when a seam is open wider than 5 cm); the solver gets the
-  scaled garment, the scene's compiled garment keeps 1.00, and the rest check waits for the last
-  stage. Pictures come from a software rasterizer (`agent_headless/raster.rs`). Window-only tools
+  `simulate` drape on the CPU (VBD + OGC) for simulated seconds, the seams open wider than 5 cm
+  sewn quietly first (`docs/sewing.md`; the solver gets the softened garment, the scene's
+  compiled garment keeps full stiffness, and the rest check waits for the seams to shut).
+  Pictures come from a software rasterizer (`agent_headless/raster.rs`). Window-only tools
   (`render`, `render_settings`, `grab`, `style_line`, `trace_on_body`, `place_graphic`,
   `attach_prop_3d`) answer with an explicit error. See [agents](agents.md#mcp-claude-desktop-claude-code-cursor-artcraft).
 - **Photo bench runner** (`src/photo_bench.rs`, `fashioncraft-cli photo-bench`): per-field

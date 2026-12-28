@@ -54,7 +54,8 @@ The same stitch is taken through every path a seam takes, so nothing is special-
 - Newton reference: `CompiledSeam::energy` / `elements`.
 - OGC contact exclusions: the two eyelets' vertices of each stretch are kept out of each
   other's contacts, as a tack's are (`CompiledSeam::contact_exclusions`).
-- The seam stiffness ramp leaves laces at `1.0×` with the tacks (`sdf_arrange::open_seam_mask`).
+- The quiet sewing leaves laces at full stiffness with the tacks (`sewing::open_seams`, as the
+  older ramp's `sdf_arrange::open_seam_mask` did).
 
 `CompiledSeam::tensions` gives each stitch's pull in newtons (`k·w·max(0, |g| − rest)`);
 `lacing::tensions` and `lacing::current_lengths` give a lacing's from the template and the

@@ -546,6 +546,7 @@ pub fn run(
                 smoke_started: std::time::Instant::now(),
                 smoke_grabbed: false,
                 smoke_applied: false,
+                sewing: false,
                 smoke_captured: false,
                 frames: 0,
             }))
@@ -665,6 +666,9 @@ struct Atelier {
     smoke_started: std::time::Instant,
     smoke_grabbed: bool,
     smoke_applied: bool,
+    /// Whether the worker is still sewing the garment's open seams quietly: its cloth keeps
+    /// no speed meanwhile, so it is not at rest and the agent's drape is not done.
+    sewing: bool,
     smoke_captured: bool,
     smoke_initial: Vec<glam::DVec3>,
     /// The garment and body the cloth last moved on ([`Atelier::sim_signature`]); a paused
@@ -1539,10 +1543,12 @@ impl Atelier {
                     self.simulated = Some(self.sim_signature());
                     self.document.dirty = true;
                     self.smoke_applied |= done.had_grab;
+                    self.sewing = done.sewing;
                     self.scene.state = state;
                     self.status = "Dynamic simulation · OGC contacts".into();
                     self.metrics = Some(m);
                     if self.playing
+                        && !self.sewing
                         && self.rest_allowed()
                         && self
                             .rest
