@@ -13,6 +13,33 @@ after the usual save-or-discard prompt. `MEASURED` is the table, `measured_spec`
 word names; `every_measured_block_drafts_on_the_mannequin` compiles each; Spanish is in
 `home::spanish`, Chinese and Portuguese in `scripts/*/v029_home_measurements.tsv`.
 
+## Menswear: the suit jacket (`feature/corset`) — 27 December 2026
+
+`kind: suit_jacket` (`suit`) builds the tailored jacket (single-breasted, notched lapels, welt
+pockets, wool) cut to a suit's length, the hem 5 cm under the crotch; `sleeve_style: two_piece`
+is accepted and says in a note that the two-piece sleeve is not sewn yet. The suit's two
+signature pieces are drafted in code but parked, with the findings in
+[garment-spec.md](garment-spec.md#menswear-the-suit-jacket-27-december-2026):
+
+- **Side body** (`side_bodies`, `side_body_wrap`, `mirror_ring`, unwired): the shell draws its
+  shoulder at its flat width, so its armhole is a 7 cm slant from the shoulder tip to the side; a
+  side body can only be as wide as the armhole it meets, its front seam lands by the shoulder
+  tip, and its wrap, grown to clear the arm root, started through the sleeve. Needs the shell's
+  scye reworked (a front pitch an eighth of the chest forward of the side) on the shared top
+  block; the centre back seam waits on the same pass (the upper collar is cut on a whole back).
+- **Two-piece sleeve** (`two_piece_sleeves`, `world_of`, `sew_3d`, unwired): the pieces draft and
+  sew (the under sleeve's fore side carried across the underarm line by the cone's development),
+  but no start was found for the under sleeve: the set-in sleeve's start is a cylinder lifted off
+  the arm's axis, wrapping 330° with the underside open where the arm meets the torso; on it the
+  under sleeve starts inside the arm, on its own cylinder in the armpit, and started down the arm
+  until clear its cap seams dragged the armholes outward and the jacket climbed 20 cm. Needs the
+  sleeve placement (`presets::sleeve_on_arm_fitted_clear`) to take two pieces, or the gentler
+  start.
+- The menswear tests carry the suit jacket as built, its man's arms 15° out: at the
+  waistcoat's 30° the set-in sleeves carried the jacket 10 to 14 cm up the body (numbers in
+  the doc). `MENSWEAR_DEBUG` prints where the two-piece seams would start when the pieces
+  exist.
+
 ## Menswear: the classic shirt (`feature/corset`) — 27 December 2026
 
 `kind: shirt` (`button_up`) is now the classic shirt: the polo engine's shirt collar and buttoned
@@ -78,10 +105,11 @@ the owner asked for; the method and what is measured in
   start (seams brought together over time, or pieces bent over the shoulders) is the engine work
   that would free sleeveless open garments from the arms' pose; skin-range friction (0.55
   instead of the scene's 0.3, `MENSWEAR_FRICTION`) already buttons it on the muscular man.
-- **Next in the sample:** Aldrich's classic suit jacket (the side body and the two-piece
-  sleeve: `sleeve_style two_piece` is still reserved) read with Jungclaus's jacket and Poulin's
-  coat formula; then the womenswear sample (Aldrich's women's volume and Armstrong). After the
-  soft-body and friction branch lands, a pass over the existing garments' mechanics.
+- **Next in the sample:** the womenswear sample (Aldrich's women's volume and Armstrong), and
+  the engine work the suit jacket waits on: a wider scye on the shared top block (for the side
+  body and the centre back seam) and a sleeve placement that takes two pieces (for the two-piece
+  sleeve), both helped by the gentler shell start. After the soft-body and friction branch
+  lands, a pass over the existing garments' mechanics.
 
 ## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/corset`) — 26 December 2026
 

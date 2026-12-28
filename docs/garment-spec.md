@@ -1619,6 +1619,73 @@ second and the buttons lock the folds the snap makes. The shirt now starts a cle
 torso's own reach, front and back (as the narrow-strap tops do; the back also behind a heavy
 man's waist, which the fixed plane cut through), and hangs smooth.
 
+## Menswear: the suit jacket (27 December 2026)
+
+**The suit jacket** (`kind: suit_jacket`, `suit`; a jacket with `sleeve_style: two_piece`,
+`collar: lapel` and a buttoned front; `outerwear.rs`, `side_bodies`, `two_piece_sleeves`) is
+re-expressed from Aldrich's classic suit jacket block and suit two-piece sleeve block (*Metric
+Pattern Cutting for Menswear*), Jungclaus's single-breasted jacket, jacket sleeve and collar
+(*Modern Men's Tailoring*) and Poulin's coat and sleeve formulas (*Tailoring Suits, the
+Professional Way*), on the engine's tailored jacket, with nothing of the books copied:
+
+- Aldrich drafts the classic suit jacket on the scye depth, back neck to waist, half back and
+  chest, half the chest and 10 cm wide, 76 cm long on the 100 cm chest: a centre back seam
+  taking 1.5 cm in at the waist, a side body between a seam 2.5 cm forward of the back width's
+  line and the forepart's seam a sixth of the chest further on (19 of the 60 cm half width),
+  both seams shaped at the waist, a front dart, two buttons, a breast welt and hip pockets, and
+  a two-piece sleeve whose top sleeve is drawn from the armhole's measured curves with 2 to 3 cm
+  of fullness and whose under sleeve is 2 cm narrower each side of the seams, the cuff 29 cm.
+  Jungclaus builds the jacket from the seventh vertebra with a depth of scye a sixteenth of the
+  height and an eighth of the chest, a back seam, a side part between the back width and the
+  width of scye, a 1.5 cm waist take-in on each seam, a 3.5 cm lap, an 8 cm lapel; his sleeve
+  half the circumference of scye and 1 cm wide, the top sleeve's seams 2 cm either side of the
+  fore line and a quarter of the head's depth down the hind one, 3.5 cm of fullness. Poulin's
+  formula scaffolds the coat on a working scale of half the chest and 4 in, the back's seam 1 in
+  in at the waist, the side body's seams from the back pitch and under the arm, a 1.5 in lap and
+  three buttons, and his sleeve on the chest scale with the under sleeve 2.5 in narrower.
+- Here the tailored jacket stands (the shell with 14 cm of ease, lapels rolled from the top
+  button, the upper collar, buttons, welt pockets) and the suit adds its length, the hem 5 cm
+  under the crotch (the books' 76 to 81 cm from the nape). **The two-piece sleeve is drafted
+  but not sewn yet** (`two_piece_sleeves`, unwired; `sleeve_style: two_piece` says so in a
+  note and cuts set-in sleeves): the engine's long set-in sleeve cut at a fore seam a fifth of
+  the width from the underarm line and a hind seam 15 % short of it, the top sleeve two thirds
+  of the round, the under sleeve's fore side carried across the underarm line by the cone's
+  development so it has no seam there, each armhole sewn to the top sleeve's half of the head
+  and the under sleeve's part below it in one chain, three buttons at each hind seam's hem. No
+  start was found for the under sleeve: the one-piece sleeve starts on a cylinder lifted off the
+  arm's axis that wraps 330° and leaves the underside open, which is where the arm meets the
+  torso. On that cylinder's underside the under sleeve started inside the arm; on its own
+  cylinder round the arm's axis it started in the armpit; started further down the arm until it
+  cleared (10 to 25 cm), its hind seam exact and its fore seam the open wrap's 19 cm away, every
+  seam but the fore seams closed in the drape, yet its cap seams dragged the armholes outward
+  along the arms and the jacket climbed 20 cm up the chest. The sleeve placement would need to
+  take two pieces (or the gentler shell start).
+- **The side body is not sewn yet.** The books' side body spans a fifth of the chest at the
+  armhole, between the back width and the forepart's seam. The shell draws its shoulder at its
+  flat width, so its armhole is a 7 cm slant of pattern width from the shoulder tip to the side:
+  a front seam cut there meets the armhole up by the shoulder tip, the side body comes out a tall
+  sliver that must start clear of the arm root, and its wrap, grown to clear it, started through
+  the sleeve (`side_bodies`, `side_body_wrap`: the cut of both strips, their join along the side
+  seam and the wrap search are written and kept, unwired). It needs the shell's scye reworked,
+  a front pitch an eighth of the chest forward of the side, which is engine work on the top block
+  every sleeved garment shares; the centre back seam waits on the same pass.
+- Not built: the two-piece sleeve and the side body (above), the centre back seam, the front
+  dart, the breast welt and the hip pockets' flaps, the sleeve's elbow curve and vents, the
+  lining and facings, a shoulder pad. What `kind: suit_jacket` builds today is the tailored
+  jacket cut to a suit's length.
+
+![The suit jacket draped on the slim man, from his left front
+](images/menswear/suit-jacket-on-the-man-three_quarter_left.png)
+
+- Measured (27 December 2026, `tests/garment_spec_menswear.rs`, the slim man, 4.5 s on the
+  CPU): with his upper arms 15° out the jacket rests where it was drafted (the back hem 0.4 cm,
+  the fronts 0.2 and 0.1 cm from it), every seam within 3.2 mm and the buttons' tacks within
+  0.5 mm. With the arms 30° out, as the waistcoat's man holds them, the set-in sleeves carry
+  the same jacket 10 cm up the body in 4.5 s and 14 cm in 9 s, still climbing at 1 to 2 cm/s
+  for the first 6 s, in cotton as in wool, with every seam closed: a jacket rides up when the
+  arms are raised, and the test's man hangs a sleeved jacket's arms 15° out
+  (`JACKET_ARMS_OUT_DEGREES`). The shirt rests at either angle.
+
 ## Underwear and swimwear
 
 `kind: underwear` (or one of its words, see the style table above) builds boxer briefs, briefs,

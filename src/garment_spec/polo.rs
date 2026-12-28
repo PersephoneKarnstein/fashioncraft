@@ -364,7 +364,7 @@ pub(super) fn check_stripes(stripes: &[TippingStripe]) -> Result<(), String> {
     Ok(())
 }
 
-type CutPoint = (DVec2, Option<[DVec2; 2]>, Option<[DVec2; 2]>);
+pub(super) type CutPoint = (DVec2, Option<[DVec2; 2]>, Option<[DVec2; 2]>);
 
 /// Where along `[a, b]` its y is `y`, as [`cut_at_x`] for x.
 fn cut_at_y(a: DVec2, bend: Option<[DVec2; 2]>, b: DVec2, y: f64) -> Option<CutPoint> {
@@ -474,7 +474,7 @@ fn yoke(d: &mut Draft, s: f64) -> Result<(), String> {
 
 /// Where along `[a, b]` (the segment from `a` with `bend`'s control points to `b`) its x is
 /// `x`: the point, and the control points of the parts before and after it.
-fn cut_at_x(a: DVec2, bend: Option<[DVec2; 2]>, b: DVec2, x: f64) -> Option<CutPoint> {
+pub(super) fn cut_at_x(a: DVec2, bend: Option<[DVec2; 2]>, b: DVec2, x: f64) -> Option<CutPoint> {
     if (a.x - x) * (b.x - x) > 0. {
         return None;
     }

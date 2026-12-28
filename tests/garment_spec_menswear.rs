@@ -38,7 +38,7 @@ fn mannequin() -> Avatar {
 
 /// A body made from MakeHuman's targets, `cm` tall.
 /// How far out from the sides the men's upper arms hang, in degrees (`MENSWEAR_ARMS`
-/// overrides it). Made bodies rest in a draping A-pose with the upper arms 40° out, and a
+/// overrides it; a sleeved jacket's man hangs them [`JACKET_ARMS_OUT_DEGREES`]). Made bodies rest in a draping A-pose with the upper arms 40° out, and a
 /// sleeveless garment's armholes catch on arms held out like that: a waistcoat sat on the
 /// men's arm roots, its open fronts pushed apart, and buttoned from there it crossed and
 /// bunched. Lowered to the rig's "Arms down" preset (12° out) the hanging upper arm stands
@@ -46,9 +46,24 @@ fn mannequin() -> Avatar {
 /// slim man's waistcoat hangs and buttons; the muscular man's still rides on his arm roots.
 const ARMS_OUT_DEGREES: f64 = 30.;
 
-/// A made man, his upper arms [`ARMS_OUT_DEGREES`] out from his sides unless `MENSWEAR_APOSE`
-/// keeps the A-pose he was made in.
-fn made(settings: MacroBody, cm: f64) -> Avatar {
+/// How far out a sleeved jacket's man hangs his upper arms when it is draped. Set-in sleeves
+/// on arms held 30° out carried the suit jacket 10 to 14 cm up the body in 4.5 s (still
+/// climbing, as a jacket rides up when the arms are raised); at 15° it rests where it was
+/// drafted. The waistcoat needs the 30° (above) and the shirt rides at either.
+const JACKET_ARMS_OUT_DEGREES: f64 = 15.;
+
+/// How far out a block's man hangs his upper arms when it is draped and pictured.
+fn arms_out(block: &str) -> f64 {
+    if block == "suit_jacket" {
+        JACKET_ARMS_OUT_DEGREES
+    } else {
+        ARMS_OUT_DEGREES
+    }
+}
+
+/// A made man, his upper arms `out` degrees from his sides unless `MENSWEAR_APOSE` keeps the
+/// A-pose he was made in.
+fn made(settings: MacroBody, cm: f64, out: f64) -> Avatar {
     let t = MacroTargets::bundled().unwrap();
     let mut settings = settings;
     settings.height = t.height_for(&settings, cm).unwrap();
@@ -56,17 +71,17 @@ fn made(settings: MacroBody, cm: f64) -> Avatar {
     if std::env::var_os("MENSWEAR_APOSE").is_some() {
         return (m.surface, m.joints);
     }
-    arms_down(m.surface, m.joints)
+    arms_down(m.surface, m.joints, out)
 }
 
-/// `surface` and its joint landmarks with the upper arms lowered: each landmark moves with the
-/// bone it lies nearest.
-fn arms_down(surface: SurfaceMesh, joints: BTreeMap<String, DVec3>) -> Avatar {
+/// `surface` and its joint landmarks with the upper arms lowered to `out` degrees from the
+/// sides (`MENSWEAR_ARMS` overrides it): each landmark moves with the bone it lies nearest.
+fn arms_down(surface: SurfaceMesh, joints: BTreeMap<String, DVec3>, out: f64) -> Avatar {
     let rig = Rig::new(&joints, &surface).unwrap();
     let out = std::env::var("MENSWEAR_ARMS")
         .ok()
         .and_then(|d| d.parse::<f64>().ok())
-        .unwrap_or(ARMS_OUT_DEGREES);
+        .unwrap_or(out);
     let pose = Pose(
         [
             ("upper_arm.L".to_owned(), [0., 0., -(40. - out)]),
@@ -96,8 +111,9 @@ fn arms_down(surface: SurfaceMesh, joints: BTreeMap<String, DVec3>) -> Avatar {
     (rig.posed(&surface, &pose), posed_joints)
 }
 
-/// A muscular man: 180 cm, muscle 0.85, weight 0.7 (about a 101 cm chest and an 86 cm waist).
-fn muscular() -> Avatar {
+/// A muscular man: 180 cm, muscle 0.85, weight 0.7 (about a 101 cm chest and an 86 cm waist),
+/// his upper arms `out` degrees from his sides.
+fn muscular(out: f64) -> Avatar {
     made(
         MacroBody {
             muscle: 0.85,
@@ -105,11 +121,12 @@ fn muscular() -> Avatar {
             ..MacroBody::typical(1., 25.)
         },
         180.2,
+        out,
     )
 }
 
-/// A slim man: 172 cm, muscle 0.45, weight 0.35.
-fn slim() -> Avatar {
+/// A slim man: 172 cm, muscle 0.45, weight 0.35, his upper arms `out` degrees from his sides.
+fn slim(out: f64) -> Avatar {
     made(
         MacroBody {
             muscle: 0.45,
@@ -117,19 +134,20 @@ fn slim() -> Avatar {
             ..MacroBody::typical(1., 30.)
         },
         172.,
+        out,
     )
 }
 
 /// A heavy man whose waist is wider than his hip (a made heavy man reshaped to a 116 cm waist
-/// over a 108 cm hip), as the polo tests use.
-fn heavy() -> Avatar {
+/// over a 108 cm hip), as the polo tests use, his upper arms `out` degrees from his sides.
+fn heavy(out: f64) -> Avatar {
     let mut settings = MacroBody {
         weight: 1.,
         muscle: 0.3,
         ..MacroBody::typical(1., 50.)
     };
     settings.measures[2] = 1.;
-    let (surface, joints) = made(settings, 176.);
+    let (surface, joints) = made(settings, 176., out);
     let now = measure(&surface, &joints).unwrap();
     reshape(
         &surface,
@@ -167,6 +185,15 @@ fn eased_seams(block: &str) -> &'static [&'static str] {
             "cuff-right-attach",
             "cuff-left-attach",
             "collar-stand-attach",
+        ],
+        // Set-in sleeves are eased into the armholes; the upper collar onto the neck as the
+        // tailored coats' is.
+        "suit_jacket" => &[
+            "sleeve-right-front",
+            "sleeve-right-back",
+            "sleeve-left-front",
+            "sleeve-left-back",
+            "collar-upper-attach",
         ],
         _ => &[],
     }
@@ -270,6 +297,11 @@ fn blocks() -> Vec<(&'static str, Value, &'static str)> {
             "the pleated trousers with turn-ups",
         ),
         ("shirt", json!({"kind": "shirt"}), "the classic shirt"),
+        (
+            "suit_jacket",
+            json!({"kind": "suit_jacket"}),
+            "the suit jacket",
+        ),
     ]
 }
 
@@ -290,6 +322,18 @@ fn expected_pieces(name: &str) -> Vec<&'static str> {
             "back-left",
             "waistband-front",
             "waistband-back",
+        ],
+        "suit_jacket" => vec![
+            "bodice-front-right",
+            "bodice-front-left",
+            "bodice-back",
+            "lapel-right",
+            "lapel-left",
+            "collar-upper",
+            "sleeve-right",
+            "sleeve-left",
+            "welt-right",
+            "welt-left",
         ],
         "shirt" => vec![
             "bodice-front-right",
@@ -323,7 +367,10 @@ fn expected_pieces(name: &str) -> Vec<&'static str> {
 /// is sewn cleanly and starts clear.
 #[test]
 fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
-    for (name, avatar) in [("muscular man", muscular()), ("mannequin", mannequin())] {
+    for (name, avatar) in [
+        ("muscular man", muscular(ARMS_OUT_DEGREES)),
+        ("mannequin", mannequin()),
+    ] {
         for (block, v, label) in blocks() {
             let what = format!("{label} on the {name}");
             let c = build(&v, &avatar);
@@ -332,11 +379,13 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             for id in expected_pieces(block) {
                 assert!(ids.contains(&id), "{what}: no {id} among {ids:?}");
             }
-            assert!(
-                !ids.iter().any(|id| id.starts_with("lapel")),
-                "{what}: lapels {ids:?}"
-            );
-            if block != "shirt" {
+            if block != "suit_jacket" {
+                assert!(
+                    !ids.iter().any(|id| id.starts_with("lapel")),
+                    "{what}: lapels {ids:?}"
+                );
+            }
+            if !matches!(block, "shirt" | "suit_jacket") {
                 assert!(
                     !ids.iter().any(|id| id.starts_with("sleeve")),
                     "{what}: sleeves {ids:?}"
@@ -350,6 +399,14 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
             if block == "waistcoat" {
                 assert!((4..=6).contains(&buttons), "{what}: {buttons} buttons");
                 assert!(c.summary.contains("waistcoat"), "{what}: {}", c.summary);
+            } else if block == "suit_jacket" {
+                assert!(buttons >= 2, "{what}: {buttons} buttons");
+                assert!(
+                    c.summary.contains("single-breasted")
+                        && c.notes.iter().any(|n| n.contains("two-piece sleeve")),
+                    "{what}: {}",
+                    c.summary
+                );
             } else if block == "shirt" {
                 assert!(buttons >= 6, "{what}: {buttons} buttons");
                 assert!(
@@ -375,6 +432,37 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
                 }
             }
             sewn_cleanly(t, &what, eased_seams(block));
+            if std::env::var_os("MENSWEAR_DEBUG").is_some() && block == "suit_jacket" {
+                // Where each two-piece sleeve seam's ends start in the world.
+                let world = |id: &str, edge: &str| -> Option<(DVec3, DVec3)> {
+                    let p = t.panels.iter().find(|p| p.id == id)?;
+                    let poly = p.polygon.as_ref()?;
+                    let i = poly.edges.iter().position(|e| e == edge)?;
+                    let n = poly.points.len();
+                    let wrap = t.panel_wraps.get(id);
+                    let at = |q: glam::DVec2| {
+                        let local = DVec3::new(q.x, -q.y, 0.);
+                        p.placement.transform(wrap.map_or(local, |w| w.bend(local)))
+                    };
+                    Some((at(poly.points[i]), at(poly.points[(i + 1) % n])))
+                };
+                for side in ["right", "left"] {
+                    for edge in ["fore", "hind"] {
+                        if let (Some(a), Some(b)) = (
+                            world(&format!("sleeve-top-{side}"), edge),
+                            world(&format!("sleeve-under-{side}"), edge),
+                        ) {
+                            let straight = a.0.distance(b.0).min(a.0.distance(b.1));
+                            let other = a.1.distance(b.1).min(a.1.distance(b.0));
+                            eprintln!(
+                                "  {what}: {side} {edge} seam starts {:.0}/{:.0} mm apart at its ends",
+                                straight * 1000.,
+                                other * 1000.
+                            );
+                        }
+                    }
+                }
+            }
             starts_clear(t, &avatar.0, &what);
             if std::env::var_os("MENSWEAR_DEBUG").is_some() {
                 eprintln!("{what}: {}", c.summary);
@@ -424,9 +512,9 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear() {
 #[test]
 fn every_block_drafts_on_three_men() {
     for (name, avatar) in [
-        ("slim man", slim()),
-        ("muscular man", muscular()),
-        ("heavy man", heavy()),
+        ("slim man", slim(ARMS_OUT_DEGREES)),
+        ("muscular man", muscular(ARMS_OUT_DEGREES)),
+        ("heavy man", heavy(ARMS_OUT_DEGREES)),
     ] {
         for (block, v, label) in blocks() {
             let what = format!("{label} on the {name}");
@@ -446,15 +534,16 @@ fn every_block_drafts_on_three_men() {
 /// fronts up and the buttons tacked them into a tent over the chest; open, they fall back.
 const BUTTON_AFTER: f64 = 2.0;
 
-/// The figure the drape tests and pictures use: the slim man, or `MENSWEAR_MAN` (muscular,
-/// heavy, mannequin). The muscular man's chest and arm roots hold a sleeveless waistcoat up
-/// (see the doc): he is a diagnostic here.
-fn man() -> Avatar {
+/// The figure the drape tests and pictures use for a block: the slim man, or `MENSWEAR_MAN`
+/// (muscular, heavy, mannequin), his arms [`arms_out`] the block. The muscular man's chest
+/// and arm roots hold a sleeveless waistcoat up (see the doc): he is a diagnostic here.
+fn man(block: &str) -> Avatar {
+    let out = arms_out(block);
     match std::env::var("MENSWEAR_MAN").as_deref() {
-        Ok("muscular") => muscular(),
-        Ok("heavy") => heavy(),
+        Ok("muscular") => muscular(out),
+        Ok("heavy") => heavy(out),
         Ok("mannequin") => mannequin(),
-        _ => slim(),
+        _ => slim(out),
     }
 }
 
@@ -592,9 +681,6 @@ fn drape(
 /// until the body is as wide as it). `MENSWEAR_ONLY` picks a block, `MENSWEAR_SECONDS` the time.
 #[test]
 fn every_block_drapes_on_the_slim_man() {
-    let avatar = man();
-    let surface = Arc::new(avatar.0.clone());
-    let collider = MeshCollider::with_clearance(surface.clone(), 500_000.0, 0.0).unwrap();
     let only = std::env::var("MENSWEAR_ONLY").ok();
     let seconds: f64 = std::env::var("MENSWEAR_SECONDS")
         .ok()
@@ -604,6 +690,9 @@ fn every_block_drapes_on_the_slim_man() {
         if only.as_deref().is_some_and(|o| o != block) {
             continue;
         }
+        let avatar = man(block);
+        let surface = Arc::new(avatar.0.clone());
+        let collider = MeshCollider::with_clearance(surface.clone(), 500_000.0, 0.0).unwrap();
         // `MENSWEAR_SPEC` replaces the spec (a diagnostic: the same block with a field changed).
         let v = std::env::var("MENSWEAR_SPEC")
             .ok()
@@ -670,7 +759,18 @@ fn every_block_drapes_on_the_slim_man() {
         // Where the garment rests against where it was drafted: a waistcoat's back hem (25 cm
         // over the crotch) and front points (6.5 cm lower); trousers' waistband top (a body
         // rise over the crotch) and hems (the ankles).
-        let (rests, limits): (Vec<(&str, f64)>, [f64; 2]) = if block == "shirt" {
+        let (rests, limits): (Vec<(&str, f64)>, [f64; 2]) = if block == "suit_jacket" {
+            // A suit jacket's hem 5 cm under the crotch.
+            let drafted = body.crotch_y - 0.05 * s_;
+            (
+                vec![
+                    ("back hem", lowest("bodice-back") - drafted),
+                    ("right front hem", lowest("bodice-front-right") - drafted),
+                    ("left front hem", lowest("bodice-front-left") - drafted),
+                ],
+                [0.05, 0.08],
+            )
+        } else if block == "shirt" {
             // A shirt's hem reaches 2 cm over the crotch at the centre.
             let drafted = body.crotch_y + 0.02 * s_;
             (
@@ -762,7 +862,6 @@ fn every_block_drapes_on_the_slim_man() {
 fn write_every_block() {
     use fashioncraft::agent_headless::raster;
     use std::io::Write;
-    let avatar = man();
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/images/menswear");
     std::fs::create_dir_all(&dir).unwrap();
     let only = std::env::var("MENSWEAR_ONLY").ok();
@@ -774,6 +873,7 @@ fn write_every_block() {
         if only.as_deref().is_some_and(|o| o != block) {
             continue;
         }
+        let avatar = man(block);
         let slug = block.replace('_', "-");
         // `MENSWEAR_SPEC` replaces the spec here too (a diagnostic: the pictures of a variant).
         let mut v = std::env::var("MENSWEAR_SPEC")
