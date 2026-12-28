@@ -45,6 +45,39 @@ pub(super) fn chinese(text: &str) -> Option<&'static str> {
         "The {} line does not cross: {}. Lay the piece beside the silhouette on the board." => {
             "{}线未穿过：{}。请将裁片放在板面上的人形轮廓旁。"
         }
+        "Size chart" => "尺码表",
+        "Blouse, bodice or dress" => "衬衫、上身或连衣裙",
+        "Shirt or tee" => "衬衣或T恤",
+        "Jacket" => "夹克",
+        "Coat" => "大衣",
+        "Bust or chest" => "胸围",
+        "The pieces were drafted for the base size's body: read the size from it" => {
+            "裁片是按基础码的体型绘制的：据此读取尺码"
+        }
+        "Closest size: {} (by the {}). Chart − draft: bust {:+.0}, waist {:+.0}, hip {:+.0} mm." => {
+            "最接近的尺码：{}（按{}）。尺码表 − 纸样：胸围 {}、腰围 {}、臀围 {} 毫米。"
+        }
+        "Read from the base size's body." => "由基础码的体型读取。",
+        "Assuming the typical wearing ease of this kind of garment: bust {:.0}, waist {:.0}, hip {:.0} mm. A looser draft reads as a larger size." => {
+            "假定此类服装的常规穿着松量：胸围 {}、腰围 {}、臀围 {} 毫米。更宽松的纸样会被读作更大的尺码。"
+        }
+        "Not measured on the board, taken from the chart's medium figure: {}." => {
+            "板面上未测量，取自尺码表的中等体型：{}。"
+        }
+        "Create the chart's sizes with {} as the base" => "以 {} 为基础码创建尺码表中的各尺码",
+        "Every size of the chart with its body; the pieces stay as drawn in the base size" => {
+            "尺码表中的每个尺码及其体型；裁片保持基础码的绘制状态"
+        }
+        "Base body: the chart's {}" => "基础码体型：尺码表中的 {}",
+        "Give the base size this chart size's body" => "把此尺码表尺码的体型赋给基础码",
+        "To read the draft's size, open an avatar with its joints and lay the pieces beside the silhouette on the board, or give the base size its body." => {
+            "要读取纸样的尺码，请打开带关节的人台并将裁片放在板面上的人形轮廓旁，或给基础码设定体型。"
+        }
+        "Bodies from this chart" => "从此尺码表取体型",
+        "Each size whose name the chart has takes the chart's body; the others keep theirs" => {
+            "名称在尺码表中的每个尺码采用尺码表的体型；其余尺码保持不变"
+        }
+        "Not in this chart: {}." => "不在此尺码表中：{}。",
         "File" => "文件",
         "Edit" => "编辑",
         "3D Garment" => "3D 服装",

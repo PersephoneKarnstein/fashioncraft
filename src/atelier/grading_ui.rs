@@ -43,6 +43,12 @@ pub(super) struct GradingUi {
     scrolled_to: Option<(String, usize)>,
     /// Growth of the body per size for "Fill from the base": height, bust, waist, hip, mm.
     body_step_mm: [f64; 4],
+    /// The shipped size chart picked in the window.
+    chart_id: String,
+    /// The kind of garment the draft is, for the ease assumed when its size is read.
+    kind: grading::chart::GarmentKind,
+    /// The base size's body is the mannequin's, so the draft's size is read from it directly.
+    drafted_for_mannequin: bool,
 }
 
 /// A figure to start a size's body from when neither the mannequin nor the base size gives
@@ -82,6 +88,9 @@ impl Default for GradingUi {
             pom_segments: vec![],
             scrolled_to: None,
             body_step_mm: [0., 40., 40., 40.],
+            chart_id: "women-4cm".into(),
+            kind: grading::chart::GarmentKind::Bodice,
+            drafted_for_mannequin: true,
         }
     }
 }
@@ -95,6 +104,8 @@ pub(super) enum Change {
     Edit(&'static str, GradingEdit),
     /// Start grading the garment.
     Create(Vec<String>, usize),
+    /// Start grading it with a size chart's sizes and bodies, the base at this index.
+    CreateFromChart(grading::chart::SizeChart, usize),
     /// Stop grading it.
     Remove,
     /// Show a size (not an edit).
@@ -203,6 +214,19 @@ impl Atelier {
                         let mut t = before.clone();
                         t.grading = Some(g);
                         (t, Some("Create sizes"))
+                    }
+                    Err(e) => {
+                        self.status = e;
+                        return;
+                    }
+                }
+            }
+            Change::CreateFromChart(chart, base) => {
+                match Grading::from_chart(i18n::tr(ui_lang, "Sizes"), &chart, base) {
+                    Ok(g) => {
+                        let mut t = before.clone();
+                        t.grading = Some(g);
+                        (t, Some("Create sizes from a chart"))
                     }
                     Err(e) => {
                         self.status = e;
@@ -672,6 +696,8 @@ impl Atelier {
             {
                 changes.push(Change::Create(sizes, base));
             }
+            ui.separator();
+            self.size_chart_block(ui, None, changes);
             return;
         };
         let Some(group_id) = self.grading_group_id() else {
@@ -1070,6 +1096,8 @@ impl Atelier {
                     }
                 });
                 ui.add_space(4.);
+                self.size_chart_block(ui, Some(group), changes);
+                ui.add_space(4.);
                 ui.strong(tr("Ease"));
                 let Some(levels) = levels else {
                     ui.small(tr(
@@ -1152,6 +1180,205 @@ impl Atelier {
                     }
                 }
             });
+    }
+
+    /// A shipped size chart, and the size of the chart the draft is closest to: the garment
+    /// measured along the mannequin's levels less a typical ease for its kind, or the base
+    /// size's body when the draft was made for the mannequin, matched on the kind's key.
+    /// Without grading the chart's sizes can be created with the closest as the base; with a
+    /// group, its bodies can be taken from the chart by size name.
+    fn size_chart_block(
+        &mut self,
+        ui: &mut egui::Ui,
+        group: Option<&grading::SizeGroup>,
+        changes: &mut Vec<Change>,
+    ) {
+        use grading::chart::{self, GarmentKind};
+        let ui_lang = self.prefs.language;
+        let tr = |text| i18n::tr(ui_lang, text);
+        let presets = chart::presets();
+        let levels: Option<Vec<(Level, f64)>> = self.body_level_heights().map(|heights| {
+            let v = super::board_display::silhouette_levels(&self.scene.collider.surface, heights);
+            Level::ALL.into_iter().zip(v).collect()
+        });
+        ui.strong(tr("Size chart"));
+        let s = &mut self.authoring.grading;
+        if !presets.iter().any(|c| c.id == s.chart_id) {
+            s.chart_id = presets[0].id.clone();
+        }
+        ui.horizontal_wrapped(|ui| {
+            egui::ComboBox::from_id_salt("grading-chart")
+                .selected_text(
+                    presets
+                        .iter()
+                        .find(|c| c.id == s.chart_id)
+                        .map_or("", |c| c.name.as_str()),
+                )
+                .show_ui(ui, |ui| {
+                    for c in &presets {
+                        if ui.selectable_label(c.id == s.chart_id, &c.name).clicked() {
+                            s.chart_id = c.id.clone();
+                        }
+                    }
+                });
+            ui.label(tr("Garment"));
+            egui::ComboBox::from_id_salt("grading-garment-kind")
+                .selected_text(tr(s.kind.label()))
+                .show_ui(ui, |ui| {
+                    for k in GarmentKind::ALL {
+                        if ui.selectable_label(s.kind == k, tr(k.label())).clicked() {
+                            s.kind = k;
+                        }
+                    }
+                });
+        });
+        let chart = presets
+            .iter()
+            .find(|c| c.id == s.chart_id)
+            .cloned()
+            .expect("a shipped chart");
+        let kind = s.kind;
+        ui.small(&chart.note);
+        let base_body = group.and_then(|g| g.bodies.get(&g.base).copied());
+        if base_body.is_some() {
+            ui.checkbox(
+                &mut self.authoring.grading.drafted_for_mannequin,
+                tr("The pieces were drafted for the base size's body: read the size from it"),
+            );
+        }
+        let use_base = base_body.is_some() && self.authoring.grading.drafted_for_mannequin;
+        // The body the draft was made for.
+        let template = &self.project.template;
+        let girths: [Option<f64>; 3] = match (&levels, use_base) {
+            (Some(levels), false) => {
+                let placements = authoring::board_placements(template);
+                match ease::base_girths(template, &placements, group, levels) {
+                    Ok(rows) => {
+                        let mut g = [None; 3];
+                        for (k, level) in Level::ALL.into_iter().enumerate() {
+                            if let Some(row) = rows.iter().find(|r| r.level == level)
+                                && !row.pieces.is_empty()
+                            {
+                                g[k] = Some(row.garment_m);
+                            }
+                        }
+                        g
+                    }
+                    Err(e) => {
+                        ui.colored_label(super::workspace::warn_ink(ui.visuals()), e);
+                        return;
+                    }
+                }
+            }
+            _ => [None; 3],
+        };
+        let medium = chart.sizes[chart.sizes.len() / 2].body;
+        let body = match (use_base, base_body) {
+            (true, Some(b)) => Some(b),
+            _ if girths.iter().any(Option::is_some) => Some(chart::implied_body(
+                girths,
+                kind,
+                &base_body.unwrap_or(medium),
+            )),
+            _ => None,
+        };
+        let key = kind.key();
+        let found = body.and_then(|b| chart::match_size(&chart, &b, key));
+        match (&body, &found) {
+            (Some(_), Some(m)) => {
+                let [db, dw, dh] = m.residual_m.map(|r| r * 1000.);
+                ui.label(i18n::trf!(
+                    "Closest size: {} (by the {}). Chart − draft: bust {:+.0}, waist {:+.0}, hip {:+.0} mm.",
+                    m.name,
+                    tr(key.label()).to_lowercase(),
+                    db,
+                    dw,
+                    dh
+                ));
+                if use_base {
+                    ui.small(tr("Read from the base size's body."));
+                } else {
+                    let ease = kind.typical_ease_m().map(|e| e * 1000.);
+                    ui.small(i18n::trf!(
+                        "Assuming the typical wearing ease of this kind of garment: bust {:.0}, waist {:.0}, hip {:.0} mm. A looser draft reads as a larger size.",
+                        ease[0],
+                        ease[1],
+                        ease[2]
+                    ));
+                }
+                let levels_missing: Vec<&str> = Level::ALL
+                    .iter()
+                    .zip(&girths)
+                    .filter(|(_, g)| g.is_none())
+                    .map(|(l, _)| l.label())
+                    .collect();
+                if !use_base && !levels_missing.is_empty() {
+                    ui.small(i18n::trf!(
+                        "Not measured on the board, taken from the chart's medium figure: {}.",
+                        levels_missing
+                            .iter()
+                            .map(|l| tr(l))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                }
+                match group {
+                    None => {
+                        if ui
+                            .button(i18n::trf!("Create the chart's sizes with {} as the base", m.name))
+                            .on_hover_text(tr(
+                                "Every size of the chart with its body; the pieces stay as drawn in the base size",
+                            ))
+                            .clicked()
+                        {
+                            changes.push(Change::CreateFromChart(chart.clone(), m.index));
+                        }
+                    }
+                    Some(g) => {
+                        let (g_id, base_id) = (g.id.clone(), g.base.clone());
+                        let chosen = chart.sizes[m.index].body;
+                        if ui
+                            .button(i18n::trf!("Base body: the chart's {}", m.name))
+                            .on_hover_text(tr("Give the base size this chart size's body"))
+                            .clicked()
+                        {
+                            changes.push(edit("Base body from the chart", move |g, _| {
+                                g.set_body(&g_id, &base_id, chosen)
+                            }));
+                        }
+                    }
+                }
+            }
+            _ => {
+                ui.small(tr(
+                    "To read the draft's size, open an avatar with its joints and lay the pieces beside the silhouette on the board, or give the base size its body.",
+                ));
+            }
+        }
+        if let Some(g) = group {
+            let g_id = g.id.clone();
+            let chart_for_bodies = chart.clone();
+            if ui
+                .button(tr("Bodies from this chart"))
+                .on_hover_text(tr(
+                    "Each size whose name the chart has takes the chart's body; the others keep theirs",
+                ))
+                .clicked()
+            {
+                changes.push(edit("Bodies from a chart", move |g, _| {
+                    g.bodies_from_chart(&g_id, &chart_for_bodies).map(|_| ())
+                }));
+            }
+            let unmatched: Vec<&str> = g
+                .sizes
+                .iter()
+                .filter(|s| chart.size(&s.name).is_none())
+                .map(|s| s.name.as_str())
+                .collect();
+            if !unmatched.is_empty() {
+                ui.small(i18n::trf!("Not in this chart: {}.", unmatched.join(", ")));
+            }
+        }
     }
 
     /// The per-size body step the drafter typed, as a body: the arm and the inside leg follow
@@ -1951,6 +2178,46 @@ pub(super) fn spanish(text: &str) -> Option<&'static str> {
         "The {} line does not cross: {}. Lay the piece beside the silhouette on the board." => {
             "La línea de {} no cruza: {}. Coloque la pieza junto a la silueta en el tablero."
         }
+        "Size chart" => "Tabla de tallas",
+        "Garment" => "Prenda",
+        "Blouse, bodice or dress" => "Blusa, cuerpo o vestido",
+        "Shirt or tee" => "Camisa o camiseta",
+        "Jacket" => "Chaqueta",
+        "Coat" => "Abrigo",
+        "Skirt" => "Falda",
+        "Trousers" => "Pantalón",
+        "Bust or chest" => "Busto o pecho",
+        "The pieces were drafted for the base size's body: read the size from it" => {
+            "Las piezas se trazaron para el cuerpo de la talla base: leer la talla de él"
+        }
+        "Closest size: {} (by the {}). Chart − draft: bust {:+.0}, waist {:+.0}, hip {:+.0} mm." => {
+            "Talla más cercana: {} (por el {}). Tabla − patrón: busto {:+.0}, cintura {:+.0}, cadera {:+.0} mm."
+        }
+        "Read from the base size's body." => "Leída del cuerpo de la talla base.",
+        "Assuming the typical wearing ease of this kind of garment: bust {:.0}, waist {:.0}, hip {:.0} mm. A looser draft reads as a larger size." => {
+            "Suponiendo la holgura habitual de este tipo de prenda: busto {:.0}, cintura {:.0}, cadera {:.0} mm. Un patrón más holgado se lee como una talla mayor."
+        }
+        "Not measured on the board, taken from the chart's medium figure: {}." => {
+            "Sin medir en el tablero, tomado de la figura media de la tabla: {}."
+        }
+        "Create the chart's sizes with {} as the base" => {
+            "Crear las tallas de la tabla con {} como base"
+        }
+        "Every size of the chart with its body; the pieces stay as drawn in the base size" => {
+            "Todas las tallas de la tabla con su cuerpo; las piezas quedan como están dibujadas en la talla base"
+        }
+        "Base body: the chart's {}" => "Cuerpo base: la {} de la tabla",
+        "Give the base size this chart size's body" => {
+            "Dar a la talla base el cuerpo de esta talla de la tabla"
+        }
+        "To read the draft's size, open an avatar with its joints and lay the pieces beside the silhouette on the board, or give the base size its body." => {
+            "Para leer la talla del patrón, abra un avatar con sus articulaciones y coloque las piezas junto a la silueta en el tablero, o dé su cuerpo a la talla base."
+        }
+        "Bodies from this chart" => "Cuerpos de esta tabla",
+        "Each size whose name the chart has takes the chart's body; the others keep theirs" => {
+            "Cada talla cuyo nombre esté en la tabla toma el cuerpo de la tabla; las demás conservan el suyo"
+        }
+        "Not in this chart: {}." => "No están en esta tabla: {}.",
         "Base" => "Base",
         "Shown" => "Visible",
         "In 3D" => "En 3D",

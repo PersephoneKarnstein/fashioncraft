@@ -44,6 +44,43 @@ pub(super) fn portuguese(text: &str) -> Option<&'static str> {
         "The {} line does not cross: {}. Lay the piece beside the silhouette on the board." => {
             "A linha de {} não cruza: {}. Coloque a peça ao lado da silhueta na prancha."
         }
+        "Size chart" => "Tabela de tamanhos",
+        "Blouse, bodice or dress" => "Blusa, corpo ou vestido",
+        "Shirt or tee" => "Camisa ou camiseta",
+        "Jacket" => "Jaqueta",
+        "Coat" => "Casaco",
+        "Bust or chest" => "Busto ou tórax",
+        "The pieces were drafted for the base size's body: read the size from it" => {
+            "As peças foram traçadas para o corpo do tamanho base: ler o tamanho a partir dele"
+        }
+        "Closest size: {} (by the {}). Chart − draft: bust {:+.0}, waist {:+.0}, hip {:+.0} mm." => {
+            "Tamanho mais próximo: {} (pelo {}). Tabela − molde: busto {:+.0}, cintura {:+.0}, quadril {:+.0} mm."
+        }
+        "Read from the base size's body." => "Lido do corpo do tamanho base.",
+        "Assuming the typical wearing ease of this kind of garment: bust {:.0}, waist {:.0}, hip {:.0} mm. A looser draft reads as a larger size." => {
+            "Supondo a folga de uso habitual deste tipo de peça: busto {:.0}, cintura {:.0}, quadril {:.0} mm. Um molde mais folgado é lido como um tamanho maior."
+        }
+        "Not measured on the board, taken from the chart's medium figure: {}." => {
+            "Não medido na prancha, tomado da figura média da tabela: {}."
+        }
+        "Create the chart's sizes with {} as the base" => {
+            "Criar os tamanhos da tabela com {} como base"
+        }
+        "Every size of the chart with its body; the pieces stay as drawn in the base size" => {
+            "Todos os tamanhos da tabela com seus corpos; as peças ficam como desenhadas no tamanho base"
+        }
+        "Base body: the chart's {}" => "Corpo base: o {} da tabela",
+        "Give the base size this chart size's body" => {
+            "Dar ao tamanho base o corpo deste tamanho da tabela"
+        }
+        "To read the draft's size, open an avatar with its joints and lay the pieces beside the silhouette on the board, or give the base size its body." => {
+            "Para ler o tamanho do molde, abra um avatar com suas articulações e coloque as peças ao lado da silhueta na prancha, ou dê um corpo ao tamanho base."
+        }
+        "Bodies from this chart" => "Corpos desta tabela",
+        "Each size whose name the chart has takes the chart's body; the others keep theirs" => {
+            "Cada tamanho cujo nome está na tabela recebe o corpo da tabela; os outros mantêm o seu"
+        }
+        "Not in this chart: {}." => "Não estão nesta tabela: {}.",
         "2D only" => "Somente 2D",
         "2D patterns at 1:1…" => "Moldes 2D em 1:1…",
         "2D snapping" => "Ajuste 2D",

@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub mod apply;
 pub mod body;
+pub mod chart;
 pub mod dxf;
 pub mod ease;
 pub mod pom;
@@ -795,6 +796,43 @@ impl Grading {
     }
 
     // --- Bodies ------------------------------------------------------------------------
+
+    /// A grading with one group of the chart's sizes, each with the chart's body, `base`
+    /// being the index of the base size in the chart.
+    pub fn from_chart(group: &str, chart: &chart::SizeChart, base: usize) -> Result<Self, String> {
+        chart.validate()?;
+        let names: Vec<&str> = chart.names();
+        let mut grading = Self::new(group, &names, base)?;
+        let g = &mut grading.groups[0];
+        g.bodies = g
+            .sizes
+            .iter()
+            .zip(&chart.sizes)
+            .map(|(s, c)| (s.id.clone(), c.body))
+            .collect();
+        grading.validate()?;
+        Ok(grading)
+    }
+    /// Give the sizes of `group` whose names the chart has (any case) the chart's bodies;
+    /// returns the names of the group's sizes the chart lacks, which keep what they had.
+    pub fn bodies_from_chart(
+        &mut self,
+        group: &str,
+        chart: &chart::SizeChart,
+    ) -> Result<Vec<String>, String> {
+        chart.validate()?;
+        let g = self.group_mut(group)?;
+        let mut unmatched = vec![];
+        for size in &g.sizes {
+            match chart.size(&size.name) {
+                Some(c) => {
+                    g.bodies.insert(size.id.clone(), c.body);
+                }
+                None => unmatched.push(size.name.clone()),
+            }
+        }
+        Ok(unmatched)
+    }
 
     /// Give `size` of `group` the body it is graded for.
     pub fn set_body(&mut self, group: &str, size: &str, body: body::Body) -> Result<(), String> {

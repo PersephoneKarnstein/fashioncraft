@@ -107,6 +107,33 @@ darted bodice reads wider than it is sewn; the ease's change from the base is un
 The code is `src/garment/grading/body.rs` and `ease.rs`; the board placement each piece is
 measured at is the document's layout (`authoring::board_placements`).
 
+### Size charts and the size of a draft
+
+`src/garment/grading/chart.rs` ships a few **size charts**: a named run of sizes, each with
+the body it stands for. They are FashionCraft's own runs, a medium figure stepped by the
+intervals the public sizing standard uses (EN 13402-3 designates bust, hip and height, with
+4 cm between adjacent bust or chest sizes; the trade also grades in 5 cm, the old 2 in, and
+6 cm for loose flat cutting), in one height class, with the usual ready-to-wear letters as
+labels, which vary by retailer, as each chart's note says. No published manufacturer's or
+author's table is reproduced; the drafter edits the bodies once the sizes are made.
+
+**Which size is this draft?** In the grading window (also before any sizes exist), pick a
+chart and the kind of garment. With an avatar and the pieces beside its silhouette, the
+pattern is measured along the bust, waist and hip lines (every piece, or the group's), the
+kind's **typical wearing ease** is taken away per level (a fitted bodice about 7 cm at the
+bust, a shirt 12, a jacket 10, a coat 15; skirts and trousers 5 at the hip and 2 at the
+waist: the middle of the ranges fitting manuals give for wovens, shown beside the answer),
+unmeasured levels come from the chart's medium figure, and the body that results is matched
+to the chart's **nearest size on the kind's key** (bust for bodices, shirts, jackets and
+coats; hip for skirts and trousers; the smaller size of two equally near), with the chart's
+girths less the draft's as residuals. When the base size already has a body and the pieces
+were drafted for it, the size is read from that body instead. Without sizes, **Create the
+chart's sizes with … as the base** makes the group with every chart size and its body, the
+pieces staying as drawn in the base; with a group, **Base body: the chart's …** gives the
+base that size's body and **Bodies from this chart** fills every size whose name the chart
+has (any case), listing the others. A looser draft reads as a larger size: the ease
+assumption is the method's limit, and the answer always shows it.
+
 ## The size on show
 
 The board always edits the base size: dragging a point changes the pattern, and every size
@@ -328,6 +355,11 @@ dropped with a removed one; the ease table on the graded T-shirt (the base's gir
 independent chord count, a size graded 10 mm a side on both pieces grows 40 mm along the
 same line, a body growing 50 mm there drifts −10 mm, a size without a body has no ease);
 pieces counted by their cutting and the fold, and a line that misses them reported.
+`tests/size_chart.rs`: the shipped charts are valid runs; a body matches the nearest size on
+its key and the smaller of two equally near; a measured garment implies the body it was
+drafted for by the kind's ease; an ungraded T-shirt is measured, sized and graded from the
+chart with the matched size as the base and every size's body; a group's bodies come from a
+chart by size name, the unmatched listed.
 `src/garment/grading/tests.rs`: the interpolation reproduces affine movements inside a concave
 outline and keeps the outline's own, and the notch modes. `src/atelier/dxf_aama_ui.rs`: a
 graded export writes its `.rul`, and the import review finds it beside the DXF (any case of

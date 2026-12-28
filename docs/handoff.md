@@ -31,10 +31,30 @@ byte-identically. Design and sources in [grading.md](grading.md#bodies-and-ease)
   --no-fail-fast -- --test-threads=2`: 225 binaries, 1,745 passed, 0 failed, 6 ignored;
   `cargo build --locked -j 2` passes; `cargo fmt --check` clean. The window itself was not
   exercised in a native run.
-- **Next on the branch:** size-chart presets with provenance and the matcher ("this draft is
-  about a Men's L"), then the distribution engine writing rules from the bodies. The branch
-  must stay independent of `feature/corset`; the parametric engine from the made-to-measure
-  drafters waits for reconciliation.
+- **Size charts and the size of a draft (second commit; `src/garment/grading/chart.rs`,
+  `grading_ui::size_chart_block`, [grading.md](grading.md#size-charts-and-the-size-of-a-draft)):**
+  five shipped charts (women 4/5/6 cm, men 4/5 cm: a medium figure stepped by the public
+  standard's intervals, one height class, retail letters as labels, each with a note saying
+  so; no published table reproduced); `match_size` picks the nearest size on one key
+  (bust for tops, hip for skirts and trousers, the smaller of two equally near) and reports
+  chart − draft residuals; `implied_body` takes a kind's typical wearing ease (a guide, shown
+  beside the answer) off the garment measured along the board's levels, now also for an
+  ungraded garment (`ease::base_girths`, `girth_at` taking `Option` group and size);
+  `Grading::from_chart` creates the sizes with their bodies (`Change::CreateFromChart`),
+  `bodies_from_chart` fills a group by size name. In the window: a chart and garment-kind
+  picker, "Closest size: …", a checkbox to read the size from the base body instead, "Create
+  the chart's sizes with … as the base" (no sizes yet) or "Base body: the chart's …" and
+  "Bodies from this chart" (a group). Agent tools do not expose the charts yet.
+- **Tests (observed 27 December, CPU):** `tests/size_chart.rs` 5 passed; `tests/body_ease.rs`
+  4 passed; `tests/grading.rs` 26 passed; the strict translation test passes; full suite for
+  the second commit: 226 binaries, 1,750 passed, 0 failed, 6 ignored; `cargo build --locked
+  -j 2` and `cargo fmt --check` clean.
+- **Next on the branch:** the distribution engine writing rules from the bodies (grade
+  frames per piece with the levels overridable in material coordinates; presets "Aldrich
+  form", "even quarter", "Armstrong missy"; suit jacket back/side body/forepart
+  0.25/0.35/0.40; trousers womenswear side-heavy or menswear half side / half fork). The
+  branch must stay independent of `feature/corset`; the parametric engine from the
+  made-to-measure drafters waits for reconciliation.
 
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 

@@ -131,23 +131,27 @@ pub fn multiplicity(panel: &crate::garment::template::Panel) -> u32 {
     cut * if on_fold { 2 } else { 1 }
 }
 
-/// The garment's girth at the board line `v` in `size` of `group`: the pieces of the group
-/// crossed by the line, each width counted by its multiplicity, and the pieces missed.
-/// `placements` gives each panel's board placement, indexed like `template.panels`.
+/// The garment's girth at the board line `v`: the pieces crossed by the line (those of
+/// `group` when one is given, else every piece), each width counted by its multiplicity,
+/// and the pieces missed. With `size`, a size of the group other than the base, the pieces
+/// are measured in that size along the same line of the pattern. `placements` gives each
+/// panel's board placement, indexed like `template.panels`.
 pub fn girth_at(
     template: &GarmentTemplate,
     placements: &[Placement2d],
-    group: &SizeGroup,
-    size: &str,
+    group: Option<&SizeGroup>,
+    size: Option<&str>,
     v: f64,
 ) -> Result<(Vec<PieceWidth>, Vec<String>), String> {
     let grading = template.grading.as_ref();
     let mut pieces = vec![];
     let mut missed = vec![];
     for (i, panel) in template.panels.iter().enumerate() {
-        let in_group = grading
-            .and_then(|g| g.group_of(&panel.id))
-            .is_some_and(|g| g.id == group.id);
+        let in_group = group.is_none_or(|group| {
+            grading
+                .and_then(|g| g.group_of(&panel.id))
+                .is_some_and(|g| g.id == group.id)
+        });
         let (Some(poly), Some(at), true) = (&panel.polygon, placements.get(i), in_group) else {
             continue;
         };
@@ -159,15 +163,17 @@ pub fn girth_at(
             missed.push(panel.id.clone());
             continue;
         }
-        let width = if group.is_base(size) {
-            spans.iter().map(|[a, b]| a.distance(*b)).sum()
-        } else {
-            let graded = apply::panel_in_size(template, &panel.id, size)?
-                .ok_or_else(|| format!("No polygon on {}", panel.id))?;
-            spans
-                .iter()
-                .map(|[a, b]| graded.field.map(*a).distance(graded.field.map(*b)))
-                .sum()
+        let graded_size = size.filter(|s| group.is_some_and(|g| !g.is_base(s)));
+        let width = match graded_size {
+            None => spans.iter().map(|[a, b]| a.distance(*b)).sum(),
+            Some(size) => {
+                let graded = apply::panel_in_size(template, &panel.id, size)?
+                    .ok_or_else(|| format!("No polygon on {}", panel.id))?;
+                spans
+                    .iter()
+                    .map(|[a, b]| graded.field.map(*a).distance(graded.field.map(*b)))
+                    .sum()
+            }
         };
         pieces.push(PieceWidth {
             panel: panel.id.clone(),
@@ -191,7 +197,7 @@ pub fn table(
         let body: Option<&Body> = group.bodies.get(&size.id);
         let mut rows = Vec::with_capacity(levels.len());
         for (level, v) in levels {
-            let (pieces, missed) = girth_at(template, placements, group, &size.id, *v)?;
+            let (pieces, missed) = girth_at(template, placements, Some(group), Some(&size.id), *v)?;
             let garment_m = pieces
                 .iter()
                 .map(|p| p.width_m * f64::from(p.multiplicity))
@@ -207,4 +213,30 @@ pub fn table(
         out.sizes.insert(size.id.clone(), rows);
     }
     Ok(out)
+}
+
+/// The garment as drawn, measured at `levels`, with no body: every piece when `group` is
+/// `None`, else the group's pieces. What the size matcher reads.
+pub fn base_girths(
+    template: &GarmentTemplate,
+    placements: &[Placement2d],
+    group: Option<&SizeGroup>,
+    levels: &[(Level, f64)],
+) -> Result<Vec<LevelEase>, String> {
+    levels
+        .iter()
+        .map(|(level, v)| {
+            let (pieces, missed) = girth_at(template, placements, group, None, *v)?;
+            Ok(LevelEase {
+                level: *level,
+                garment_m: pieces
+                    .iter()
+                    .map(|p| p.width_m * f64::from(p.multiplicity))
+                    .sum(),
+                body_m: None,
+                pieces,
+                missed,
+            })
+        })
+        .collect()
 }
