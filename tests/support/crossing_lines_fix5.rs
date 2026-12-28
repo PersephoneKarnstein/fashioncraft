@@ -2322,6 +2322,7 @@ fn fix5_m1_and_l3_shared_reattachment_and_hostile_commands() {
                 ],
                 base: "M".into(),
                 active: Some("L".into()),
+                bodies: Default::default(),
             }],
             panel_groups: BTreeMap::from([(pid47.clone(), "g1".into())]),
             panels: BTreeMap::from([(

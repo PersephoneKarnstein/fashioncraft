@@ -8,7 +8,9 @@ use fashioncraft::{
     authoring::{self, Edit},
     garment::GarmentTemplate,
     garment::grading::{
-        self, Grading, NotchMode, NotchRule, Target, apply, eval_mm,
+        self, Grading, NotchMode, NotchRule, Target, apply,
+        body::{Body, Level},
+        ease, eval_mm,
         pom::{self, MeasureKind, Segment},
     },
 };
@@ -39,7 +41,26 @@ pub(super) struct GradingUi {
     pom_segments: Vec<Segment>,
     /// The point whose row the table last scrolled to.
     scrolled_to: Option<(String, usize)>,
+    /// Growth of the body per size for "Fill from the base": height, bust, waist, hip, mm.
+    body_step_mm: [f64; 4],
 }
+
+/// A figure to start a size's body from when neither the mannequin nor the base size gives
+/// one: a medium adult, metres. The drafter edits it.
+const STARTING_BODY: Body = Body {
+    height_m: 1.70,
+    bust_m: 0.90,
+    waist_m: 0.72,
+    hip_m: 0.96,
+    arm_m: 0.60,
+    inseam_m: 0.78,
+};
+/// Shares of a height step that go to the arm and the inside leg when sizes are filled by
+/// steps: the proportions tall and short figures differ by in the standard height tables.
+const ARM_PER_HEIGHT: f64 = 0.31;
+const INSEAM_PER_HEIGHT: f64 = 0.5;
+/// Ease drift from the base size worth pointing out, metres.
+const EASE_DRIFT_M: f64 = 0.005;
 
 impl Default for GradingUi {
     fn default() -> Self {
@@ -60,6 +81,7 @@ impl Default for GradingUi {
             pom_to: None,
             pom_segments: vec![],
             scrolled_to: None,
+            body_step_mm: [0., 40., 40., 40.],
         }
     }
 }
@@ -845,6 +867,8 @@ impl Atelier {
             }
         });
         ui.separator();
+        self.bodies_and_ease(ui, &group, changes);
+        ui.separator();
         self.grade_table(ui, &group, changes);
         let template = &self.project.template;
         ui.separator();
@@ -893,6 +917,254 @@ impl Atelier {
             .clicked()
         {
             changes.push(Change::Remove);
+        }
+    }
+
+    /// The body each size is graded for, and the ease at the mannequin's bust, waist and hip
+    /// levels in every size: the pattern measured along those lines on the board, less the
+    /// body's girth.
+    fn bodies_and_ease(
+        &mut self,
+        ui: &mut egui::Ui,
+        group: &grading::SizeGroup,
+        changes: &mut Vec<Change>,
+    ) {
+        let ui_lang = self.prefs.language;
+        let tr = |text| i18n::tr(ui_lang, text);
+        let levels: Option<Vec<(Level, f64)>> = self.body_level_heights().map(|heights| {
+            let v = super::board_display::silhouette_levels(&self.scene.collider.surface, heights);
+            Level::ALL.into_iter().zip(v).collect()
+        });
+        let has_avatar = !self.project.avatar_removed
+            && !self.scene.collider.surface.vertices.is_empty()
+            && !self.project.avatar_path.as_os_str().is_empty();
+        let count = group.sizes.len();
+        egui::CollapsingHeader::new(workspace::section(tr("Bodies and ease")))
+            .id_salt("grading-bodies")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.small(tr(
+                    "The body each size is graded for, in millimetres. The ease table measures the pattern along the mannequin's bust, waist and hip lines on the board and takes the body's girth away.",
+                ));
+                egui::Grid::new("grading-bodies-table")
+                    .num_columns(8)
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.strong(tr("Size"));
+                        for label in Body::FIELD_LABELS {
+                            ui.strong(tr(label));
+                        }
+                        ui.label("");
+                        ui.end_row();
+                        let base_body = group.bodies.get(&group.base).copied();
+                        for size in &group.sizes {
+                            let rank = group.rank(&size.id).unwrap_or(0);
+                            ui.colored_label(size_color(rank, count), &size.name);
+                            let (g_id, s_id) = (group.id.clone(), size.id.clone());
+                            match group.bodies.get(&size.id).copied() {
+                                Some(body) => {
+                                    let fields = body.fields();
+                                    for (k, value) in fields.into_iter().enumerate() {
+                                        let key = format!("body-{}-{}-{k}", group.id, size.id);
+                                        let s = &mut self.authoring.grading;
+                                        if let Some(v) = mm_field(ui, &mut s.drafts, key, value, 58.)
+                                        {
+                                            let mut f = fields;
+                                            f[k] = v;
+                                            let (g_id, s_id) = (g_id.clone(), s_id.clone());
+                                            changes.push(edit("Size body", move |g, _| {
+                                                g.set_body(&g_id, &s_id, Body::from_fields(f))
+                                            }));
+                                        }
+                                    }
+                                    if ui.small_button(tr("Clear")).clicked() {
+                                        changes.push(edit("Clear size body", move |g, _| {
+                                            g.clear_bodies(&g_id, Some(&s_id))
+                                        }));
+                                    }
+                                }
+                                None => {
+                                    for _ in 0..6 {
+                                        ui.label("–");
+                                    }
+                                    if ui
+                                        .small_button(tr("Add body"))
+                                        .on_hover_text(tr(
+                                            "From the base size's body and the steps below, or a medium figure to edit",
+                                        ))
+                                        .clicked()
+                                    {
+                                        let step = self.body_step(&group.id);
+                                        let n = group.steps_from_base(&size.id).unwrap_or(0) as f64;
+                                        let body = match base_body {
+                                            Some(b) => b + step * n,
+                                            None => STARTING_BODY,
+                                        };
+                                        changes.push(edit("Size body", move |g, _| {
+                                            g.set_body(&g_id, &s_id, body)
+                                        }));
+                                    }
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+                ui.horizontal_wrapped(|ui| {
+                    let base_id = group.base.clone();
+                    let g_id = group.id.clone();
+                    let r = ui
+                        .add_enabled(has_avatar, egui::Button::new(tr("Base body from the mannequin")))
+                        .on_hover_text(tr("Measure the avatar's height, bust, waist, hip, arm and inside leg into the base size"))
+                        .on_disabled_hover_text(tr("Open an avatar with its joints first"));
+                    if r.clicked() {
+                        match super::avatar_shape_ui::measure_body(&self.project.avatar_path) {
+                            Ok(m) => {
+                                let body = Body {
+                                    height_m: m.height_m,
+                                    bust_m: m.bust_m,
+                                    waist_m: m.waist_m,
+                                    hip_m: m.hip_m,
+                                    arm_m: m.arm_m,
+                                    inseam_m: m.inseam_m,
+                                };
+                                changes.push(edit("Base body from the mannequin", move |g, _| {
+                                    g.set_body(&g_id, &base_id, body)
+                                }));
+                            }
+                            Err(e) => self.status = e,
+                        }
+                    }
+                    if !group.bodies.is_empty() && ui.button(tr("Clear all bodies")).clicked() {
+                        let g_id = group.id.clone();
+                        changes.push(edit("Clear size bodies", move |g, _| g.clear_bodies(&g_id, None)));
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("Step per size"));
+                    let s = &mut self.authoring.grading;
+                    for (k, label) in ["Height", "Bust", "Waist", "Hip"].into_iter().enumerate() {
+                        ui.label(tr(label));
+                        ui.add(
+                            egui::DragValue::new(&mut s.body_step_mm[k])
+                                .speed(1.)
+                                .range(-200.0..=200.0)
+                                .suffix(" mm"),
+                        );
+                    }
+                    let g_id = group.id.clone();
+                    let step = self.body_step(&group.id);
+                    if ui
+                        .add_enabled(
+                            group.bodies.contains_key(&group.base),
+                            egui::Button::new(tr("Fill from the base")),
+                        )
+                        .on_hover_text(tr(
+                            "Every size gets the base size's body plus these steps for each size above it, minus them below; the arm and the inside leg follow the height",
+                        ))
+                        .on_disabled_hover_text(tr("Give the base size its body first"))
+                        .clicked()
+                    {
+                        changes.push(edit("Fill size bodies", move |g, _| {
+                            g.fill_bodies_by_steps(&g_id, step)
+                        }));
+                    }
+                });
+                ui.add_space(4.);
+                ui.strong(tr("Ease"));
+                let Some(levels) = levels else {
+                    ui.small(tr(
+                        "Open an avatar with its joints: the board then draws its bust, waist and hip lines, and the ease table measures the pieces along them.",
+                    ));
+                    return;
+                };
+                let template = &self.project.template;
+                let placements = authoring::board_placements(template);
+                let table = match ease::table(template, &placements, group, &levels) {
+                    Ok(t) => t,
+                    Err(e) => {
+                        ui.colored_label(super::workspace::warn_ink(ui.visuals()), e);
+                        return;
+                    }
+                };
+                let shown: Vec<&grading::Size> = group.visible().collect();
+                egui::Grid::new("grading-ease-table")
+                    .num_columns(shown.len() + 1)
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.strong(tr("Level"));
+                        for size in &shown {
+                            let rank = group.rank(&size.id).unwrap_or(0);
+                            ui.colored_label(size_color(rank, count), &size.name);
+                        }
+                        ui.end_row();
+                        for level in Level::ALL {
+                            ui.label(tr(level.label()));
+                            for size in &shown {
+                                let Some(cell) = table.at(&size.id, level) else {
+                                    ui.label("–");
+                                    continue;
+                                };
+                                let garment = format!("{:.0}", cell.garment_m * 1000.);
+                                match (cell.ease_m(), table.drift_m(group, &size.id, level)) {
+                                    (Some(ease), drift) => {
+                                        let drift = drift.unwrap_or(0.);
+                                        let text = format!(
+                                            "{garment} − {:.0} = {:+.0}  ({:+.0})",
+                                            cell.body_m.unwrap_or(0.) * 1000.,
+                                            ease * 1000.,
+                                            drift * 1000.
+                                        );
+                                        if drift.abs() > EASE_DRIFT_M {
+                                            ui.colored_label(super::workspace::warn_ink(ui.visuals()), text)
+                                                .on_hover_text(tr("The ease at this level differs from the base size's: the grade and the body do not grow alike here"));
+                                        } else {
+                                            ui.label(text);
+                                        }
+                                    }
+                                    (None, _) => {
+                                        ui.label(format!("{garment} − ?"))
+                                            .on_hover_text(tr("Give this size a body to see its ease"));
+                                    }
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+                ui.small(tr(
+                    "Garment − body = ease, millimetres, and in brackets the change from the base size's ease. Pieces count as many times as they are cut, twice on the fold; dart intake is not taken away.",
+                ));
+                let base_rows = table.sizes.get(&group.base);
+                for level in Level::ALL {
+                    if let Some(cell) = base_rows.and_then(|rows| rows.iter().find(|e| e.level == level))
+                        && !cell.missed.is_empty()
+                    {
+                        let names: Vec<&str> = cell
+                            .missed
+                            .iter()
+                            .filter_map(|id| template.panels.iter().find(|p| &p.id == id))
+                            .map(|p| p.name.as_str())
+                            .collect();
+                        ui.small(i18n::trf!(
+                            "The {} line does not cross: {}. Lay the piece beside the silhouette on the board.",
+                            tr(level.label()),
+                            names.join(", ")
+                        ));
+                    }
+                }
+            });
+    }
+
+    /// The per-size body step the drafter typed, as a body: the arm and the inside leg follow
+    /// the height.
+    fn body_step(&self, _group: &str) -> Body {
+        let [h, b, w, hip] = self.authoring.grading.body_step_mm.map(|mm| mm * 0.001);
+        Body {
+            height_m: h,
+            bust_m: b,
+            waist_m: w,
+            hip_m: hip,
+            arm_m: h * ARM_PER_HEIGHT,
+            inseam_m: h * INSEAM_PER_HEIGHT,
         }
     }
 
@@ -1638,6 +1910,47 @@ pub(super) fn spanish(text: &str) -> Option<&'static str> {
         "Sizes" => "Tallas",
         "Size" => "Talla",
         "Base size" => "Talla base",
+        "Bodies and ease" => "Cuerpos y holgura",
+        "The body each size is graded for, in millimetres. The ease table measures the pattern along the mannequin's bust, waist and hip lines on the board and takes the body's girth away." => {
+            "El cuerpo para el que se escala cada talla, en milímetros. La tabla de holgura mide el patrón a lo largo de las líneas de busto, cintura y cadera del maniquí en el tablero y le resta el contorno del cuerpo."
+        }
+        "Height" => "Estatura",
+        "Bust" => "Busto",
+        "Waist" => "Cintura",
+        "Hip" => "Cadera",
+        "Arm" => "Brazo",
+        "Inside leg" => "Entrepierna",
+        "Add body" => "Añadir cuerpo",
+        "From the base size's body and the steps below, or a medium figure to edit" => {
+            "A partir del cuerpo de la talla base y los pasos de abajo, o una figura media para editar"
+        }
+        "Base body from the mannequin" => "Cuerpo base del maniquí",
+        "Measure the avatar's height, bust, waist, hip, arm and inside leg into the base size" => {
+            "Medir la estatura, el busto, la cintura, la cadera, el brazo y la entrepierna del avatar en la talla base"
+        }
+        "Open an avatar with its joints first" => "Abra antes un avatar con sus articulaciones",
+        "Clear all bodies" => "Quitar todos los cuerpos",
+        "Step per size" => "Paso por talla",
+        "Fill from the base" => "Rellenar desde la base",
+        "Every size gets the base size's body plus these steps for each size above it, minus them below; the arm and the inside leg follow the height" => {
+            "Cada talla recibe el cuerpo de la talla base más estos pasos por cada talla por encima, menos por debajo; el brazo y la entrepierna siguen a la estatura"
+        }
+        "Give the base size its body first" => "Dé antes su cuerpo a la talla base",
+        "Ease" => "Holgura",
+        "Open an avatar with its joints: the board then draws its bust, waist and hip lines, and the ease table measures the pieces along them." => {
+            "Abra un avatar con sus articulaciones: el tablero dibuja entonces sus líneas de busto, cintura y cadera, y la tabla de holgura mide las piezas a lo largo de ellas."
+        }
+        "Level" => "Nivel",
+        "The ease at this level differs from the base size's: the grade and the body do not grow alike here" => {
+            "La holgura en este nivel difiere de la de la talla base: el escalado y el cuerpo no crecen igual aquí"
+        }
+        "Give this size a body to see its ease" => "Dé un cuerpo a esta talla para ver su holgura",
+        "Garment − body = ease, millimetres, and in brackets the change from the base size's ease. Pieces count as many times as they are cut, twice on the fold; dart intake is not taken away." => {
+            "Prenda − cuerpo = holgura, en milímetros, y entre paréntesis el cambio respecto a la holgura de la talla base. Las piezas cuentan tantas veces como se cortan, el doble al doblez; no se descuenta la pinza."
+        }
+        "The {} line does not cross: {}. Lay the piece beside the silhouette on the board." => {
+            "La línea de {} no cruza: {}. Coloque la pieza junto a la silueta en el tablero."
+        }
         "Base" => "Base",
         "Shown" => "Visible",
         "In 3D" => "En 3D",

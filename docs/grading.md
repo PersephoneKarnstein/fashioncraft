@@ -78,6 +78,35 @@ files, which load and save exactly as before) holds:
 Two sizes of a pattern are never stored as geometry: a size is computed from the base and the
 rules when it is needed (`grading::apply`). Rule edits are ordinary undoable edits.
 
+## Bodies and ease
+
+Each size of a group can carry the **body** it is graded for: height, bust, waist and hip
+girths, arm length and inside leg, metres (`SizeGroup::bodies`, by size id; absent in files
+that have none, which load and save exactly as before). In the grading window, under **Bodies
+and ease**, each size's body is typed in millimetres, started from a medium figure or from
+the base size's body plus a step, taken for the base size from the mannequin (**Base body
+from the mannequin** measures the open avatar as the avatar shape window does), or filled for
+every size from the base by a **Step per size** of height, bust, waist and hip (the arm takes
+31 % of the height step and the inside leg 50 %, the shares tall and short figures differ by
+in the standard height tables). A size inserted between two sizes takes the body halfway
+between theirs; a removed size takes its body with it. Bodies are draft data: they do not
+enter the mesh, the physics or the exports.
+
+The **ease table** below the bodies measures the pattern along the mannequin's bust, waist
+and hip lines, the ones the board draws across it lined up with the silhouette, so it needs an
+avatar with its joints and the pieces laid beside the silhouette. For each size and level it
+shows garment − body = ease, millimetres, and in brackets the change from the base size's
+ease; a change over 5 mm is coloured as a warning: the grade and the body do not grow alike
+at that level. The garment's girth at a level is the sum of the pieces' widths along the line,
+each counted as many times as it is cut (`CutInfo::right + left`) and twice when it is cut on
+the fold. In a graded size the piece is measured along the same line of the pattern: the
+crossing points found in the base are mapped through the size's grading field, so the level
+follows the grade wherever it moved the line. Pieces the line does not cross in the base are
+listed under the table. Dart intake inside the outline is not taken away, so the waist of a
+darted bodice reads wider than it is sewn; the ease's change from the base is unaffected.
+The code is `src/garment/grading/body.rs` and `ease.rs`; the board placement each piece is
+measured at is the document's layout (`authoring::board_placements`).
+
 ## The size on show
 
 The board always edits the base size: dragging a point changes the pattern, and every size
@@ -293,6 +322,12 @@ seams, graphics and the inside following each size, the size on show compiling, 
 inserted, renamed and hidden, points of measure in every size, persistence (old files load
 unchanged), undo keeping the size on show, sums in fields, the rule table written and read
 (also by hand), DXF with `.rul` out and back, and two groups refused in one export.
+`tests/body_ease.rs`: bodies saved only when present and read back, refused out of range or
+for an unknown size; filled from the base by steps, interpolated for an inserted size and
+dropped with a removed one; the ease table on the graded T-shirt (the base's girth equals an
+independent chord count, a size graded 10 mm a side on both pieces grows 40 mm along the
+same line, a body growing 50 mm there drifts −10 mm, a size without a body has no ease);
+pieces counted by their cutting and the fold, and a line that misses them reported.
 `src/garment/grading/tests.rs`: the interpolation reproduces affine movements inside a concave
 outline and keeps the outline's own, and the notch modes. `src/atelier/dxf_aama_ui.rs`: a
 graded export writes its `.rul`, and the import review finds it beside the DXF (any case of

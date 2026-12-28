@@ -1,5 +1,41 @@
 # Repository handoff
 
+## Bodies per size and the ease table (`feature/auto-grading` from `92852a2`) — 27 December 2026
+
+First slice of automatic multi-size grading: the data every later step needs, with no rule
+generation yet. No physics, solver, mesh or export change; files without bodies save and load
+byte-identically. Design and sources in [grading.md](grading.md#bodies-and-ease).
+
+- **Bodies (`src/garment/grading/body.rs`, `SizeGroup::bodies`):** each size of a group can
+  carry the body it is graded for (height, bust, waist, hip, arm, inside leg, metres),
+  validated to a human range; `Grading::{set_body, clear_bodies, fill_bodies_by_steps}`;
+  an inserted size takes the body halfway between its neighbours (carried on at the ends),
+  a removed size takes its body away.
+- **Ease (`src/garment/grading/ease.rs`):** the pattern measured along a board line (the
+  mannequin's bust, waist and hip levels the board already draws) in the base, the crossing
+  points mapped through the size's grading field for other sizes, pieces counted by
+  `CutInfo` (cut as drawn + mirrored, twice on a valid fold edge), garment − body = ease and
+  its drift from the base per level and size; pieces a line misses are listed. Placements
+  come from the document's layout (`authoring::board_placements`). Dart intake is not
+  subtracted (documented).
+- **Window (`src/atelier/grading_ui.rs`):** "Bodies and ease" in the grading window: the body
+  table (Add body from the base and the steps or a medium figure; Clear), "Base body from the
+  mannequin" (`avatar_shape_ui::measure_body` on the open avatar), "Step per size" with "Fill
+  from the base" (arm 31 % and inside leg 50 % of the height step), and the ease table with
+  drift over 5 mm coloured as a warning. `Atelier::body_level_heights` is now `pub(super)`.
+- **Translations:** Spanish in `grading_ui::spanish`; Chinese and Portuguese in
+  `scripts/*/auto_grading_bodies.tsv` (drafted by the maintainers, to be checked), tables
+  regenerated; the strict completeness test passes.
+- **Tests (observed 27 December, CPU):** `tests/body_ease.rs` 4 passed; `tests/grading.rs`
+  26 passed; full suite `RAYON_NUM_THREADS=2 cargo test --locked --no-default-features -j 2
+  --no-fail-fast -- --test-threads=2`: 225 binaries, 1,745 passed, 0 failed, 6 ignored;
+  `cargo build --locked -j 2` passes; `cargo fmt --check` clean. The window itself was not
+  exercised in a native run.
+- **Next on the branch:** size-chart presets with provenance and the matcher ("this draft is
+  about a Men's L"), then the distribution engine writing rules from the bodies. The branch
+  must stay independent of `feature/corset`; the parametric engine from the made-to-measure
+  drafters waits for reconciliation.
+
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 
 No physics, solver or file-format change.

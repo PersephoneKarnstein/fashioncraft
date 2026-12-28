@@ -24,7 +24,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub mod apply;
+pub mod body;
 pub mod dxf;
+pub mod ease;
 pub mod pom;
 pub mod rul;
 #[cfg(test)]
@@ -66,6 +68,10 @@ pub struct SizeGroup {
     /// The size shown in 3D and simulated; absent means the base size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active: Option<String>,
+    /// The body each size is graded for, by size id; sizes without one are absent. Draft
+    /// data read by the ease table; absent in older documents.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bodies: BTreeMap<String, body::Body>,
 }
 
 impl SizeGroup {
@@ -418,6 +424,15 @@ impl Grading {
             {
                 return Err(format!("Size group {} shows an unknown size", group.name));
             }
+            for (size, body) in &group.bodies {
+                if group.rank(size).is_none() {
+                    return Err(format!(
+                        "Size group {} has a body for an unknown size",
+                        group.name
+                    ));
+                }
+                body.validate()?;
+            }
         }
         if self.panel_groups.values().any(|g| self.group(g).is_none()) {
             return Err("A panel is graded in an unknown size group".into());
@@ -559,6 +574,7 @@ impl Grading {
             base: sizes[base].id.clone(),
             sizes,
             active: None,
+            bodies: BTreeMap::new(),
         });
         if let Err(e) = self.validate() {
             self.groups.pop();
@@ -639,6 +655,9 @@ impl Grading {
             return Err(e);
         }
         let g = self.group(group).expect("checked").clone();
+        if let Some(body) = interpolate_body(&g, rank) {
+            self.group_mut(group)?.bodies.insert(id.clone(), body);
+        }
         let in_group = |panel: &str, grading: &Grading| {
             grading.group_of(panel).is_some_and(|pg| pg.id == g.id)
         };
@@ -734,6 +753,7 @@ impl Grading {
             .collect();
         let g = self.group_mut(group)?;
         g.sizes.remove(rank);
+        g.bodies.remove(size);
         if g.active.as_deref() == Some(size) {
             g.active = None;
         }
@@ -771,6 +791,52 @@ impl Grading {
             return Err("Show the size before choosing it".into());
         }
         g.active = (!g.is_base(size)).then(|| size.to_string());
+        Ok(())
+    }
+
+    // --- Bodies ------------------------------------------------------------------------
+
+    /// Give `size` of `group` the body it is graded for.
+    pub fn set_body(&mut self, group: &str, size: &str, body: body::Body) -> Result<(), String> {
+        body.validate()?;
+        let g = self.group_mut(group)?;
+        if g.rank(size).is_none() {
+            return Err("No such size".into());
+        }
+        g.bodies.insert(size.into(), body);
+        Ok(())
+    }
+    /// Forget the body of `size`, or of every size of the group when `size` is `None`.
+    pub fn clear_bodies(&mut self, group: &str, size: Option<&str>) -> Result<(), String> {
+        let g = self.group_mut(group)?;
+        match size {
+            Some(s) => {
+                g.bodies.remove(s);
+            }
+            None => g.bodies.clear(),
+        }
+        Ok(())
+    }
+    /// Give every size of `group` the base size's body plus `step` for each size it is above
+    /// the base (minus it for each size below). The base size needs a body first.
+    pub fn fill_bodies_by_steps(&mut self, group: &str, step: body::Body) -> Result<(), String> {
+        let g = self.group_mut(group)?;
+        let base = *g
+            .bodies
+            .get(&g.base)
+            .ok_or("Give the base size its body first")?;
+        let filled: Vec<(String, body::Body)> = g
+            .sizes
+            .iter()
+            .map(|s| {
+                let n = g.steps_from_base(&s.id).unwrap_or(0) as f64;
+                (s.id.clone(), base + step * n)
+            })
+            .collect();
+        for (_, body) in &filled {
+            body.validate()?;
+        }
+        g.bodies = filled.into_iter().collect();
         Ok(())
     }
 
@@ -895,6 +961,31 @@ impl Grading {
             self.graphics.insert(graphic.into(), rule);
         }
         self.validate()
+    }
+}
+
+/// The body for a size just inserted at `rank`: halfway between its neighbours' bodies, or
+/// carried on from the two sizes before (or after) it at either end, when those have bodies.
+fn interpolate_body(group: &SizeGroup, rank: usize) -> Option<body::Body> {
+    let n = group.sizes.len();
+    let at = |r: usize| group.bodies.get(&group.sizes[r].id).copied();
+    match (rank.checked_sub(1), (rank + 1 < n).then_some(rank + 1)) {
+        (Some(lo), Some(hi)) => Some((at(lo)? + at(hi)?) * 0.5),
+        (Some(lo), None) => {
+            let a = at(lo)?;
+            Some(match lo.checked_sub(1).and_then(at) {
+                Some(b) => a + (a - b),
+                None => a,
+            })
+        }
+        (None, Some(hi)) => {
+            let a = at(hi)?;
+            Some(match (hi + 1 < n).then(|| at(hi + 1)).flatten() {
+                Some(b) => a + (a - b),
+                None => a,
+            })
+        }
+        (None, None) => None,
     }
 }
 

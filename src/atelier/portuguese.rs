@@ -8,6 +8,42 @@
 /// Brazilian Portuguese for the interface; `None` for text that is not its own.
 pub(super) fn portuguese(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Bodies and ease" => "Corpos e folga",
+        "The body each size is graded for, in millimetres. The ease table measures the pattern along the mannequin's bust, waist and hip lines on the board and takes the body's girth away." => {
+            "O corpo para o qual cada tamanho é graduado, em milímetros. A tabela de folga mede o molde ao longo das linhas de busto, cintura e quadril do manequim na prancha e subtrai o contorno do corpo."
+        }
+        "Arm" => "Braço",
+        "Inside leg" => "Entrepernas",
+        "Add body" => "Adicionar corpo",
+        "From the base size's body and the steps below, or a medium figure to edit" => {
+            "A partir do corpo do tamanho base e dos passos abaixo, ou de uma figura média para editar"
+        }
+        "Base body from the mannequin" => "Corpo base a partir do manequim",
+        "Measure the avatar's height, bust, waist, hip, arm and inside leg into the base size" => {
+            "Medir a altura, o busto, a cintura, o quadril, o braço e as entrepernas do avatar no tamanho base"
+        }
+        "Open an avatar with its joints first" => "Abra antes um avatar com suas articulações",
+        "Clear all bodies" => "Limpar todos os corpos",
+        "Step per size" => "Passo por tamanho",
+        "Fill from the base" => "Preencher a partir da base",
+        "Every size gets the base size's body plus these steps for each size above it, minus them below; the arm and the inside leg follow the height" => {
+            "Cada tamanho recebe o corpo do tamanho base mais estes passos para cada tamanho acima, menos para cada um abaixo; o braço e as entrepernas acompanham a altura"
+        }
+        "Give the base size its body first" => "Dê antes um corpo ao tamanho base",
+        "Open an avatar with its joints: the board then draws its bust, waist and hip lines, and the ease table measures the pieces along them." => {
+            "Abra um avatar com suas articulações: a prancha então desenha suas linhas de busto, cintura e quadril, e a tabela de folga mede as peças ao longo delas."
+        }
+        "Level" => "Nível",
+        "The ease at this level differs from the base size's: the grade and the body do not grow alike here" => {
+            "A folga neste nível difere da do tamanho base: a graduação e o corpo não crescem igual aqui"
+        }
+        "Give this size a body to see its ease" => "Dê um corpo a este tamanho para ver sua folga",
+        "Garment − body = ease, millimetres, and in brackets the change from the base size's ease. Pieces count as many times as they are cut, twice on the fold; dart intake is not taken away." => {
+            "Peça − corpo = folga, em milímetros, e entre parênteses a mudança em relação à folga do tamanho base. As peças contam tantas vezes quantas são cortadas, duas na dobra; a pence não é descontada."
+        }
+        "The {} line does not cross: {}. Lay the piece beside the silhouette on the board." => {
+            "A linha de {} não cruza: {}. Coloque a peça ao lado da silhueta na prancha."
+        }
         "2D only" => "Somente 2D",
         "2D patterns at 1:1…" => "Moldes 2D em 1:1…",
         "2D snapping" => "Ajuste 2D",
