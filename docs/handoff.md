@@ -49,12 +49,54 @@ byte-identically. Design and sources in [grading.md](grading.md#bodies-and-ease)
   4 passed; `tests/grading.rs` 26 passed; the strict translation test passes; full suite for
   the second commit: 226 binaries, 1,750 passed, 0 failed, 6 ignored; `cargo build --locked
   -j 2` and `cargo fmt --check` clean.
-- **Next on the branch:** the distribution engine writing rules from the bodies (grade
-  frames per piece with the levels overridable in material coordinates; presets "Aldrich
-  form", "even quarter", "Armstrong missy"; suit jacket back/side body/forepart
-  0.25/0.35/0.40; trousers womenswear side-heavy or menswear half side / half fork). The
-  branch must stay independent of `feature/corset`; the parametric engine from the
-  made-to-measure drafters waits for reconciliation.
+- **Grading from the bodies (third commit; `src/garment/grading/distribute.rs`,
+  `grading_ui::auto_grade_block`, [grading.md](grading.md#grading-from-the-bodies)):** the rule
+  engine writes a point rule for every outline point of the group's pieces from each size's
+  body over the base's, as one undoable edit ("Grade automatically"). Across: each level's
+  girth increment is split by **shares** among the pieces of a family (tops; skirts;
+  trousers), counted over every copy and divided by the cut multiplicity, and spread linearly
+  from an **anchor** (fold or centre edge, else the piece's middle) by each point's distance
+  as a fraction of the piece's width at its level, clamped to the outline; a corner outside
+  the levels at the end of a straight edge through the nearest level is graded as the
+  crossing, so the ease holds exactly at the levels (the T-shirt's underarm above the bust
+  line). Along: height scaling about the bust (tops) or hip (bottoms) line plus the manuals'
+  girth-linked depths (`SCYE_PER_BUST` 0.10, `WAIST_HIP_PER_HIP` 0.06); sleeves follow the
+  arm and grow with the bust (0.32 top arm, 0.10 wrist); trouser legs follow the inside leg.
+  **Frames** per piece (`Grading::frames`: kind, anchor, optional share; guessed from the
+  name and fold edge, saved once picked, dropped with the piece) and three **distributions**
+  (even; form bodice 0.4/0.6; tailored 0.25/0.35/0.40) with shares normalised over the
+  pieces present. Skipped pieces (kind "other", no level crossing) and sizes without a body
+  are listed. The engine reads the board's vertical as the body's.
+- **Fit to a body (same commit; `distribute::refit`, `grading_ui::fit_block`,
+  `Change::Replace`, [grading.md](grading.md#fit-to-a-body)):** the one-body refit the owner
+  asked for beside multi-sizing: from the drafted-for body (the base's body or the chart
+  block's reading) to a target body (typed, measured from the mannequin, or a chart size),
+  the engine's one-size grade is baked into the pieces through `apply::template_in_size`
+  (names, curves, notches, holes, lines and seams kept; an existing grading keeps its rules
+  with its base body updated), one history step. Deterministic, no drape in the loop.
+- **Pieces read on the body (`ease::placements_on_body`, `grading_ui::level_placements`):**
+  found by the scripted check on the bundled T-shirt, whose pieces lie at the board's top
+  while the silhouette's level lines run through the body: the ease table, the chart reading,
+  the engine and the refit now read each upright piece at the height its 3D placement hangs
+  it (silhouette frame, head top at v = 0), and only a piece turned over or laid flat in 3D
+  at its board layout. The refit also keeps the board layout where it was (baking moves the
+  material origin to zero; the 3D placement was already moved back).
+- **Scripted check (`FASHIONCRAFT_DEMO=auto-grading fashioncraft`, `demo_auto_grading.rs`):**
+  on the bundled T-shirt: the chart reads the draft's size, creates the sizes with bodies,
+  "Grade automatically", the largest size shown and draped, every size over the base, a
+  refit 4 cm fuller, undo. Click targets `grading.chart.create`, `grading.bodies`,
+  `grading.auto`, `grading.fit`. Its review is written to `demo-auto-grading/review.md` in
+  the session folder; the result of the owner's run is recorded in the commit message.
+- **Tests (observed 28 December, CPU):** `tests/distribute.rs` 7 passed (see grading.md);
+  the strict translation test passes; full suite for the third commit: 226 binaries,
+  1,757 passed, 0 failed, 6 ignored; clippy, `cargo build --locked -j 2` and
+  `cargo fmt --check` clean.
+- **Next on the branch:** a "split at the levels" helper so curved side seams hold the ease
+  exactly; dart rules; the drape verification gate (grain geometry, wrinkle taxonomy) as a
+  check, never in the loop; agent tools for charts, frames, the engine and the refit;
+  per-piece level overrides and a trouser side/fork ratio. The branch must stay independent
+  of `feature/corset`; the parametric engine from the made-to-measure drafters waits for
+  reconciliation.
 
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 

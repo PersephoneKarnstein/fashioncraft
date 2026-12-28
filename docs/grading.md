@@ -94,12 +94,20 @@ enter the mesh, the physics or the exports.
 
 The **ease table** below the bodies measures the pattern along the mannequin's bust, waist
 and hip lines, the ones the board draws across it lined up with the silhouette, so it needs an
-avatar with its joints and the pieces laid beside the silhouette. For each size and level it
+avatar with its joints. Each piece is read at the height its 3D placement hangs it on the
+body (`ease::placements_on_body`: a piece whose placement keeps its grain within about 18° of
+the body's vertical is measured as if laid on the board at that height, wherever it actually
+lies); a piece turned over or laid flat in 3D is read where it lies beside the silhouette on
+the board. The rule engine and the refit read the pieces the same way. For each size and level it
 shows garment − body = ease, millimetres, and in brackets the change from the base size's
 ease; a change over 5 mm is coloured as a warning: the grade and the body do not grow alike
 at that level. The garment's girth at a level is the sum of the pieces' widths along the line,
-each counted as many times as it is cut (`CutInfo::right + left`) and twice when it is cut on
-the fold. In a graded size the piece is measured along the same line of the pattern: the
+each the span at the piece's middle (a cut-on sleeve the line also runs through is left out,
+as the tape leaves it out), counted as many times as the piece is cut (`CutInfo::right +
+left`) and twice when it is cut on the fold. A piece whose cut-on sleeves the bust line runs
+through above the underarm is read at the first line below it where the sleeves part from
+the body, just under the underarm, as a kimono block is measured (`ease::underarm_line`,
+also used by the rule engine); the bundled T-shirt is such a piece on the mannequin. In a graded size the piece is measured along the same line of the pattern: the
 crossing points found in the base are mapped through the size's grading field, so the level
 follows the grade wherever it moved the line. Pieces the line does not cross in the base are
 listed under the table. Dart intake inside the outline is not taken away, so the waist of a
@@ -133,6 +141,68 @@ pieces staying as drawn in the base; with a group, **Base body: the chart's …*
 base that size's body and **Bodies from this chart** fills every size whose name the chart
 has (any case), listing the others. A looser draft reads as a larger size: the ease
 assumption is the method's limit, and the answer always shows it.
+
+### Grading from the bodies
+
+Under **Grade from the bodies** in the grading window, the rule engine
+(`src/garment/grading/distribute.rs`) writes a point rule for every outline point of the
+group's pieces from the growth of each size's body over the base's, in one undoable edit
+(**Grade automatically**). What comes out is an ordinary grading: the grade table shows the
+rules, any point can be edited or made proportional, and the ease table under it checks the
+ease at every level. The engine never reads a drape.
+
+**Across the body.** The garment's girth at a body level grows by exactly the body's increment
+there, so the ease stays what the drafter cut. Each piece of a family (tops; skirts; trousers)
+carries a **share** of that growth, counted over every copy of the piece, and its drawn width
+grows by the share divided by how many times it is cut (twice on the fold). Within the piece
+the growth is spread linearly from an **anchor** line, the fold or a centre seam or else the
+middle of the piece: a point moves across by its distance from the anchor as a fraction of the
+piece's width at its level, so the side seam takes the whole width's growth, a mid-armhole
+point half (the "eighth" of the grading manuals), a neck point its small part, and no point
+moves more than the outline does at its level (a flared hem grows like the hip). Between the
+bust, waist and hip lines the increment interpolates; above the top level and below the bottom
+one it holds, and a corner out there at the end of a straight edge that runs through the
+nearest level (an underarm above the bust line, a hem corner below the hip line) is graded as
+that crossing, so the outline grows at the level exactly what the level asks. This reproduces
+the per-point tables of the manuals within rounding: Aldrich's form bodice gives the back side
+seam two fifths and the front three fifths of the half-pattern's growth, the flat blocks give
+every side seam the quarter, and the shoulder and neck points fall out of their distance from
+the centre.
+
+**Along the body.** Lengths scale with the body's height about an anchor level (the bust line
+of a top, the hip line of a skirt or trousers), plus the small girth-linked depths the manuals
+add within one height class: the armscye depth grows by a tenth of the bust increment, spread
+from the bust line to the piece's top, and the waist-to-hip depth by six hundredths of the hip
+increment, continued below the hip. Sleeves follow the body's arm from the crown down and grow
+in width with the bust (about a third of the increment at the top arm, a tenth at the wrist);
+trouser legs follow the inside leg below the hip line. The coefficients are constants in the
+module, named for what they are.
+
+**Frames and distributions.** Each piece has a **frame**: its kind (bodice back or front,
+side body, sleeve, skirt or trouser back or front, or other, which is left alone), its anchor,
+and an optional share of its own. Frames are guessed from the piece's name and its fold edge
+(marked `*` until confirmed) and saved with the grading once picked (`Grading::frames`, absent
+in files that have none). A **distribution** gives the shares by kind: *even* (front and back
+alike, as flat cutting grades), *form bodice* (2/5 back, 3/5 front, as the darted form blocks
+grade), *tailored jacket* (back 0.25, side body 0.35, forepart 0.40). Shares are normalised
+among the pieces of a family that are in the group, so a garment with only a front and a back
+splits the growth between them whatever the preset says of side bodies. Pieces the levels do
+not cross on the board, and sizes without a body, are listed and left as they are. The engine
+reads the board's vertical as the body's: pieces are laid upright beside the silhouette.
+
+### Fit to a body
+
+**Fit to a body**, under the chart block (with or without sizes), refits the drawn pattern from
+the body it was drafted for (the base size's body, or the body the chart block read the draft
+as) to a **target body** typed in millimetres, measured from the mannequin, or taken from a
+chart size. **Refit the pattern** (`distribute::refit`) writes the engine's one-size grade
+between the two bodies and bakes it into the pieces through `apply::template_in_size`: every
+piece is redrawn in the new size and keeps its name, curves, notches, holes, internal lines
+and seams; any grading the garment has keeps its rules, its base body becoming the target.
+One history step, so undo takes the whole refit back. The refit is a deterministic step, not
+a loop: it never reads a drape, and the ease table shows the same ease before and after by
+construction. Pieces the engine leaves alone (kind "other", no level crossing) are listed as
+left as drawn.
 
 ## The size on show
 
@@ -341,6 +411,12 @@ code were read.
   graphic entries per panel group.
 - 1:1 printing outputs one size per group at a time (the active size or explicit override), not
   a nested multi-size sheet.
+- The rule engine grades outline points only: dart legs and apexes move with the outline by the
+  interpolation, not by a dart rule of their own; collars, cuffs and bands ("other") are left
+  for the drafter; a curved edge running through a level is read by its ends, so a long curved
+  side seam may hold the ease a millimetre or two off until a grade point is added at the level;
+  the trouser rise is approximated by the hip line, and a side-heavy trouser grade is reached
+  by anchoring the piece at its fork edge rather than by a ratio.
 
 ## Tests
 
@@ -349,6 +425,9 @@ seams, graphics and the inside following each size, the size on show compiling, 
 inserted, renamed and hidden, points of measure in every size, persistence (old files load
 unchanged), undo keeping the size on show, sums in fields, the rule table written and read
 (also by hand), DXF with `.rul` out and back, and two groups refused in one export.
+`tests/distribute.rs` also checks that pieces are read at the height their 3D placement hangs
+them (the bundled T-shirt's shoulder line 25 cm below the head's top; a piece laid flat or
+turned over falls back to the board).
 `tests/body_ease.rs`: bodies saved only when present and read back, refused out of range or
 for an unknown size; filled from the base by steps, interpolated for an inserted size and
 dropped with a removed one; the ease table on the graded T-shirt (the base's girth equals an
@@ -360,6 +439,21 @@ its key and the smaller of two equally near; a measured garment implies the body
 drafted for by the kind's ease; an ungraded T-shirt is measured, sized and graded from the
 chart with the matched size as the base and every size's body; a group's bodies come from a
 chart by size name, the unmatched listed.
+`tests/distribute.rs`: the T-shirt graded from bodies 40 mm apart grows 10 mm a side on both
+pieces, the cuff and hem corners no more than the side, the neck by its small distance, the
+neck up by the armscye depth and the hem down by the waist-to-hip depth, twice that plus the
+height's share for a taller size; written in, the ease holds at every level in every size,
+also on the bundled T-shirt whose underarm corners lie above the bust line; a fold piece grows
+from the fold, a mid-armhole corner takes an eighth, the form distribution gives 8 and 12 mm
+of 20 to back and front and a piece's own share is normalised with the others'; a piece turned
+on the board keeps its across rules; skirts follow the hip line, trousers the inside leg,
+sleeves the arm; guesses from names and fold edges; pieces set to other or missed by every
+level and sizes without a body are reported, a base without a body refused; frames save only
+when set and are dropped with their piece; a refit redraws the pieces 20 mm wider at the
+chest for a body 40 mm fuller, keeps names, seams and the grading (base body updated), grows
+the girth along every level by the body's increment, is undone by refitting back, is refused
+without outlines or with a body out of range, and leaves no grading behind where there was
+none.
 `src/garment/grading/tests.rs`: the interpolation reproduces affine movements inside a concave
 outline and keeps the outline's own, and the notch modes. `src/atelier/dxf_aama_ui.rs`: a
 graded export writes its `.rul`, and the import review finds it beside the DXF (any case of

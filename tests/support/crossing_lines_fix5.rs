@@ -2342,6 +2342,7 @@ fn fix5_m1_and_l3_shared_reattachment_and_hostile_commands() {
             )]),
             graphics: BTreeMap::new(),
             measurements: vec![],
+            frames: Default::default(),
         });
         let g0 = t47.compile().unwrap();
         let sig0 = fashioncraft::fitting::mesh_signature(&t47, &g0);

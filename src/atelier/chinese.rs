@@ -42,8 +42,8 @@ pub(super) fn chinese(text: &str) -> Option<&'static str> {
         "Garment − body = ease, millimetres, and in brackets the change from the base size's ease. Pieces count as many times as they are cut, twice on the fold; dart intake is not taken away." => {
             "服装 − 体型 ＝ 松量，单位毫米，括号内为相对基础码松量的变化。裁片按裁剪份数计算，对折裁剪计两次；不扣除省量。"
         }
-        "The {} line does not cross: {}. Lay the piece beside the silhouette on the board." => {
-            "{}线未穿过：{}。请将裁片放在板面上的人形轮廓旁。"
+        "The {} line does not cross: {}. Place the piece on the body so the line runs through it, or lay it beside the silhouette on the board." => {
+            "{}线未穿过：{}。请把裁片放到人体上让该线穿过它，或放在板面上的人形轮廓旁。"
         }
         "Size chart" => "尺码表",
         "Blouse, bodice or dress" => "衬衫、上身或连衣裙",
@@ -78,6 +78,74 @@ pub(super) fn chinese(text: &str) -> Option<&'static str> {
             "名称在尺码表中的每个尺码采用尺码表的体型；其余尺码保持不变"
         }
         "Not in this chart: {}." => "不在此尺码表中：{}。",
+        "Grade from the bodies" => "按体型自动放码",
+        "Writes a rule for every point of the group's pieces from each size's body over the base's: the side seams take each level's growth by the shares below, lengths follow the height, the armscye and waist-to-hip depths, the arm and the inside leg. The pieces' point rules are replaced; the ease table below checks the result." => {
+            "根据每个尺码的体型相对基码的增量，为该组每块裁片的每个点写入规则：侧缝按下方的份额承担各围度的增量；长度随身高、袖窿深、腰到臀深、臂长和内长变化。裁片原有的点规则会被替换；下方的松量表用于核对结果。"
+        }
+        "Distribution" => "分配",
+        "Share" => "份额",
+        "* a guess from the piece's name and cutting; pick to confirm" => {
+            "* 由裁片名称和裁剪方式推测；选择以确认"
+        }
+        "Back to the distribution's share" => "恢复为分配方案的份额",
+        "Shares are normalised among the pieces of a family (tops, skirts, trousers) and count every copy of a piece; the anchor is the line the width grows away from." => {
+            "份额在同一类裁片（上衣、裙、裤）之间归一化，并计入裁片的每一份；锚线是宽度向外增长的基准线。"
+        }
+        "Grade automatically" => "自动放码",
+        "Write the rules; one step to undo" => "写入规则；可一步撤销",
+        "{} rules for {} pieces." => "{} 条规则，{} 块裁片。",
+        "Not graded: {}. {}" => "未放码：{}。{}",
+        "Sizes without a body, left as they are: {}." => "没有体型数据的尺码保持不变：{}。",
+        "Bodice back" => "后衣片",
+        "Bodice front" => "前衣片",
+        "Side body" => "侧片",
+        "Skirt back" => "后裙片",
+        "Skirt front" => "前裙片",
+        "Trouser back" => "后裤片",
+        "Trouser front" => "前裤片",
+        "Other (not graded)" => "其他（不放码）",
+        "Even: front and back alike" => "均分：前后相同",
+        "Flat cutting: every piece of a front/back pair takes half the growth at every level." => {
+            "平面裁剪：前后一对裁片在各围度各取一半增量。"
+        }
+        "Form bodice: 2/5 back, 3/5 front" => "合体衣身：后 2/5，前 3/5",
+        "Darted form blocks: the front side seam takes more of the bust growth than the back's; skirts and trousers stay even." => {
+            "带省的合体原型：前侧缝承担的胸围增量多于后侧缝；裙和裤仍均分。"
+        }
+        "Tailored jacket: back, side body, forepart" => "西装外套：后片、侧片、前片",
+        "Three-piece jackets: the back takes a quarter of the growth, the side body a third and the forepart the rest." => {
+            "三片式外套：后片取增量的四分之一，侧片取三分之一，前片取其余。"
+        }
+        "No board placement" => "没有板面位置",
+        "Not graded: give the piece a kind" => "未放码：请为裁片指定类型",
+        "No body level crosses the piece on the board: lay it beside the silhouette" => {
+            "板面上没有任何体型水平线穿过该裁片：请把它放到人体轮廓旁"
+        }
+        "Fit to a body" => "按体型调整",
+        "Redraws the pattern from the body it was drafted for to the body below, by the rules of grading from the bodies, in one step: the pieces keep their names, seams and notches, and any grading keeps its rules." => {
+            "按“按体型自动放码”的规则，把纸样从原先所依据的体型一步重绘到下方的体型：裁片保留名称、缝线和剪口，已有的放码保留其规则。"
+        }
+        "Give the base size its body, or read the draft's size from the chart above, to know what the pattern was drafted for." => {
+            "请先给基码指定体型，或在上方尺码表中读取纸样尺码，以确定纸样依据的体型。"
+        }
+        "Drafted for: height {}, bust {}, waist {}, hip {}, arm {}, inside leg {} mm." => {
+            "依据体型：身高 {}，胸围 {}，腰围 {}，臀围 {}，臂长 {}，内长 {} 毫米。"
+        }
+        "Target body" => "目标体型",
+        "From the mannequin" => "取自人台",
+        "Measure the avatar into the target body" => "测量人台作为目标体型",
+        "Chart size" => "尺码表尺码",
+        "Change: height {:+.0}, bust {:+.0}, waist {:+.0}, hip {:+.0}, arm {:+.0}, inside leg {:+.0} mm." => {
+            "变化：身高 {}，胸围 {}，腰围 {}，臀围 {}，臂长 {}，内长 {} 毫米。"
+        }
+        "Refit the pattern" => "重新调整纸样",
+        "Redraw every piece for the target body; one step to undo" => {
+            "按目标体型重绘每块裁片；可一步撤销"
+        }
+        "Type a target body that differs from the drafted one" => {
+            "请输入一个与原体型不同的目标体型"
+        }
+        "Left as drawn: {}." => "保持原样：{}。",
         "File" => "文件",
         "Edit" => "编辑",
         "3D Garment" => "3D 服装",

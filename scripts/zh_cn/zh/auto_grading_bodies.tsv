@@ -18,4 +18,4 @@ key	Level	部位
 key	The ease at this level differs from the base size's: the grade and the body do not grow alike here	此部位的松量与基础码不同：这里的放码与体型增长不一致
 key	Give this size a body to see its ease	给此尺码设定体型以查看松量
 key	Garment − body = ease, millimetres, and in brackets the change from the base size's ease. Pieces count as many times as they are cut, twice on the fold; dart intake is not taken away.	服装 − 体型 ＝ 松量，单位毫米，括号内为相对基础码松量的变化。裁片按裁剪份数计算，对折裁剪计两次；不扣除省量。
-key	The {} line does not cross: {}. Lay the piece beside the silhouette on the board.	{}线未穿过：{}。请将裁片放在板面上的人形轮廓旁。
+key	The {} line does not cross: {}. Place the piece on the body so the line runs through it, or lay it beside the silhouette on the board.	{}线未穿过：{}。请把裁片放到人体上让该线穿过它，或放在板面上的人形轮廓旁。

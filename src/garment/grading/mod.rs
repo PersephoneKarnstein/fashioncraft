@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub mod apply;
 pub mod body;
 pub mod chart;
+pub mod distribute;
 pub mod dxf;
 pub mod ease;
 pub mod pom;
@@ -290,6 +291,9 @@ pub struct Grading {
     /// Points of measure.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub measurements: Vec<pom::Measurement>,
+    /// What each piece is to the rule engine, by panel id (`distribute`): draft data.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub frames: BTreeMap<String, distribute::GradeFrame>,
 }
 
 /// Strictly between 0 and 1.
@@ -345,6 +349,7 @@ impl Grading {
             panels: BTreeMap::new(),
             graphics: BTreeMap::new(),
             measurements: vec![],
+            frames: BTreeMap::new(),
         };
         grading.add_group(group, sizes, base)?;
         Ok(grading)
@@ -477,6 +482,9 @@ impl Grading {
             }
             m.validate()?;
         }
+        for frame in self.frames.values() {
+            frame.validate()?;
+        }
         Ok(())
     }
 
@@ -544,6 +552,8 @@ impl Grading {
             !rule.offsets.is_empty() || !rule.scales.is_empty()
         });
         self.graphics = kept_graphics;
+        self.frames
+            .retain(|id, _| template.panels.iter().any(|p| &p.id == id));
     }
 
     // --- Sizes -------------------------------------------------------------------------

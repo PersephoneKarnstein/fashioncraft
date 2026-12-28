@@ -49,6 +49,12 @@ pub(super) struct GradingUi {
     kind: grading::chart::GarmentKind,
     /// The base size's body is the mannequin's, so the draft's size is read from it directly.
     drafted_for_mannequin: bool,
+    /// The distribution the rule engine spreads each level's growth with.
+    distribution_id: String,
+    /// The body the pattern is refitted to, once typed.
+    pub(super) fit_body: Option<Body>,
+    /// A control the window scrolls to once ("auto", "fit"): for the scripted demos.
+    pub(super) scroll_to: Option<&'static str>,
 }
 
 /// A figure to start a size's body from when neither the mannequin nor the base size gives
@@ -91,6 +97,9 @@ impl Default for GradingUi {
             chart_id: "women-4cm".into(),
             kind: grading::chart::GarmentKind::Bodice,
             drafted_for_mannequin: true,
+            distribution_id: "even".into(),
+            fit_body: None,
+            scroll_to: None,
         }
     }
 }
@@ -108,6 +117,8 @@ pub(super) enum Change {
     CreateFromChart(grading::chart::SizeChart, usize),
     /// Stop grading it.
     Remove,
+    /// Install a whole template made elsewhere (the refit), named for the history.
+    Replace(Box<GarmentTemplate>, &'static str),
     /// Show a size (not an edit).
     Show(String, String),
     /// Select a contour point of a piece on the board.
@@ -239,6 +250,7 @@ impl Atelier {
                 t.grading = None;
                 (t, Some("Remove grading"))
             }
+            Change::Replace(t, name) => (*t, Some(name)),
             Change::Show(group, size) => {
                 let mut t = before.clone();
                 let Some(g) = t.grading.as_mut() else { return };
@@ -697,7 +709,9 @@ impl Atelier {
                 changes.push(Change::Create(sizes, base));
             }
             ui.separator();
-            self.size_chart_block(ui, None, changes);
+            let draft = self.size_chart_block(ui, None, changes);
+            ui.separator();
+            self.fit_block(ui, None, draft, changes);
             return;
         };
         let Some(group_id) = self.grading_group_id() else {
@@ -965,7 +979,7 @@ impl Atelier {
             && !self.scene.collider.surface.vertices.is_empty()
             && !self.project.avatar_path.as_os_str().is_empty();
         let count = group.sizes.len();
-        egui::CollapsingHeader::new(workspace::section(tr("Bodies and ease")))
+        let bodies = egui::CollapsingHeader::new(workspace::section(tr("Bodies and ease")))
             .id_salt("grading-bodies")
             .default_open(false)
             .show(ui, |ui| {
@@ -1096,7 +1110,11 @@ impl Atelier {
                     }
                 });
                 ui.add_space(4.);
-                self.size_chart_block(ui, Some(group), changes);
+                let draft = self.size_chart_block(ui, Some(group), changes);
+                ui.add_space(4.);
+                self.auto_grade_block(ui, group, levels.as_deref(), changes);
+                ui.add_space(4.);
+                self.fit_block(ui, Some(group), draft, changes);
                 ui.add_space(4.);
                 ui.strong(tr("Ease"));
                 let Some(levels) = levels else {
@@ -1106,7 +1124,7 @@ impl Atelier {
                     return;
                 };
                 let template = &self.project.template;
-                let placements = authoring::board_placements(template);
+                let placements = self.level_placements();
                 let table = match ease::table(template, &placements, group, &levels) {
                     Ok(t) => t,
                     Err(e) => {
@@ -1173,13 +1191,14 @@ impl Atelier {
                             .map(|p| p.name.as_str())
                             .collect();
                         ui.small(i18n::trf!(
-                            "The {} line does not cross: {}. Lay the piece beside the silhouette on the board.",
+                            "The {} line does not cross: {}. Place the piece on the body so the line runs through it, or lay it beside the silhouette on the board.",
                             tr(level.label()),
                             names.join(", ")
                         ));
                     }
                 }
             });
+        super::demo::mark(ui.ctx(), "grading.bodies", bodies.header_response.rect);
     }
 
     /// A shipped size chart, and the size of the chart the draft is closest to: the garment
@@ -1192,7 +1211,7 @@ impl Atelier {
         ui: &mut egui::Ui,
         group: Option<&grading::SizeGroup>,
         changes: &mut Vec<Change>,
-    ) {
+    ) -> Option<Body> {
         use grading::chart::{self, GarmentKind};
         let ui_lang = self.prefs.language;
         let tr = |text| i18n::tr(ui_lang, text);
@@ -1251,7 +1270,7 @@ impl Atelier {
         let template = &self.project.template;
         let girths: [Option<f64>; 3] = match (&levels, use_base) {
             (Some(levels), false) => {
-                let placements = authoring::board_placements(template);
+                let placements = self.level_placements();
                 match ease::base_girths(template, &placements, group, levels) {
                     Ok(rows) => {
                         let mut g = [None; 3];
@@ -1266,7 +1285,7 @@ impl Atelier {
                     }
                     Err(e) => {
                         ui.colored_label(super::workspace::warn_ink(ui.visuals()), e);
-                        return;
+                        return None;
                     }
                 }
             }
@@ -1324,13 +1343,13 @@ impl Atelier {
                 }
                 match group {
                     None => {
-                        if ui
+                        let r = ui
                             .button(i18n::trf!("Create the chart's sizes with {} as the base", m.name))
                             .on_hover_text(tr(
                                 "Every size of the chart with its body; the pieces stay as drawn in the base size",
-                            ))
-                            .clicked()
-                        {
+                            ));
+                        super::demo::mark(ui.ctx(), "grading.chart.create", r.rect);
+                        if r.clicked() {
                             changes.push(Change::CreateFromChart(chart.clone(), m.index));
                         }
                     }
@@ -1379,6 +1398,435 @@ impl Atelier {
                 ui.small(i18n::trf!("Not in this chart: {}.", unmatched.join(", ")));
             }
         }
+        body
+    }
+
+    /// Refit the drawn pattern from the body it was drafted for to a target body: the rule
+    /// engine's one-size grade baked into the pieces, one step to undo.
+    fn fit_block(
+        &mut self,
+        ui: &mut egui::Ui,
+        group: Option<&grading::SizeGroup>,
+        draft: Option<Body>,
+        changes: &mut Vec<Change>,
+    ) {
+        use grading::{chart, distribute};
+        let ui_lang = self.prefs.language;
+        let tr = |text| i18n::tr(ui_lang, text);
+        ui.strong(tr("Fit to a body"));
+        ui.small(tr(
+            "Redraws the pattern from the body it was drafted for to the body below, by the rules of grading from the bodies, in one step: the pieces keep their names, seams and notches, and any grading keeps its rules.",
+        ));
+        let base_body = group.and_then(|g| g.bodies.get(&g.base).copied()).or(draft);
+        let Some(base_body) = base_body else {
+            ui.small(tr(
+                "Give the base size its body, or read the draft's size from the chart above, to know what the pattern was drafted for.",
+            ));
+            return;
+        };
+        let f = base_body.fields().map(|v| format!("{:.0}", v * 1000.));
+        ui.small(i18n::trf!(
+            "Drafted for: height {}, bust {}, waist {}, hip {}, arm {}, inside leg {} mm.",
+            f[0],
+            f[1],
+            f[2],
+            f[3],
+            f[4],
+            f[5]
+        ));
+        let has_avatar = !self.project.avatar_removed
+            && !self.scene.collider.surface.vertices.is_empty()
+            && !self.project.avatar_path.as_os_str().is_empty();
+        let levels: Option<Vec<(Level, f64)>> = self.body_level_heights().map(|heights| {
+            let v = super::board_display::silhouette_levels(&self.scene.collider.surface, heights);
+            Level::ALL.into_iter().zip(v).collect()
+        });
+        let chart = chart::preset(&self.authoring.grading.chart_id);
+        {
+            let s = &mut self.authoring.grading;
+            let mut target = *s.fit_body.get_or_insert(base_body);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Target body"));
+                let fields = target.fields();
+                for (k, label) in Body::FIELD_LABELS.iter().enumerate() {
+                    ui.label(tr(label));
+                    let key = format!("fit-body-{k}");
+                    if let Some(v) = mm_field(ui, &mut s.drafts, key, fields[k], 58.) {
+                        let mut f = fields;
+                        f[k] = v;
+                        target = Body::from_fields(f);
+                        s.fit_body = Some(target);
+                    }
+                }
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(has_avatar, egui::Button::new(tr("From the mannequin")))
+                .on_hover_text(tr("Measure the avatar into the target body"))
+                .on_disabled_hover_text(tr("Open an avatar with its joints first"))
+                .clicked()
+            {
+                match super::avatar_shape_ui::measure_body(&self.project.avatar_path) {
+                    Ok(m) => {
+                        let body = Body {
+                            height_m: m.height_m,
+                            bust_m: m.bust_m,
+                            waist_m: m.waist_m,
+                            hip_m: m.hip_m,
+                            arm_m: m.arm_m,
+                            inseam_m: m.inseam_m,
+                        };
+                        self.authoring.grading.fit_body = Some(body);
+                        self.authoring
+                            .grading
+                            .drafts
+                            .retain(|k, _| !k.starts_with("fit-body-"));
+                    }
+                    Err(e) => self.status = e,
+                }
+            }
+            if let Some(chart) = &chart {
+                ui.label(tr("Chart size"));
+                egui::ComboBox::from_id_salt("grading-fit-chart-size")
+                    .selected_text("…")
+                    .show_ui(ui, |ui| {
+                        for size in &chart.sizes {
+                            if ui.selectable_label(false, &size.name).clicked() {
+                                self.authoring.grading.fit_body = Some(size.body);
+                                self.authoring
+                                    .grading
+                                    .drafts
+                                    .retain(|k, _| !k.starts_with("fit-body-"));
+                            }
+                        }
+                    });
+            }
+        });
+        let target = self.authoring.grading.fit_body.unwrap_or(base_body);
+        let d = (target - base_body).fields().map(|v| v * 1000.);
+        ui.small(i18n::trf!(
+            "Change: height {:+.0}, bust {:+.0}, waist {:+.0}, hip {:+.0}, arm {:+.0}, inside leg {:+.0} mm.",
+            d[0],
+            d[1],
+            d[2],
+            d[3],
+            d[4],
+            d[5]
+        ));
+        let template = &self.project.template;
+        let garment = self.authoring.grading.kind;
+        let frames = distribute::effective_frames(template, Some(garment));
+        let distribution = distribute::distribution_by_id(&self.authoring.grading.distribution_id)
+            .unwrap_or_else(|| distribute::distributions().remove(0));
+        let refit = levels.as_ref().map(|levels| {
+            let placements = self.level_placements();
+            distribute::refit(
+                template,
+                &placements,
+                levels,
+                &frames,
+                &distribution,
+                base_body,
+                target,
+            )
+        });
+        let same = target == base_body;
+        let r = ui
+            .add_enabled(
+                matches!(refit, Some(Ok(_))) && !same,
+                egui::Button::new(tr("Refit the pattern")),
+            )
+            .on_hover_text(tr(
+                "Redraw every piece for the target body; one step to undo",
+            ))
+            .on_disabled_hover_text(if levels.is_none() {
+                tr("Open an avatar with its joints first")
+            } else {
+                tr("Type a target body that differs from the drafted one")
+            });
+        super::demo::mark(ui.ctx(), "grading.fit", r.rect);
+        if self.authoring.grading.scroll_to == Some("fit") {
+            r.scroll_to_me(Some(egui::Align::Center));
+            self.authoring.grading.scroll_to = None;
+        }
+        match refit {
+            Some(Ok((t, written))) => {
+                if !written.skipped.is_empty() {
+                    let names: Vec<String> = written
+                        .skipped
+                        .iter()
+                        .map(|(id, _)| {
+                            template
+                                .panels
+                                .iter()
+                                .find(|p| &p.id == id)
+                                .map_or(id.clone(), |p| p.name.clone())
+                        })
+                        .collect();
+                    ui.small(i18n::trf!("Left as drawn: {}.", names.join(", ")));
+                }
+                if r.clicked() {
+                    changes.push(Change::Replace(Box::new(t), "Refit the pattern"));
+                }
+            }
+            Some(Err(e)) => {
+                ui.colored_label(super::workspace::warn_ink(ui.visuals()), e);
+            }
+            None => {}
+        }
+    }
+
+    /// Rules written from the bodies: the distribution of each level's growth, what each
+    /// piece is to the engine, and the button that writes the rules as one undoable edit.
+    fn auto_grade_block(
+        &mut self,
+        ui: &mut egui::Ui,
+        group: &grading::SizeGroup,
+        levels: Option<&[(Level, f64)]>,
+        changes: &mut Vec<Change>,
+    ) {
+        use grading::distribute::{self, Anchor, GradeFrame, PieceKind};
+        let ui_lang = self.prefs.language;
+        let tr = |text| i18n::tr(ui_lang, text);
+        ui.strong(tr("Grade from the bodies"));
+        ui.small(tr(
+            "Writes a rule for every point of the group's pieces from each size's body over the base's: the side seams take each level's growth by the shares below, lengths follow the height, the armscye and waist-to-hip depths, the arm and the inside leg. The pieces' point rules are replaced; the ease table below checks the result.",
+        ));
+        let distributions = distribute::distributions();
+        let garment = self.authoring.grading.kind;
+        {
+            let s = &mut self.authoring.grading;
+            if !distributions.iter().any(|d| d.id == s.distribution_id) {
+                s.distribution_id = distributions[0].id.clone();
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Distribution"));
+                let current = distributions
+                    .iter()
+                    .find(|d| d.id == s.distribution_id)
+                    .expect("a shipped distribution");
+                egui::ComboBox::from_id_salt("grading-distribution")
+                    .selected_text(i18n::tr_any(ui_lang, &current.name))
+                    .show_ui(ui, |ui| {
+                        for d in &distributions {
+                            if ui
+                                .selectable_label(
+                                    d.id == s.distribution_id,
+                                    i18n::tr_any(ui_lang, &d.name),
+                                )
+                                .on_hover_text(i18n::tr_any(ui_lang, &d.note))
+                                .clicked()
+                            {
+                                s.distribution_id = d.id.clone();
+                            }
+                        }
+                    });
+            });
+        }
+        let distribution = distributions
+            .iter()
+            .find(|d| d.id == self.authoring.grading.distribution_id)
+            .cloned()
+            .expect("a shipped distribution");
+        let template = &self.project.template;
+        let frames = distribute::effective_frames(template, Some(garment));
+        let stored = template.grading.as_ref().map(|g| &g.frames);
+        let pieces: Vec<&fashioncraft::garment::template::Panel> = template
+            .panels
+            .iter()
+            .filter(|p| {
+                p.polygon.is_some()
+                    && template
+                        .grading
+                        .as_ref()
+                        .and_then(|g| g.group_of(&p.id))
+                        .is_some_and(|g| g.id == group.id)
+            })
+            .collect();
+        egui::Grid::new("grading-frames")
+            .num_columns(4)
+            .striped(true)
+            .show(ui, |ui| {
+                ui.strong(tr("Piece"));
+                ui.strong(tr("Kind"));
+                ui.strong(tr("Anchor"));
+                ui.strong(tr("Share"));
+                ui.end_row();
+                for panel in &pieces {
+                    let Some(frame) = frames.get(&panel.id) else {
+                        continue;
+                    };
+                    let is_stored = stored.is_some_and(|f| f.contains_key(&panel.id));
+                    let label = if is_stored {
+                        panel.name.clone()
+                    } else {
+                        format!("{} *", panel.name)
+                    };
+                    ui.label(label).on_hover_text(tr(
+                        "* a guess from the piece's name and cutting; pick to confirm",
+                    ));
+                    let id = panel.id.clone();
+                    let mut edited: Option<GradeFrame> = None;
+                    egui::ComboBox::from_id_salt(("grading-frame-kind", &panel.id))
+                        .selected_text(tr(frame.kind.label()))
+                        .show_ui(ui, |ui| {
+                            for k in PieceKind::ALL {
+                                if ui
+                                    .selectable_label(frame.kind == k, tr(k.label()))
+                                    .clicked()
+                                {
+                                    edited = Some(GradeFrame {
+                                        kind: k,
+                                        ..frame.clone()
+                                    });
+                                }
+                            }
+                        });
+                    let anchor_text = match &frame.anchor {
+                        Anchor::Centre => tr("Centre").to_string(),
+                        Anchor::Edge(e) => e.clone(),
+                    };
+                    egui::ComboBox::from_id_salt(("grading-frame-anchor", &panel.id))
+                        .selected_text(anchor_text)
+                        .show_ui(ui, |ui| {
+                            if ui
+                                .selectable_label(frame.anchor == Anchor::Centre, tr("Centre"))
+                                .clicked()
+                            {
+                                edited = Some(GradeFrame {
+                                    anchor: Anchor::Centre,
+                                    ..frame.clone()
+                                });
+                            }
+                            if let Some(poly) = &panel.polygon {
+                                for e in &poly.edges {
+                                    let on = matches!(&frame.anchor, Anchor::Edge(a) if a == e);
+                                    if ui.selectable_label(on, e).clicked() {
+                                        edited = Some(GradeFrame {
+                                            anchor: Anchor::Edge(e.clone()),
+                                            ..frame.clone()
+                                        });
+                                    }
+                                }
+                            }
+                        });
+                    ui.horizontal(|ui| {
+                        if frame.kind.family().is_some() {
+                            let mut pct =
+                                frame.share.unwrap_or(distribution.share(frame.kind)) * 100.;
+                            let r = ui.add(
+                                egui::DragValue::new(&mut pct)
+                                    .speed(1.)
+                                    .range(0.0..=100.0)
+                                    .suffix(" %"),
+                            );
+                            if r.changed() {
+                                edited = Some(GradeFrame {
+                                    share: Some((pct / 100.).clamp(0., 1.)),
+                                    ..frame.clone()
+                                });
+                            }
+                            if frame.share.is_some()
+                                && ui
+                                    .small_button(tr("Auto"))
+                                    .on_hover_text(tr("Back to the distribution's share"))
+                                    .clicked()
+                            {
+                                edited = Some(GradeFrame {
+                                    share: None,
+                                    ..frame.clone()
+                                });
+                            }
+                        } else {
+                            ui.label("–");
+                        }
+                    });
+                    if let Some(f) = edited {
+                        changes.push(edit("Piece grade frame", move |g, _| {
+                            g.set_frame(&id, Some(f))
+                        }));
+                    }
+                    ui.end_row();
+                }
+            });
+        ui.small(tr(
+            "Shares are normalised among the pieces of a family (tops, skirts, trousers) and count every copy of a piece; the anchor is the line the width grows away from.",
+        ));
+        let has_base_body = group.bodies.contains_key(&group.base);
+        let written = levels.filter(|_| has_base_body).map(|levels| {
+            let placements = self.level_placements();
+            distribute::distribute(template, &placements, group, &frames, &distribution, levels)
+        });
+        let r = ui.add_enabled(
+            matches!(written, Some(Ok(_))),
+            egui::Button::new(tr("Grade automatically")),
+        );
+        super::demo::mark(ui.ctx(), "grading.auto", r.rect);
+        if self.authoring.grading.scroll_to == Some("auto") {
+            r.scroll_to_me(Some(egui::Align::Center));
+            self.authoring.grading.scroll_to = None;
+        }
+        let r = r
+            .on_hover_text(tr("Write the rules; one step to undo"))
+            .on_disabled_hover_text(if levels.is_none() {
+                tr("Open an avatar with its joints first")
+            } else {
+                tr("Give the base size its body first")
+            });
+        match written {
+            Some(Ok(w)) => {
+                ui.small(i18n::trf!(
+                    "{} rules for {} pieces.",
+                    w.rule_count(),
+                    w.pieces.len()
+                ));
+                let name = |id: &str| {
+                    template
+                        .panels
+                        .iter()
+                        .find(|p| p.id == id)
+                        .map_or(id.to_string(), |p| p.name.clone())
+                };
+                for (panel, why) in &w.skipped {
+                    ui.small(i18n::trf!(
+                        "Not graded: {}. {}",
+                        name(panel),
+                        i18n::tr_any(ui_lang, why)
+                    ));
+                }
+                if !w.unbodied.is_empty() {
+                    let names: Vec<&str> = w.unbodied.iter().map(|id| group.name_of(id)).collect();
+                    ui.small(i18n::trf!(
+                        "Sizes without a body, left as they are: {}.",
+                        names.join(", ")
+                    ));
+                }
+                if r.clicked() {
+                    changes.push(edit("Grade automatically", move |g, _| g.write_rules(&w)));
+                }
+            }
+            Some(Err(e)) => {
+                ui.colored_label(super::workspace::warn_ink(ui.visuals()), e);
+            }
+            None => {}
+        }
+    }
+
+    /// Where each piece is read against the body's level lines: at the height its 3D
+    /// placement hangs it, in the board's silhouette frame, else where it lies on the board.
+    pub(super) fn level_placements(&self) -> Vec<ease::Placement2d> {
+        let template = &self.project.template;
+        let board = authoring::board_placements(template);
+        let surface = &self.scene.collider.surface;
+        if surface.vertices.is_empty() {
+            return board;
+        }
+        ease::placements_on_body(
+            template,
+            super::board_display::silhouette_top(surface),
+            &board,
+        )
     }
 
     /// The per-size body step the drafter typed, as a body: the arm and the inside leg follow
@@ -2175,8 +2623,8 @@ pub(super) fn spanish(text: &str) -> Option<&'static str> {
         "Garment − body = ease, millimetres, and in brackets the change from the base size's ease. Pieces count as many times as they are cut, twice on the fold; dart intake is not taken away." => {
             "Prenda − cuerpo = holgura, en milímetros, y entre paréntesis el cambio respecto a la holgura de la talla base. Las piezas cuentan tantas veces como se cortan, el doble al doblez; no se descuenta la pinza."
         }
-        "The {} line does not cross: {}. Lay the piece beside the silhouette on the board." => {
-            "La línea de {} no cruza: {}. Coloque la pieza junto a la silueta en el tablero."
+        "The {} line does not cross: {}. Place the piece on the body so the line runs through it, or lay it beside the silhouette on the board." => {
+            "La línea de {} no cruza: {}. Coloca la pieza sobre el cuerpo de modo que la línea la atraviese, o déjala junto a la silueta en el tablero."
         }
         "Size chart" => "Tabla de tallas",
         "Garment" => "Prenda",
@@ -2214,10 +2662,82 @@ pub(super) fn spanish(text: &str) -> Option<&'static str> {
             "Para leer la talla del patrón, abra un avatar con sus articulaciones y coloque las piezas junto a la silueta en el tablero, o dé su cuerpo a la talla base."
         }
         "Bodies from this chart" => "Cuerpos de esta tabla",
+        "Grade from the bodies" => "Escalar desde los cuerpos",
+        "Writes a rule for every point of the group's pieces from each size's body over the base's: the side seams take each level's growth by the shares below, lengths follow the height, the armscye and waist-to-hip depths, the arm and the inside leg. The pieces' point rules are replaced; the ease table below checks the result." => {
+            "Escribe una regla para cada punto de las piezas del grupo a partir del cuerpo de cada talla sobre el de la base: los costados toman el crecimiento de cada nivel según los repartos de abajo; los largos siguen la estatura, las profundidades de sisa y de cintura a cadera, el brazo y la entrepierna. Se sustituyen las reglas de punto de las piezas; la tabla de holgura de abajo comprueba el resultado."
+        }
+        "Distribution" => "Reparto",
+        "Share" => "Parte",
+        "* a guess from the piece's name and cutting; pick to confirm" => {
+            "* supuesto por el nombre y el corte de la pieza; elige para confirmar"
+        }
+        "Back to the distribution's share" => "Volver a la parte del reparto",
+        "Shares are normalised among the pieces of a family (tops, skirts, trousers) and count every copy of a piece; the anchor is the line the width grows away from." => {
+            "Las partes se normalizan entre las piezas de una familia (cuerpos, faldas, pantalones) y cuentan cada copia de la pieza; el anclaje es la línea desde la que crece el ancho."
+        }
+        "Grade automatically" => "Escalar automáticamente",
+        "Write the rules; one step to undo" => "Escribe las reglas; un paso para deshacer",
+        "{} rules for {} pieces." => "{} reglas para {} piezas.",
+        "Not graded: {}. {}" => "Sin escalar: {}. {}",
+        "Sizes without a body, left as they are: {}." => {
+            "Tallas sin cuerpo, que quedan como están: {}."
+        }
+        "Bodice back" => "Espalda",
+        "Bodice front" => "Delantero",
+        "Side body" => "Costadillo",
+        "Skirt back" => "Falda trasera",
+        "Skirt front" => "Falda delantera",
+        "Trouser back" => "Pantalón trasero",
+        "Trouser front" => "Pantalón delantero",
+        "Other (not graded)" => "Otra (sin escalar)",
+        "Even: front and back alike" => "Uniforme: delantero y espalda por igual",
+        "Flat cutting: every piece of a front/back pair takes half the growth at every level." => {
+            "Corte plano: cada pieza de un par delantero/espalda toma la mitad del crecimiento en cada nivel."
+        }
+        "Form bodice: 2/5 back, 3/5 front" => "Cuerpo entallado: 2/5 espalda, 3/5 delantero",
+        "Darted form blocks: the front side seam takes more of the bust growth than the back's; skirts and trousers stay even." => {
+            "Bases entalladas con pinzas: el costado delantero toma más crecimiento de busto que el de la espalda; faldas y pantalones siguen uniformes."
+        }
+        "Tailored jacket: back, side body, forepart" => {
+            "Chaqueta de sastre: espalda, costadillo, delantero"
+        }
+        "Three-piece jackets: the back takes a quarter of the growth, the side body a third and the forepart the rest." => {
+            "Chaquetas de tres piezas: la espalda toma un cuarto del crecimiento, el costadillo un tercio y el delantero el resto."
+        }
+        "No board placement" => "Sin colocación en el tablero",
+        "Not graded: give the piece a kind" => "Sin escalar: da un tipo a la pieza",
+        "No body level crosses the piece on the board: lay it beside the silhouette" => {
+            "Ningún nivel del cuerpo cruza la pieza en el tablero: colócala junto a la silueta"
+        }
         "Each size whose name the chart has takes the chart's body; the others keep theirs" => {
             "Cada talla cuyo nombre esté en la tabla toma el cuerpo de la tabla; las demás conservan el suyo"
         }
         "Not in this chart: {}." => "No están en esta tabla: {}.",
+        "Fit to a body" => "Ajustar a un cuerpo",
+        "Redraws the pattern from the body it was drafted for to the body below, by the rules of grading from the bodies, in one step: the pieces keep their names, seams and notches, and any grading keeps its rules." => {
+            "Redibuja el patrón desde el cuerpo para el que se trazó hasta el cuerpo de abajo, con las reglas del escalado desde los cuerpos, en un paso: las piezas conservan nombres, costuras y piquetes, y el escalado que haya conserva sus reglas."
+        }
+        "Give the base size its body, or read the draft's size from the chart above, to know what the pattern was drafted for." => {
+            "Da su cuerpo a la talla base, o lee la talla del trazado en la tabla de arriba, para saber para qué cuerpo se trazó el patrón."
+        }
+        "Drafted for: height {}, bust {}, waist {}, hip {}, arm {}, inside leg {} mm." => {
+            "Trazado para: estatura {}, busto {}, cintura {}, cadera {}, brazo {}, entrepierna {} mm."
+        }
+        "Target body" => "Cuerpo objetivo",
+        "From the mannequin" => "Del maniquí",
+        "Measure the avatar into the target body" => "Medir el avatar como cuerpo objetivo",
+        "Chart size" => "Talla de la tabla",
+        "Change: height {:+.0}, bust {:+.0}, waist {:+.0}, hip {:+.0}, arm {:+.0}, inside leg {:+.0} mm." => {
+            "Cambio: estatura {:+.0}, busto {:+.0}, cintura {:+.0}, cadera {:+.0}, brazo {:+.0}, entrepierna {:+.0} mm."
+        }
+        "Refit the pattern" => "Reajustar el patrón",
+        "Redraw every piece for the target body; one step to undo" => {
+            "Redibuja cada pieza para el cuerpo objetivo; un paso para deshacer"
+        }
+        "Type a target body that differs from the drafted one" => {
+            "Escribe un cuerpo objetivo distinto del trazado"
+        }
+        "Left as drawn: {}." => "Quedan como están: {}.",
         "Base" => "Base",
         "Shown" => "Visible",
         "In 3D" => "En 3D",
