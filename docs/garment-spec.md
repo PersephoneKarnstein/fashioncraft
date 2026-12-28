@@ -775,7 +775,7 @@ the gores are the seams' few millimetres still open, with the avatar showing thr
   (the left half's mirrored points walk the other way round). The ring is as wide as the torso's side
   plus 4 mm where the ring must pass between the torso and the arms (from the side tops' height up to
   the top, the side found by rays cast through the avatar's surface from the centre line; below, a
-  wider body, a stout waist beside the elbow or the hips, is cleared by the ring's flare, not its
+  wider body, a wide waist beside the elbow or the hips, is cleared by the ring's flare, not its
   width), and as deep as half the body's reach plus 8 mm. On that width the clear ring that costs the
   cloth the least travel is taken, searching depth (the front and back move out: a full bust needs it)
   against a flare toward the hem of up to 9 cm (the hem widens all round: the hips, and the thighs
@@ -1692,6 +1692,60 @@ Professional Way*), on the engine's tailored jacket, with nothing of the books c
   pull capped at 6 N. On the set-in jacket the same man's arms 30° out (47° by bone angle)
   carried the jacket 10 cm up the body in 4.5 s and 14 in 9; at the test's 15° (32° by bone
   angle) a set-in jacket rests where drafted.
+
+## Menswear: the double-breasted suit and the overcoat (28 December 2026)
+
+Both on the suit jacket's machinery (`double_breasted_suit`, `overcoat`: style words of
+`resolve_style`; `outerwear.rs`), with nothing of the books copied:
+
+- **The double-breasted suit jacket** (`kind: double_breasted_suit`): the suit jacket with
+  the engine's double-breasted front and peaked lapels (`tailor_fronts`, `lapel_collar_double`),
+  the suit's 14 cm of ease round the chest, the fronts lapped 7 cm past the centre, six
+  buttons in two columns 4.5 cm either side of the centre, no cuff buttons (the two-piece sleeve carries them), welt
+  pockets, wool, the engine's set-in sleeves, put on as it stands and sewn quietly (`docs/sewing.md`).
+  Re-expressed from Jungclaus's
+  double-breasted jacket (the front edge 6 cm past the centre at the waist and 7 at the hem,
+  buttons 4.5 cm either side of the centre in rows 12 cm apart, a 10 cm peak lapel) and Aldrich's
+  double-breasted front (button lines 5 cm either side of the centre, a 2 cm button stand) and
+  reefer collar; Poulin's base collar formula covers "coats having a long revers, such as the
+  two-button style and the double-breasted". The engine's lap and rows are a peacoat's
+  (`DB_EXTENSION` 7 cm, `BUTTON_ROWS`); the lapel's width is the engine's.
+- **The overcoat** (`kind: overcoat`): the double-breasted suit cut to the knee with the
+  engine's coat ease of 17 cm, on Aldrich's basic overgarment block ("a block developed to create classic coats":
+  half the chest and 10 cm wide, the scye 4.5 cm deeper than its depth, the back a half back
+  and 3 cm) and Jungclaus's double-breasted coat (half the height and 30 cm from the nape,
+  the front edge 11 cm past the centre, buttons 9.5 cm either side in rows 18 cm apart, a
+  peak lapel). Here the lap and the button columns stay the jacket's (7 cm, 4.5 cm); an
+  overcoat's hem 2 cm under the knee (`Length::Knee`); set-in sleeves. The overgarment
+  block's deeper scye is not drawn: the shell's armhole is the jacket's.
+- Why set-in sleeves, not the suit's two-piece: a two-piece sleeve needs the dressing start,
+  and dressed with the arms raised both double-breasted blocks were thrown about within a
+  third of a second (side seams half a metre open, cloth at 7 to 20 m/s) with every cap tried
+  on their open seams, all of them, the sleeves' only, or the suit's ease instead of the
+  coat's; the lapped front, four layers deep at the centre, is left loose by the capped seams
+  while the body moves and tangles. Set in and sewn quietly as they stand, they close.
+- Not built: the coat's deeper scye and its fly front, flap pockets, a back vent, a velvet
+  collar; Jungclaus's raglan coat and Aldrich's easy-fitting overgarment block; the two-piece
+  sleeve on either (the dressing start, `docs/sewing.md`, #107).
+
+![The double-breasted suit jacket draped on the slim man, from his left front
+](images/menswear/double-breasted-suit-on-the-man-three_quarter_left.png)
+
+![The overcoat draped on the slim man, from his left front
+](images/menswear/overcoat-on-the-man-three_quarter_left.png)
+
+Measured on the slim man (`tests/garment_spec_menswear.rs`, CPU, 4.5 s, put on as they stand
+and sewn quietly): the overcoat rests its back hem +8.5 cm and its fronts +9.7 and +8.9 cm
+from the draft, widest seam 5.9 mm, the buttons' tacks 8.3 mm; it rests high because its
+shell starts clear of the hands beside the thighs (its shoulder seams 54 cm open against the
+suit's 41) and closing them draws the whole coat up the body, so its test allows 10 cm. The
+double-breasted suit rests +3.9, +4.6 and +4.2 cm with its tacks within 1.4 mm, but its right
+sleeve rests 9 cm from its armhole at the back and 8 cm open along its own underarm seam, with
+the right side seam 2 cm open under it: the
+sleeve's tube snaps shut round the arm in the first steps of the sewing and twists, where the
+single-breasted suit's sleeve, started a centimetre away, closes (`docs/sewing.md` lists the
+starts tried). The drape test holds that sleeve's seams as a known fault until the start
+changes (#106, #109).
 
 ## Underwear and swimwear
 

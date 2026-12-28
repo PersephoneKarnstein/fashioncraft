@@ -46,10 +46,39 @@ research entry in [research.md](research.md).
 - The test's `arms_down` poses the made men by rotating the rig's upper arms from the A-pose;
   the rig's bone angle of a "15°" man is 32° (the humerus slants inside the deltoid), which
   is what `Dressing::arms_raised` measures and raises from.
-- Left: a per-sample force cap (a Huber stitch energy) in the solver and its WGSL kernels,
-  welded seams, a body shrunk and grown back for a start near it (Vellum's "Inflate
-  Collisions"), and the dressing in the editor (the pose transition exists:
-  `begin_pose_transition`).
+- Left, as issues: a per-sample force cap (a Huber stitch energy) in the solver and its WGSL
+  kernels (#107), welded seams (#108), a body shrunk and grown back for a start near it
+  (Vellum's "Inflate Collisions", #109); the scye for the side body is #106. The dressing in
+  the editor (the pose transition exists: `begin_pose_transition`) is not tracked yet.
+
+## Menswear: the double-breasted suit and the overcoat (`feature/corset`) — 28 December 2026
+
+`kind: double_breasted_suit` and `kind: overcoat` are style words on the suit jacket's
+machinery (`resolve_style`): the engine's double-breasted front with peaked lapels and 17 cm
+of ease, set-in sleeves, cut to the seat (`Length::Seat`, new: the crotch less 5 cm) or to
+the knee, put on as they stand and sewn quietly. The three jackets are on the Home card's
+Menswear group with Spanish, Chinese and Portuguese labels. Provenance and limits in
+[garment-spec.md](garment-spec.md#menswear-the-double-breasted-suit-and-the-overcoat-28-december-2026):
+the coat's deeper scye, its fly front, flap pockets and vent are not drawn.
+
+- Why not the suit's two-piece sleeve and dressing: dressed with the arms raised, both
+  double-breasted blocks were thrown about within a third of a second (side seams half a
+  metre open, cloth at 7 to 20 m/s), with every cap on their open seams tried and with set-in
+  sleeves too; the lapped front is left loose by the capped seams while the body moves and
+  tangles.
+- Measured on the slim man (`tests/garment_spec_menswear.rs`, CPU, 4.5 s): the overcoat
+  rests its back hem +8.5 cm and its fronts +9.7 and +8.9 from the draft, seams 5.9 mm,
+  tacks 8.3 mm. The coat rests high because its shell starts clear of the hands beside the
+  thighs (shoulder seams 54 cm open against the suit's 41) and closing them draws the coat up
+  the body; its test limit is 10 cm, with that reason. The double-breasted suit rests +3.9,
+  +4.6 and +4.2 cm with tacks 1.4 mm, but **its right sleeve rests 9 cm from its armhole at
+  the back and 8 cm open along its own underarm seam, and the right side seam 2 cm under
+  it**: the sleeve's tube snaps shut round
+  the arm in the first steps (its own seam holds at full stiffness while the sleeve keeps its
+  speed) and twists; the single-breasted
+  suit's sleeve, started a centimetre away, closes. Ten starts were tried
+  (`docs/sewing.md`); the fault is held in the drape test as a known one and tracked with
+  the start issues (#106, #109).
 
 ## Menswear: the suit jacket (`feature/corset`) — 27 to 28 December 2026
 
@@ -218,7 +247,7 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   for Children's Wear and Babywear* (4th ed.) and Armstrong's part II (the 'flat' body, trouser and
   sleepsuit blocks and the classic bodice, sized by height: deferred by the owner until there is a
   child avatar, which the mannequin's reshape only approximates); and Rustin's *How to Draft a Pattern* (2014) for its
-  made-to-measure adjustments by figure (broad, corpulent, swayed back, curved spine), read with
+  made-to-measure adjustments by measurement (broad shoulders, a larger belly, a swayed back, a curved spine), read with
   Aldrich's chapters on individual figures.
 - **Tests:** `tests/garment_spec_lingerie.rs` (bras and briefs: compile on both avatars, the
   six-figure sweep, a drape on the mannequin; `write_every_lingerie_block` regenerates
@@ -278,7 +307,7 @@ the method and what is measured in
   not against its vertices (an arm 5.7 mm from every vertex cut the faces); every piece is tested
   on the ring it actually starts on, as the template places it (rebased to its own top); the
   torso's width and the arm-free height come from rays cast through the surface (`side_at`,
-  `arm_free_height(body)`), not from a vertex classification (a stout waist beside the elbow
+  `arm_free_height(body)`), not from a vertex classification (a wide waist beside the elbow
   counted as arm); the ring is searched for the cheapest of depth and flare and only then
   widened, and must be at least as long round as the frame is wide (a pear's fronts ran on past
   the centre front). `Body` carries `surface: Arc<SurfaceMesh>` (`SurfaceMesh` derives

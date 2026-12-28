@@ -1354,7 +1354,7 @@ fn side_at(collider: &MeshCollider, body: &Body, y: f64, sign: f64) -> Option<(f
 
 /// The highest height at which a corset's side tops may start: [`SIDE_TOP_UNDER`] below the
 /// underarm, and lower where the A-pose arms still hang close beside the torso there, as a
-/// stout figure's do. Scanned down from that height in 1 cm steps with [`side_at`]: a height
+/// wide-waisted figure's do. Scanned down from that height in 1 cm steps with [`side_at`]: a height
 /// is clear when the arm hangs at least [`ARM_ROOM`] outside the torso's side, room for a
 /// side seam's two edges and a gusset's outer ring between them.
 pub(super) fn arm_free_height(body: &Body) -> f64 {
@@ -1553,7 +1553,7 @@ pub(super) fn wrap(
     let surface = MeshCollider::new(body.surface.clone(), 1.0)?;
     // The torso's half width where the ring must pass between the torso and the arms: from
     // the side tops' height ([`arm_free_height`]) up to the top, by rays through the
-    // surface. Below, where the arms have swung clear, a wider body (a stout waist beside
+    // surface. Below, where the arms have swung clear, a wider body (a wide waist beside
     // the elbow, the hips) is cleared by the ring's flare, not its width.
     let arm_free = arm_free_height(body);
     let mut torso_half = f64::NEG_INFINITY;
@@ -1588,7 +1588,7 @@ pub(super) fn wrap(
     };
     // An estimate from the joints: the exact test against the surface, arms included,
     // decides, so the search may go on past it by a hand's breadth when nothing narrower
-    // clears (a stout figure's waist, beside the elbow, is wider than its vertices between
+    // clears (a wide waist, beside the elbow, is wider than its vertices between
     // the arm lines say).
     let a_max = (0..=((top - lo) / 0.02) as usize)
         .map(|i| arm_inner(lo + 0.02 * i as f64))

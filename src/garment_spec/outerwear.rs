@@ -1925,10 +1925,14 @@ fn jacket(
         FrontOpening::SingleBreasted | FrontOpening::DoubleBreasted
     );
     // A waistcoat is cut close: the books' blocks carry 5 cm (Aldrich) to 9 cm (Jungclaus)
-    // of ease round the chest over a shirt.
+    // of ease round the chest over a shirt. A double-breasted coat takes the engine's coat
+    // ease (a peacoat's, a trench's; Aldrich's overgarment block carries 20).
     let ease = if vest {
         0.08
-    } else if o.opening == FrontOpening::DoubleBreasted {
+    } else if o.opening == FrontOpening::DoubleBreasted && !suit {
+        // A peacoat's or trench coat's; the suit's double-breasted front is a front cut on
+        // the suit block (Aldrich, Jungclaus), with the suit's ease: 3 cm more and the
+        // set-in sleeve's underarm seam rested 8 cm open.
         0.17
     } else {
         0.14
@@ -1980,9 +1984,6 @@ fn jacket(
         // waist of a man is his narrowest girth (a heavy man's lies up under his chest) and the
         // fullest hip of a muscular one is at his iliac crest; its fronts run on to points.
         None if vest => body.shoulder_y - (body.crotch_y + 0.25 * s),
-        // A suit jacket covers the seat: Aldrich's 76 cm from the nape on a 176 cm figure,
-        // Jungclaus's 79 and Poulin's 81 end 5 to 10 cm under the crotch.
-        None if suit => body.shoulder_y - body.crotch_y + 0.05 * s,
         // A cropped jacket ends at the waist, its band (if any) on it: cropped as a top is (7 cm
         // over the waist) it left the body only a few centimetres under the armhole.
         None if length == Length::Crop => body.shoulder_y - body.waist_y + 0.02 * s,
@@ -2075,6 +2076,7 @@ fn jacket(
             Length::Crop => "cropped",
             Length::Waist => "waist-length",
             Length::Hip => "hip-length",
+            Length::Seat => "seat-length",
             Length::Knee | Length::Midi | Length::Ankle | Length::Floor => "long",
             Length::Mini => "thigh-length",
         },

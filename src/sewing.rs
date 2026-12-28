@@ -69,6 +69,8 @@ pub struct Sewing {
     free_from: f64,
     /// The seams sewn quietly: those that started open.
     open: Vec<bool>,
+    /// The vertices that keep their speed meanwhile ([`lively_vertices`]).
+    lively: Vec<bool>,
     /// The share of their stiffness the solver's seams carry now, 1 once restored.
     scale: f64,
     /// Whether the solver has the full garment back.
@@ -76,17 +78,74 @@ pub struct Sewing {
 }
 
 /// The seams of `garment` that start open at `x`: wider than [`OPEN_M`], and not the buttons'
-/// tacks, lacing or a lapel's roll, which hold from the first step.
+/// tacks, lacing or a lapel's roll, which hold from the first step, nor a seam that closes a
+/// piece on itself (a sleeve's underarm seam, a tube round a limb): closing, it has no other
+/// piece to whip, and sewn quietly after the shell had closed under the arm, its edges were
+/// trapped between the arm and the torso and a suit's sleeve rested 10 cm open.
 pub fn open_seams(garment: &CompiledGarment, x: &[DVec3]) -> Vec<bool> {
     garment
         .seams
         .iter()
-        .map(|s| {
+        .zip(one_piece_seams(garment))
+        .map(|(s, on_one_piece)| {
             !s.id.starts_with("tack:")
                 && !s.is_lace()
                 && !s.id.ends_with("-roll")
+                && !on_one_piece
                 && s.max_gap(x) > OPEN_M
         })
+        .collect()
+}
+
+/// The panel each vertex of `garment` belongs to.
+fn panel_of_vertices(garment: &CompiledGarment) -> Vec<Option<usize>> {
+    let mut owner = vec![None; garment.mesh.uv.len()];
+    for (i, p) in garment.panels.iter().enumerate() {
+        for v in p.vertices.clone() {
+            if let Some(o) = owner.get_mut(v) {
+                *o = Some(i);
+            }
+        }
+    }
+    owner
+}
+
+/// Which seams of `garment` close a piece on itself: both sides on one panel.
+fn one_piece_seams(garment: &CompiledGarment) -> Vec<bool> {
+    let owner = panel_of_vertices(garment);
+    let panel_of = |v: usize| owner.get(v).copied().flatten();
+    garment
+        .seams
+        .iter()
+        .map(|s| {
+            !s.pairs.is_empty()
+                && s.pairs.iter().all(|[a, b]| {
+                    let (pa, pb) = (panel_of(a[0].0), panel_of(b[0].0));
+                    pa.is_some() && pa == pb
+                })
+        })
+        .collect()
+}
+
+/// The vertices that keep their speed while the sewing is quiet: those of a piece that
+/// closes on itself with a seam that starts open (a sleeve round an arm). Its edges meet
+/// under the arm only by swinging past the arm's underside, which cloth kept still cannot do
+/// (a suit's set-in sleeve closed to 99 mm in six steps and rested there), while the shell
+/// round it, kept still, is what the snap used to turn and fold.
+fn lively_vertices(garment: &CompiledGarment, x: &[DVec3]) -> Vec<bool> {
+    let owner = panel_of_vertices(garment);
+    let mut lively_panel = vec![false; garment.panels.len()];
+    for (s, one_piece) in garment.seams.iter().zip(one_piece_seams(garment)) {
+        if one_piece
+            && s.max_gap(x) > OPEN_M
+            && let Some(Some(p)) = s.pairs.first().and_then(|[a, _]| owner.get(a[0].0))
+        {
+            lively_panel[*p] = true;
+        }
+    }
+    owner
+        .iter()
+        .map(|o| o.is_some_and(|p| lively_panel[p]))
         .collect()
 }
 
@@ -109,12 +168,14 @@ impl Sewing {
         free_from: f64,
     ) -> Option<Self> {
         let open = open_seams(&garment, x);
+        let lively = lively_vertices(&garment, x);
         open.iter().any(|&b| b).then_some(Self {
             full: garment,
             t0,
             ramp_s: ramp_s.max(1e-3),
             free_from: free_from.clamp(SOFT, 1.),
             open,
+            lively,
             scale: f64::NAN,
             restored: false,
         })
@@ -211,10 +272,15 @@ impl Sewing {
         })
     }
 
-    /// Drops the cloth's speed after a step while the sewing is quiet.
+    /// Drops the cloth's speed after a step while the sewing is quiet, except the pieces
+    /// closing on themselves ([`lively_vertices`]).
     pub fn finish(&self, state: &mut State) {
         if self.quiet(state.time, &state.x) {
-            state.v.iter_mut().for_each(|v| *v = DVec3::ZERO);
+            for (v, lively) in state.v.iter_mut().zip(&self.lively) {
+                if !lively {
+                    *v = DVec3::ZERO;
+                }
+            }
         }
     }
 

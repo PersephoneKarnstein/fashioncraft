@@ -603,6 +603,8 @@ pub enum Length {
     Waist,
     /// Tops: at the hip.
     Hip,
+    /// Jackets: over the seat, 5 cm under the crotch (a suit jacket's).
+    Seat,
     Mini,
     Knee,
     Midi,
@@ -981,6 +983,22 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
                 ("straps", "long_sleeves"),
                 ("pockets", "welt"),
                 ("fabric", "wool"),
+                ("length", "seat"),
+            ],
+        ),
+        // The double-breasted suit jacket and the overcoat on the suit's machinery: peaked
+        // lapels on a double-breasted front, the overcoat to the knee; set-in sleeves (the
+        // two-piece sleeve's start with the arms raised threw a lapped front about).
+        "double_breasted_suit" | "overcoat" => (
+            "jacket",
+            vec![
+                ("front_opening", "double_breasted"),
+                ("collar", "lapel"),
+                ("lapel", "peaked"),
+                ("straps", "long_sleeves"),
+                ("pockets", "welt"),
+                ("fabric", "wool"),
+                ("length", if word == "overcoat" { "knee" } else { "seat" }),
             ],
         ),
         "shorts" => ("trousers", vec![("length", "mini")]),
@@ -1208,9 +1226,9 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
 /// tool's).
 pub fn schema_properties() -> Value {
     json!({
-        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie", "waistcoat", "vest", "suit_trousers", "slacks", "pleated_trousers", "suit_jacket", "suit"], "description": "suit_jacket (suit): tailored, to the seat. suit_trousers (slacks, pleated_trousers): classic trousers. waistcoat (vest): sleeveless, buttoned, pointed fronts. corset (stays, waspie): the block in corset. polo (polo_shirt): a knit polo, ribbed collar (collar polo_rib), placket, short sleeves, jersey unless given; shirt (button_up): a shirt collar, buttoned to the hem (single_breasted), long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
+        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie", "waistcoat", "vest", "suit_trousers", "slacks", "pleated_trousers", "suit_jacket", "suit", "double_breasted_suit", "overcoat"], "description": "suit_jacket (suit): tailored, to the seat; double_breasted_suit; overcoat: to the knee. suit_trousers (slacks, pleated_trousers): classic trousers. waistcoat (vest). corset (stays, waspie). polo (polo_shirt): a knit polo, ribbed collar (collar polo_rib), placket, short sleeves, jersey unless given; shirt (button_up): collared, buttoned, long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
         "silhouette": {"type": "string", "enum": ["fitted", "a_line", "fit_and_flare", "shift"], "description": "fitted: close, straight skirt; a_line (default); fit_and_flare: full skirt; shift: loose"},
-        "length": {"type": "string", "enum": ["crop", "waist", "hip", "mini", "knee", "midi", "ankle", "floor"], "description": "crop/waist/hip for tops and jackets (hip by default); knee by default for dresses and skirts; trousers: mini (shorts), knee, midi or ankle (default)"},
+        "length": {"type": "string", "enum": ["crop", "waist", "hip", "seat", "mini", "knee", "midi", "ankle", "floor"], "description": "crop, waist, hip (tops and jackets; hip by default), seat (a suit jacket's), knee (dresses, skirts by default), midi, ankle; trousers: mini (shorts) to ankle (default)"},
         "length_cm": {"type": "number", "description": "Instead of length: a skirt or trousers from the waist, a top, jacket or cape from the shoulder"},
         "neckline": {"type": "string", "enum": ["round", "scoop", "v", "square", "sweetheart", "cowl", "boat", "straight"]},
         "neckline_depth_cm": {"type": "number", "description": "How far it drops below its ends; a cowl: how far its folds fall"},
@@ -1690,6 +1708,9 @@ impl Body {
             Length::Crop => self.waist_y + 0.07 * self.scale(),
             Length::Waist => self.waist_y,
             Length::Hip => self.hip_y - 0.03 * self.scale(),
+            // A suit jacket covers the seat: Aldrich's 76 cm from the nape on a 176 cm
+            // figure, Jungclaus's 79 and Poulin's 81 end 5 to 10 cm under the crotch.
+            Length::Seat => self.crotch_y - 0.05 * self.scale(),
             Length::Mini => knee.y + 0.45 * (self.hip_y - knee.y),
             Length::Knee => knee.y + 0.02,
             Length::Midi => (knee.y + ankle.y) / 2.,

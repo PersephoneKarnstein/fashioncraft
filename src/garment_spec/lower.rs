@@ -38,7 +38,7 @@ fn hem_depth(spec: &GarmentSpec, body: &Body, crotch: f64) -> Result<f64, String
             Length::Knee => y_knee,
             Length::Midi => (y_knee + y_ankle) / 2.,
             Length::Ankle | Length::Floor => y_ankle,
-            Length::Crop | Length::Waist | Length::Hip => {
+            Length::Crop | Length::Waist | Length::Hip | Length::Seat => {
                 return Err(format!(
                     "A {} is mini (shorts), knee, midi or ankle length (or give length_cm \
                      from the waist)",

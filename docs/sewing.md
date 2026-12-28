@@ -97,6 +97,11 @@ ramp):
 - after every step of that time the cloth's velocities are dropped: positions are solved as
   they always are, on the same implicit objective with the same gradient and Hessian, and the
   sewing is a relaxation that keeps no momentum. Nothing is projected after a solve.
+- a seam that closes a piece on itself (a sleeve's underarm seam, a tube round a limb) holds
+  at full stiffness from the first step, and that piece keeps its speed: sewn quietly with the
+  rest, a set-in sleeve was still open when the shell closed under the arm and its edges were
+  trapped there (10 cm open); shut at once and free to move, it slides out (the single-breasted
+  suit's underarm closes to 6.5 mm). The cost is the tube's own snap, below.
 - at 0.3 s the garment is let go with its seams at full stiffness.
 
 The stiffness curve sets when the seams close: a stitch sample pulls `k w` per metre of gap
@@ -142,6 +147,9 @@ under the pull cap:
 | pleated trousers with turn-ups (3.0 s) | waistband −2.0 cm, hems −2.0 and −2.0 | 3.6 mm | |
 | classic shirt (4.5 s) | back hem +0.6 cm, fronts +3.6 and +3.9 | 2.5 mm | 1.8 mm |
 | suit jacket (4.3 s, dressed) | back hem +2.5 cm, fronts +3.9 and +6.1 | 2.8 mm | 5.6 mm |
+| suit jacket with set-in sleeves (4.5 s) | back hem +2.2 cm, fronts +5.9 and +2.9 | 6.9 mm | 4.1 mm |
+| double-breasted suit (4.5 s) | back hem +3.9 cm, fronts +4.6 and +4.2 | 88 mm at the right sleeve's back seam, 77 along its underarm, 22 at the right side seam under it (below); every other seam shut | 1.4 mm |
+| overcoat (4.5 s) | back hem +8.5 cm, fronts +9.7 and +8.9 | 5.9 mm | 8.3 mm |
 
 Every block passes its drape test as before. The shirt's front now hangs flat with its placket
 on the centre line and its buttons within 2 mm (it bundled across the chest before,
@@ -151,7 +159,36 @@ its buttons 20 mm short against 3 and 2 mm when its start snapped: a quiet start
 where friction holds it, and the snap used to shake the seams shut. The suit jacket keeps its
 midriff fold, which the dressing's snap leaves.
 
+### The double-breasted suit's right sleeve
+
+A sleeve's own underarm seam closes a piece on itself and is left out of the quiet sewing:
+it holds at full stiffness from the first step while the sleeve keeps its speed (sewn
+quietly with the rest, the sleeve was still open when the shell closed under the arm and its
+edges were trapped there, 10 cm open). So the tube snaps shut round the arm from 18 cm in
+the first steps. On the single-breasted suit, the shirt and the overcoat that is harmless;
+on the double-breasted suit, whose right sleeve starts a centimetre further out (its front's
+lap changes the shell the sleeve clears), the right sleeve twists round the arm by 0.2 s and
+its back seam to the armhole rests 9 cm open and its own underarm seam 8. Tried on it and
+measured, each worse than the sewing above on at least one of the sleeved blocks:
+
+| start | double-breasted suit | set-in single-breasted suit |
+|---|---|---|
+| the sewing above, at 14 or 17 cm ease | sleeve 88 mm open either way | closes |
+| sleeve-to-shell seams held stiff from the first step | side seam 83 mm, rests +29 cm | underarm 83 mm |
+| stiffness ramped, nothing held | rests +25 cm, underarm 100 mm | underarm 83 mm |
+| ramped with the sleeves' tubes stiff, nothing held | rests +31 cm | closes, but the overcoat's back crumples at the neck |
+| the sleeve's own seam ramped with the rest, sleeve free | rests +28 cm | underarm 101 mm, rests +16 cm |
+| the sleeve's own seam ramped over the first tenth | rests +30 cm | underarm 78 mm, rests +16 cm |
+| the sleeve keeping half its speed each step | rests +27 cm | rests +11 cm |
+| dressed with the arms raised, set-in sleeves | thrown about: rests +34 cm, 210 mm open | |
+
+The fault is held in the drape test as a known one and belongs with the start: a body
+shrunk for the sewing (#109) lets a sleeve start closed round the arm.
+
 ## Limitations and what is left
+
+Tracked as issues #107 (the Huber stitch energy), #108 (welded seams) and #109 (a body shrunk
+and grown back); the scye the suit's side body waits on is #106.
 
 - The stiffness curve is the sibling engine's recipe and 0.3 s the time that suited these
   blocks, not a calibration against any measurement of real dressing; the sewing is a start,
