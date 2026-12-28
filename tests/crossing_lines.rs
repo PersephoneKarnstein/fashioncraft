@@ -54,6 +54,7 @@ fn rect_poly(width: f64, height: f64, meshing: MeshingSettings) -> PolygonPatter
 
 fn line(id: &str, pts: &[(f64, f64)], closed: bool) -> InternalLine {
     InternalLine {
+        in_tangents: Vec::new(),
         id: id.into(),
         points: pts.iter().map(|&(x, y)| DVec2::new(x, y)).collect(),
         tangents: vec![DVec2::ZERO; pts.len()],
@@ -1028,6 +1029,7 @@ fn crossing_lines_produce_valid_manifold_mesh_with_exact_intersections() {
     let c0 = DVec2::new(0.35, 0.65);
     let c_len = 0.08;
     poly.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "curve_x1".into(),
         points: vec![c0 - DVec2::new(c_len, 0.0), c0 + DVec2::new(c_len, 0.0)],
         tangents: vec![DVec2::new(0.025, 0.004), DVec2::new(0.025, -0.004)],
@@ -1037,6 +1039,7 @@ fn crossing_lines_produce_valid_manifold_mesh_with_exact_intersections() {
     let dir15 = DVec2::new(ang15.cos(), ang15.sin());
     let perp15 = DVec2::new(-dir15.y, dir15.x);
     poly.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "curve_x2".into(),
         points: vec![c0 - dir15 * c_len, c0 + dir15 * c_len],
         tangents: vec![
@@ -1999,6 +2002,7 @@ fn graded_curved_panel_keeps_zero_gap_endpoints_and_tangents_on_outline() {
     let p_arm_q = curves::arclength_point(&arm_pts, 0.35);
     let arm_end_deriv = 3.0 * (arm_cubic[3] - arm_cubic[2]);
     base.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "corner_curved".into(),
         points: vec![base.points[2], DVec2::new(0.24, 0.32), p_arm_q],
         tangents: vec![
@@ -2013,6 +2017,7 @@ fn graded_curved_panel_keeps_zero_gap_endpoints_and_tangents_on_outline() {
     // (c1) Full-edge curved internal line sharing the entire curved armhole edge
     // (exact cubic handles -> reproduces exact graded cubic with 0.0 m bow).
     base.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "full_arm_curve".into(),
         points: vec![arm_cubic[0], arm_cubic[3]],
         tangents: vec![arm_cubic[1] - arm_cubic[0], arm_cubic[3] - arm_cubic[2]],
@@ -2322,6 +2327,7 @@ fn graded_curved_panel_keeps_zero_gap_endpoints_and_tangents_on_outline() {
     );
     let mut sub_arc_poly = ring_poly.clone();
     sub_arc_poly.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "sub_arc_arm".into(),
         points: vec![rr, rc[3]],
         tangents: vec![rq1 - rr, rc[3] - rm2],
@@ -2766,6 +2772,7 @@ fn grading_subnormal_squared_tangent_normalizes_without_nan_or_misdispatch() {
             corner_treatments: BTreeMap::new(),
         };
         poly.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "corner_line".into(),
             points: vec![DVec2::new(0.40, 0.50), DVec2::new(0.15, 0.35)],
             tangents: vec![t_corner, DVec2::ZERO],
@@ -2778,6 +2785,7 @@ fn grading_subnormal_squared_tangent_normalizes_without_nan_or_misdispatch() {
         let arm = poly.edge_points(1).unwrap();
         let p_a = curves::arclength_point(&arm, 0.5);
         poly.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "arm_sub".into(),
             points: vec![p_a, DVec2::new(0.15, 0.25)],
             tangents: vec![t_mid_curve, DVec2::ZERO],
@@ -3014,6 +3022,7 @@ fn micro_v_notch_outline_builds_identically_and_real_double_backs_stay_rejected(
     let p1 = p0 + dir * 2e-6;
     let p2 = p0 + dir * 0.5e-6;
     micro_line_poly.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "micro_fold".into(),
         points: vec![p0, p1, p2],
         tangents: vec![DVec2::ZERO; 3],
@@ -3084,6 +3093,7 @@ fn grading_skips_pinning_near_outline_anchor_that_would_violate_angle_floor() {
         let p0 = DVec2::new(0.10, 5e-6);
         let p1 = p0 + DVec2::new(0.15 * ang.cos(), 0.15 * ang.sin());
         poly.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "l1".into(),
             points: vec![p0, p1],
             tangents: vec![DVec2::ZERO; 2],
@@ -3146,6 +3156,7 @@ fn grading_skips_pinning_near_outline_anchor_that_would_violate_angle_floor() {
         let p0 = DVec2::new(0.10, 5e-6);
         let p1 = p0 + DVec2::new(0.15 * ang.cos(), 0.15 * ang.sin());
         poly.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "l_metric".into(),
             points: vec![p0, p1],
             tangents: vec![DVec2::ZERO; 2],
@@ -3178,6 +3189,7 @@ fn grading_skips_pinning_near_outline_anchor_that_would_violate_angle_floor() {
         let p0_ok = DVec2::new(0.10, 5e-6);
         let p1_ok = p0_ok + DVec2::new(0.15 * ang_ok.cos(), 0.15 * ang_ok.sin());
         poly.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "l_10deg".into(),
             points: vec![p0_ok, p1_ok],
             tangents: vec![DVec2::ZERO; 2],
@@ -3205,6 +3217,7 @@ fn grading_skips_pinning_near_outline_anchor_that_would_violate_angle_floor() {
         let p0_z = DVec2::new(0.10, 0.0);
         let p1_z = p0_z + DVec2::new(0.15 * ang_zero.cos(), 0.15 * ang_zero.sin());
         poly_zero.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "l_zero".into(),
             points: vec![p0_z, p1_z],
             tangents: vec![DVec2::ZERO; 2],
@@ -3240,6 +3253,7 @@ fn micro_double_back_rejected_in_four_way_parity() {
     let p1 = DVec2::new(0.150002, 0.15);
     let p2 = p1 + 2e-6 * DVec2::new(-turn.cos(), turn.sin());
     poly.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "micro_fold".into(),
         points: vec![p0, p1, p2],
         tangents: vec![DVec2::ZERO; 3],
@@ -5155,6 +5169,7 @@ fn ogc_refused_probe_rescue_coverage() {
             {
                 let mut p = rect_poly(0.4, 0.4, s.clone());
                 p.lines.push(InternalLine {
+                    in_tangents: Vec::new(),
                     id: "c1".into(),
                     points: vec![DVec2::new(0.05, 0.10), DVec2::new(0.35, 0.10)],
                     tangents: vec![DVec2::new(0.10, 0.12), DVec2::new(0.10, -0.12)],
@@ -5164,6 +5179,7 @@ fn ogc_refused_probe_rescue_coverage() {
                 let peak_y = 0.10 + 0.75 * 0.12;
                 let y2_base = peak_y + g + 0.75 * 0.12;
                 p.lines.push(InternalLine {
+                    in_tangents: Vec::new(),
                     id: "c2".into(),
                     points: vec![DVec2::new(0.05, y2_base), DVec2::new(0.35, y2_base)],
                     tangents: vec![DVec2::new(0.10, -0.12), DVec2::new(0.10, 0.12)],
@@ -5293,6 +5309,7 @@ fn arrangement_slit_and_narrow_slot_hole_do_not_refine_empty_space() {
     // (taking the arrangement path).
     let mut base_poly = rect_poly(0.40, 0.30, ms.clone());
     base_poly.lines.push(InternalLine {
+        in_tangents: Vec::new(),
         id: "guide".into(),
         points: vec![DVec2::new(0.0, 0.17), DVec2::new(0.40, 0.17)],
         tangents: vec![DVec2::ZERO; 2],
@@ -5349,6 +5366,7 @@ fn arrangement_slit_and_narrow_slot_hole_do_not_refine_empty_space() {
 
         // 1a. Outline-touching internal line (arrangement path)
         let p_touch = slit_poly(vec![InternalLine {
+            in_tangents: Vec::new(),
             id: "guide".into(),
             points: vec![DVec2::new(0.0, 0.17), DVec2::new(0.40, 0.17)],
             tangents: vec![DVec2::ZERO; 2],
@@ -5406,6 +5424,7 @@ fn arrangement_slit_and_narrow_slot_hole_do_not_refine_empty_space() {
         // 1b. Two crossing internal lines below the tip (arrangement path) + order/reversal check
         let p_cross = slit_poly(vec![
             InternalLine {
+                in_tangents: Vec::new(),
                 id: "h_line".into(),
                 points: vec![DVec2::new(0.05, 0.10), DVec2::new(0.35, 0.10)],
                 tangents: vec![DVec2::ZERO; 2],
@@ -5413,6 +5432,7 @@ fn arrangement_slit_and_narrow_slot_hole_do_not_refine_empty_space() {
                 group: None,
             },
             InternalLine {
+                in_tangents: Vec::new(),
                 id: "v_line".into(),
                 points: vec![DVec2::new(0.20, 0.04), DVec2::new(0.20, 0.16)],
                 tangents: vec![DVec2::ZERO; 2],
@@ -5438,6 +5458,7 @@ fn arrangement_slit_and_narrow_slot_hole_do_not_refine_empty_space() {
         // Order & reversal invariance on the arranged slit mesh.
         let p_cross_rev = slit_poly(vec![
             InternalLine {
+                in_tangents: Vec::new(),
                 id: "v_line".into(),
                 points: vec![DVec2::new(0.20, 0.16), DVec2::new(0.20, 0.04)],
                 tangents: vec![DVec2::ZERO; 2],
@@ -5445,6 +5466,7 @@ fn arrangement_slit_and_narrow_slot_hole_do_not_refine_empty_space() {
                 group: None,
             },
             InternalLine {
+                in_tangents: Vec::new(),
                 id: "h_line".into(),
                 points: vec![DVec2::new(0.35, 0.10), DVec2::new(0.05, 0.10)],
                 tangents: vec![DVec2::ZERO; 2],
@@ -5492,6 +5514,7 @@ fn arrangement_slit_and_narrow_slot_hole_do_not_refine_empty_space() {
             ],
         });
         p_hole.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "guide".into(),
             points: vec![DVec2::new(0.0, 0.10), DVec2::new(0.40, 0.10)],
             tangents: vec![DVec2::ZERO; 2],
@@ -5747,6 +5770,7 @@ fn m1_three_feature_near_coincidence_converges_order_and_direction_independently
     let mk_line = |id: &str, a: DVec2, b: DVec2, rev: bool| {
         let pts = if rev { vec![b, a] } else { vec![a, b] };
         InternalLine {
+            in_tangents: Vec::new(),
             id: id.into(),
             points: pts,
             tangents: vec![DVec2::ZERO; 2],
@@ -6811,6 +6835,7 @@ fn low_6a_cut_and_extend_toward_existing_corner_extends_cleanly() {
     {
         let p = base.panels[0].polygon.as_mut().unwrap();
         p.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "to_c0".into(),
             points: vec![DVec2::new(0.05, 0.05), DVec2::new(0.15, 0.15)],
             tangents: vec![DVec2::ZERO; 2],
@@ -6818,6 +6843,7 @@ fn low_6a_cut_and_extend_toward_existing_corner_extends_cleanly() {
             group: None,
         });
         p.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "to_c1".into(),
             points: vec![DVec2::new(0.25, 0.05), DVec2::new(0.15, 0.15)],
             tangents: vec![DVec2::ZERO; 2],
@@ -6825,6 +6851,7 @@ fn low_6a_cut_and_extend_toward_existing_corner_extends_cleanly() {
             group: None,
         });
         p.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "to_mid".into(),
             points: vec![DVec2::new(0.15, 0.05), DVec2::new(0.15, 0.15)],
             tangents: vec![DVec2::ZERO; 2],
@@ -7012,6 +7039,7 @@ fn low_6b_offset_as_lines_bent_internal_line_extended_stays_inside_fabric() {
         .unwrap()
         .lines
         .push(InternalLine {
+            in_tangents: Vec::new(),
             id: "graze".into(),
             points: vec![
                 DVec2::new(0.02, 0.0105),
@@ -7521,6 +7549,7 @@ fn fix4_scale_panel_fit_pieces_remove_point_and_random_outline_edits() {
             [DVec2::new(0.075, 0.06), DVec2::new(0.225, 0.06)],
         );
         p.lines.push(InternalLine {
+            in_tangents: Vec::new(),
             id: "interior_untouched".into(),
             points: vec![DVec2::new(0.10, 0.18), DVec2::new(0.20, 0.22)],
             tangents: vec![DVec2::ZERO; 2],

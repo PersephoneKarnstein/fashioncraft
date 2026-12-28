@@ -62,6 +62,7 @@ pub fn internal_shape(
         ),
     };
     Ok(InternalLine {
+        in_tangents: Vec::new(),
         id,
         points,
         tangents,
@@ -128,6 +129,7 @@ pub(crate) fn shape_from_ring(id: String, ring: &[DVec2]) -> Result<InternalLine
         })
         .collect();
     Ok(InternalLine {
+        in_tangents: Vec::new(),
         id,
         points,
         tangents,
@@ -163,7 +165,7 @@ pub fn shape_outline_polygon(
     let mut curves: Vec<Option<[DVec2; 2]>> = (0..n)
         .map(|i| {
             let j = (i + 1) % n;
-            let (out, into) = (line.tangents[i], line.tangents[j]);
+            let (out, into) = (line.tangents[i], line.in_tangent(j));
             (out != DVec2::ZERO || into != DVec2::ZERO).then(|| [points[i] + out, points[j] - into])
         })
         .collect();
@@ -215,6 +217,7 @@ pub fn outline_to_shape(id: String, outline: &PolygonPattern) -> Result<Internal
         })
     {
         return Ok(InternalLine {
+            in_tangents: Vec::new(),
             id,
             points: outline.points.clone(),
             tangents: (0..n).map(|k| handles(k).1).collect(),
