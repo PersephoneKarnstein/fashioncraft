@@ -2320,10 +2320,25 @@ fn graded_curved_panel_keeps_zero_gap_endpoints_and_tangents_on_outline() {
     let rq0 = rm0.lerp(rm1, 0.5);
     let rq1 = rm1.lerp(rm2, 0.5);
     let rr = rq0.lerp(rq1, 0.5);
-    let ring_copy = shapes2d::outline_to_shape("ring_copy".into(), &ring_poly).unwrap();
+    // `outline_to_shape` copies the asymmetric armhole corners exactly (as corner anchors), so
+    // the thinned ring shape is built from the flattened outline directly.
+    let exact_copy = shapes2d::outline_to_shape("exact_copy".into(), &ring_poly).unwrap();
+    assert_eq!(
+        exact_copy.points.len(),
+        4,
+        "asymmetric outline copied exactly"
+    );
+    assert!(exact_copy.is_corner(1) && exact_copy.is_corner(2));
+    assert!(!exact_copy.is_corner(0) && !exact_copy.is_corner(3));
+    let mut ring = Vec::new();
+    for k in 0..4 {
+        let samples = ring_poly.edge_points(k).unwrap();
+        ring.extend_from_slice(&samples[..samples.len() - 1]);
+    }
+    let ring_copy = shapes2d::shape_from_ring("ring_copy".into(), &ring).unwrap();
     assert!(
         ring_copy.points.len() > 4,
-        "asymmetric corner uses shape_from_ring"
+        "the flattened ring is thinned to a smooth shape"
     );
     let mut sub_arc_poly = ring_poly.clone();
     sub_arc_poly.lines.push(InternalLine {

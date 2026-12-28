@@ -459,6 +459,110 @@ fn a_shape_cloned_as_a_piece_keeps_the_corner_geometry() {
 }
 
 #[test]
+fn an_outline_cloned_as_a_shape_keeps_its_corners() {
+    // A piece whose right edge bows out with unequal handles: both of its ends are corners of
+    // the outline, the other two points are plain.
+    let mut t = piece();
+    let base = lo(&t);
+    let (c0, c1) = {
+        let polygon = t.panels[0].polygon.as_mut().unwrap();
+        let k = polygon
+            .points
+            .iter()
+            .position(|p| close(*p, base + DVec2::new(0.4, 0.)))
+            .expect("bottom-right corner");
+        let c0 = polygon.points[k] + DVec2::new(0.03, 0.1);
+        let c1 = polygon.points[(k + 1) % polygon.points.len()] + DVec2::new(0.06, -0.2);
+        polygon.curves.insert(polygon.edges[k].clone(), [c0, c1]);
+        (c0, c1)
+    };
+    let outline = t.panels[0].polygon.clone().unwrap();
+    // A larger second piece receives the copy, centred on it.
+    let t = authoring::apply(
+        &t,
+        Command::Primitive {
+            kind: Primitive::Rectangle,
+            size: DVec2::new(1., 1.4),
+            sweep_degrees: 180.,
+            origin: DVec2::new(2., 0.),
+            meshing: MeshingSettings {
+                target_edge_m: 0.04,
+                ..Default::default()
+            },
+            fabric: "woven-reference".into(),
+            replace: false,
+        },
+    )
+    .unwrap()
+    .template;
+    let target = t.panels.last().unwrap();
+    let centre = {
+        let (a, b) =
+            fashioncraft::authoring::arrange2d::bounds(&target.polygon.as_ref().unwrap().points)
+                .unwrap();
+        (a + b) * 0.5
+    };
+    let shift = {
+        let mut ring = Vec::new();
+        for k in 0..outline.points.len() {
+            ring.extend(outline.edge_points(k).unwrap());
+        }
+        let (a, b) = fashioncraft::authoring::arrange2d::bounds(&ring).unwrap();
+        centre - (a + b) * 0.5
+    };
+    let after = authoring::apply(
+        &t,
+        Command::ClonePanelAsShape {
+            source: t.panels[0].id.clone(),
+            target: target.id.clone(),
+            center: centre,
+        },
+    )
+    .unwrap()
+    .template;
+    let shape = after
+        .panels
+        .last()
+        .unwrap()
+        .polygon
+        .as_ref()
+        .unwrap()
+        .lines
+        .last()
+        .unwrap();
+    assert!(shape.closed);
+    assert_eq!(shape.points.len(), outline.points.len());
+    let k = shape
+        .points
+        .iter()
+        .position(|p| close(*p, c0 - DVec2::new(0.03, 0.1) + shift))
+        .expect("the curved edge's start");
+    let n = shape.points.len();
+    // Exactly the two ends of the curved edge are corners, and the span between them has the
+    // outline's control points, moved with the shape.
+    for i in 0..n {
+        assert_eq!(shape.is_corner(i), i == k || i == (k + 1) % n, "point {i}");
+    }
+    let span = shape.span_controls(k);
+    assert!(close(span[1], c0 + shift) && close(span[2], c1 + shift));
+    // The other spans are straight, and the whole copy encloses the outline's area.
+    for i in 0..n {
+        if i != k {
+            let s = shape.span_controls(i);
+            assert!(close(s[1], s[0]) && close(s[2], s[3]), "span {i} straight");
+        }
+    }
+    let area = fashioncraft::garment::domain::area(&shape.samples().unwrap()).abs();
+    let mut ring = Vec::new();
+    for i in 0..n {
+        let samples = outline.edge_points(i).unwrap();
+        ring.extend_from_slice(&samples[..samples.len() - 1]);
+    }
+    let reference = fashioncraft::garment::domain::area(&ring).abs();
+    assert!((area - reference).abs() < 1e-9, "{area} vs {reference}");
+}
+
+#[test]
 fn graded_sizes_carry_the_corner_through_the_same_map_as_the_tangent() {
     let mut t = tshirt(&TshirtMeasurements::default(), 0).unwrap();
     let front = t.panels.iter().position(|p| p.id == "front").unwrap();

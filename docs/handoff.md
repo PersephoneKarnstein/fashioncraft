@@ -31,19 +31,22 @@ each end. No physics, solver or mesh change; the document format gains one optio
   Portuguese texts (`scripts/*/cutout_handles.tsv`, translator check pending).
 - **Not changed:** `Command::InternalLine` / `InternalPolygon` still take symmetric tangents
   (agents and scripts set corners through the polygon JSON of `Command::Shape`, or on the board).
-  `shapes2d::outline_to_shape` still thins an outline whose corners have unequal handles instead
-  of copying them as corners (`tests/crossing_lines.rs` relies on that path); copying them
-  exactly is the natural next step. `lines2d::line_from_polyline` still makes smooth lines only.
-- **Tests (observed 28 December, CPU):** new `tests/line_corners.rs` (9 passed): old lines keep
+  `lines2d::line_from_polyline` still makes smooth lines only.
+- **Clone outline as shape** (`shapes2d::outline_to_shape`) now copies an outline of up to 64
+  points exactly: an outline corner whose two handles do not mirror each other becomes a corner
+  anchor with its own incoming handle, instead of the whole outline being flattened, thinned and
+  smoothed. Longer outlines still go through `shape_from_ring` (now public; the crossing-lines
+  grading test calls it directly for its thinned ring).
+- **Tests (observed 28 December, CPU):** new `tests/line_corners.rs` (10 passed): old lines keep
   their bytes and spans, a `null`-spelled list is tidied away, a corner is saved and read back,
   bad corner lists are refused by `check` and by `Command::Shape`; the pen rule; remove, reorder,
   drain, truncate and map keep corners with their anchors; `shapes::mirror` and `Dimensions`
   carry both handles through the same map; `SplitLine` and `TrimLine` keep corners with their
   anchors; `OptimizeCurvePoints` keeps a corner with both directions; `CloneShapeAsPanel`
   reproduces the corner's two control points; a graded size keeps a corner whose incoming
-  tangent is twice its outgoing one at exactly twice. Suite figures: 224 binaries, 1,750 passed,
-  0 failed, 6 ignored; the desktop binary's own tests (`cargo test --locked -j 2 --bin
-  fashioncraft`, board, drafting, i18n and sewing modules) 495 passed, 0 failed, 2 ignored.
+  tangent is twice its outgoing one at exactly twice. Suite figures after both commits: 225 binaries,
+  1,751 passed, 0 failed, 6 ignored; the desktop binary's own tests (`cargo test --locked -j 2
+  --bin fashioncraft`, board, drafting, i18n and sewing modules) 495 passed, 0 failed, 2 ignored.
 
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 
