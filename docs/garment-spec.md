@@ -1960,6 +1960,51 @@ within 8.9 mm. The petite avatar and the six figures of the sweep compile, are s
 and start clear; the panels start a centimetre and a half apart and the dome's bulges
 further, since panels touching edge to edge in one plane are refused by the contact model.
 
+### The princess-line dress
+
+`kind: princess_dress` (`princess`), or `bodice: princess` on a dress, builds the princess line
+on the block's frame (`womenswear::princess`), re-expressed from Aldrich's princess line
+(p. 114: the bust dart to the centre shoulder, the panel lines through the waist darts'
+bases, flare 3.5 cm at the panel seams, 5 at the side seams and 2 at the centre back), Bray's
+princess dress on the panel bodice (*More Dress Pattern Designing*, Plates 1–2: the panel's
+shoulder point half the shoulder from the neck point, the waist point on the dart, the skirt
+seams ruled up into the bodice above the hip) and Armstrong's princess-line dress (the
+styleline from the shoulder dart's leg to the bust point and the waist dart, the panels
+pivoted at the bust point):
+
+- **The seams.** The front seam starts at the shoulder's middle: the front panel's shoulder
+  is the block's with its bust dart closed (turned about the dart point) and the side front's
+  is the block's own, so the dart's angle opens between the two panels' seam edges at the
+  shoulder and closes at the dart point, 2 cm under the bust point, where both edges are as
+  long; above it the edges are drawn convex by a third of the dart's width, as the
+  foundation's are. The seam runs through the waist dart's legs, closes again at the hip, and
+  flares to the hem. The back seam starts at the shoulder dart's legs and runs to a point on
+  the waist dart's line as far from both legs as from both waist points, so its two edges are
+  equal, then through the waist dart and the hip to the hem. The side seams are the block's
+  to the hip and flare below; the centre back is zipped and flares 2 cm.
+- **The panels:** a front on the fold, side fronts, side backs and backs, seven, from the
+  shoulders to the hem with no waist seam; the block's neckline and armholes, its one-piece
+  sleeve when `straps` asks (the sleeve is set into the side panels' armholes). Knee-length
+  by default.
+
+![The princess dress draped on the mannequin, from her left front
+](images/womenswear/princess-dress-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly): the panel
+seams take in 3.6 cm (front) and 2.8 (back) at the waist and the side seams 1.6, the front
+seam's dome 1.2 cm, 107 cm from the shoulder line to the hem; the dress settles in 3 s with
+both hems within 3 cm of their drafted length (2 cm under the knee), every seam shut but the
+neck corner of the right shoulder seam, 2 cm open, and the zip's top, 1 cm, where the back
+neck's two halves meet; the drape test holds the dress to 25 mm with that said. The petite
+avatar and the six figures of the sweep compile, are sewn cleanly and start clear. Found
+drafting it: the side panels start 4 cm nearer the centre than they are drafted, a layer in
+front of and behind their neighbours. Set out beside the front panel at the block's own
+place, their shoulder straps spanned the arm's root, the arm pushed them outside as the
+seams drew the panels round, and each arm came out through the top of the panel seam
+instead of the armhole, the seam's top 9 cm open (the owner saw it in the picture before
+the trace named it); inside the root, the armhole edge wraps round the arm as the
+one-piece block's does.
+
 Not built: the easy fitting block, the two-piece sleeve, the neckline and dart variations
 (Aldrich's dart rotations about the bust point, Armstrong's dart-manipulation principle), the
 front waist lowered 1 cm at the centre (the skirt's waist would have to follow), and the

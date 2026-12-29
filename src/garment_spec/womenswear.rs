@@ -51,10 +51,20 @@
 //! the underarm at the side and sloping down the back to fifteen centimetres over the
 //! waist at the centre back, where it is zipped; every panel interfaced, as the corsets'
 //! gores are boned.
+//!
+//! **The princess-line dress** (`kind: princess_dress`, or `bodice: princess` on a dress):
+//! the block cut in princess panels from the shoulder to the hem with no waist seam, as
+//! Aldrich's princess line, Bray's princess dress on the panel bodice and Armstrong's
+//! princess-line dress have it: the front seam from the middle of the shoulder through the
+//! bust point, the bust dart opened into it and the two edges drawn convex over the bust;
+//! the back seam from the shoulder dart to the waist dart; the waist darts closed into the
+//! seams and closing again at the hip; the hem flared 3.5 cm at each edge of the panel
+//! seams, 5 at the side seams and 2 at the zipped centre back; the block's neckline, and
+//! its sleeve when asked.
 use super::{
-    BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, Neckline, Piece, SLEEVE_CLOTH_STEP, Seg, Sew,
-    Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z, chain, curved, outerwear, seg,
-    symmetric,
+    BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, LAYER_GAP, Neckline, Piece,
+    SLEEVE_CLOTH_STEP, Seg, Sew, Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z,
+    chain, curved, outerwear, seg, symmetric,
 };
 use crate::garment::presets;
 use glam::{DVec2, DVec3};
@@ -586,7 +596,22 @@ pub(super) fn bodice(
     if spec.straps == Straps::Sleeveless {
         d.built.push("sleeveless".into());
     } else {
-        sleeves(d, spec, body, vertices, &front_scye, &back_scye, y_s)?;
+        let hosts = |side: &str, front: bool| {
+            (
+                if front { "bodice-front" } else { "bodice-back" }.to_owned(),
+                format!("armhole-{side}"),
+            )
+        };
+        sleeves(
+            d,
+            spec,
+            body,
+            vertices,
+            &front_scye,
+            &back_scye,
+            y_s,
+            &hosts,
+        )?;
     }
     d.built.push(format!(
         "close-fitting bodice block: a bust dart {:.0} mm wide, turned to the underarm, a \
@@ -748,6 +773,7 @@ fn sleeves(
     front: &(Seg, DVec2),
     back: &(Seg, DVec2),
     y_s: f64,
+    hosts: &dyn Fn(&str, bool) -> (String, String),
 ) -> Result<(), String> {
     let long = spec.straps == Straps::LongSleeves;
     let (front_len, back_len) = (
@@ -823,7 +849,7 @@ fn sleeves(
     let cloth: Vec<DVec3> = d
         .pieces
         .iter()
-        .filter(|p| p.id.starts_with("bodice-"))
+        .filter(|p| !p.id.starts_with("sleeve-"))
         .flat_map(|p| outerwear::world_points(d, &p.id, SLEEVE_CLOTH_STEP))
         .collect();
     let axis = |k: usize| {
@@ -894,17 +920,16 @@ fn sleeves(
         } else {
             vec![r(&id, "cap-back-2"), r(&id, "cap-back")]
         };
-        let arm_edge = format!("armhole-{side}");
         d.sew(
             &format!("{id}-front"),
-            vec![r("bodice-front", &arm_edge)],
+            vec![hosts(side, true)],
             front_chain,
             (side == "right") == mirrored,
             true,
         );
         d.sew(
             &format!("{id}-back"),
-            vec![r("bodice-back", &arm_edge)],
+            vec![hosts(side, false)],
             back_chain,
             (side == "right") != mirrored,
             true,
@@ -1260,10 +1285,18 @@ const STRAPLESS_LIFT: f64 = 0.04;
 /// dome's two bulges on top: touching, the contact model refuses the start.
 const PANEL_GAP: f64 = 0.015;
 
-/// A chord from `from` to `to` bulged `amount` toward `dir` as a cubic whose middle sits that
-/// far off the chord.
+/// A chord from `from` to `to` bulged `amount` square to itself, to the side `dir` leans
+/// to, as a cubic whose middle sits that far off the chord: the two edges of a seam bulged
+/// with opposite sides are mirror images, exactly as long.
 fn bulge(from: DVec2, to: DVec2, dir: DVec2, amount: f64, name: &str) -> Seg {
-    let shift = dir.normalize_or_zero() * (amount / 0.75);
+    let chord = (to - from).normalize_or(DVec2::Y);
+    let normal = DVec2::new(-chord.y, chord.x);
+    let normal = if normal.dot(dir) < 0. {
+        -normal
+    } else {
+        normal
+    };
+    let shift = normal * (amount / 0.75);
     curved(
         from,
         name,
@@ -1505,6 +1538,364 @@ fn strapless(d: &mut Draft, spec: &GarmentSpec, body: &Body, b: &Block) -> Resul
         (back_w + 2. * under) * 100.,
         side_in * 100.,
         dome * 100.
+    ));
+    Ok(())
+}
+
+/// The princess dress's flare at the hem, metres on a 1.75 m body: each edge of a panel
+/// seam, each edge of a side seam, the centre back (Aldrich's princess line).
+const PRINCESS_FLARE: [f64; 3] = [0.035, 0.05, 0.02];
+/// The side panels start this much nearer the centre than they are drafted, metres on a
+/// 1.75 m body, so their shoulder straps start inside the arm's root: at the block's place
+/// the straps spanned the root, the arm pushed them outside as the seams drew the panels
+/// round, and each arm came out through the top of the panel seam instead of the armhole.
+const SIDE_PANELS_IN: f64 = 0.04;
+
+/// The princess-line dress on the block's frame: a front on the fold, side fronts, side
+/// backs and backs zipped at the centre, from the shoulders to `hem` (metres above the
+/// floor's origin).
+pub(super) fn princess(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    b: &Block,
+    hem: f64,
+    vertices: Option<&[DVec3]>,
+) -> Result<(), String> {
+    if !matches!(
+        spec.straps,
+        Straps::Sleeveless | Straps::LongSleeves | Straps::ShortSleeves
+    ) {
+        return Err("The princess dress is sleeveless or sleeved".into());
+    }
+    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
+        return Err("The princess dress keeps the block's neckline: leave neckline out".into());
+    }
+    let f = frame(body, b)?;
+    let s = body.scale();
+    let m = &f.m;
+    let (y_w, y_s, bp) = (f.y_w, f.y_s, f.bust_point);
+    let y_hip = y_w + (body.waist_y - body.hip_y).max(0.10 * s);
+    let y_hem = y_w + (body.waist_y - hem);
+    if y_hem < y_hip + 0.05 {
+        return Err("The princess dress reaches at least 5 cm below the hip".into());
+    }
+    if hem < body.floor_y + 0.005 {
+        return Err("The dress would reach below the floor".into());
+    }
+    let [flare_p, flare_s, flare_cb] = PRINCESS_FLARE.map(|k| k * s);
+    let hip_delta = f.hip_half - f.half / 2.;
+    let (nw_back, nw_front, neck_depth) = (b.neck, b.neck - 0.005, b.neck);
+    let dome = m.dart / 3.;
+    // The block's front in its own frame, the bust dart at the neck point, and the shoulder
+    // with that dart closed (turned about its point).
+    let y10 = BACK_NECK_RISE + m.scye_depth / 5. - 0.007;
+    let y_top =
+        (-(m.front_to_waist - m.nape_to_waist).clamp(0., 0.06)).max(y10 + 0.015 - 0.9 * m.shoulder);
+    let p20 = DVec2::new(nw_front, y_top);
+    let pivot = bp - DVec2::new(0., DART_SHORT_OF_BUST);
+    let leg = p20.distance(pivot);
+    let p27 = DVec2::new(
+        pivot.x
+            + (leg * leg - (pivot.y - y_top) * (pivot.y - y_top))
+                .max(0.)
+                .sqrt(),
+        y_top,
+    );
+    let y30 = y10 + 0.015;
+    let p30 = DVec2::new(
+        p27.x
+            + (m.shoulder * m.shoulder - (y30 - y_top) * (y30 - y_top))
+                .max(0.)
+                .sqrt(),
+        y30,
+    );
+    let turn = {
+        let (a, c) = (p20 - pivot, p27 - pivot);
+        glam::DMat2::from_angle(a.y.atan2(a.x) - c.y.atan2(c.x))
+    };
+    let turned = |p: DVec2| pivot + turn * (p - pivot);
+    let side_top = DVec2::new(f.w_front, y_s);
+    let front_armhole = armhole(
+        p30,
+        side_top,
+        f.x_front_scye,
+        ARMHOLE_CLEARANCE[1],
+        "armhole",
+    );
+    // The front seam: the shoulder's middle with the dart closed (the front panel) and open
+    // (the side front), down through the dart's point.
+    let mid_open = (p27 + p30) / 2.;
+    let mid_closed = turned(mid_open);
+    let x_p = f.x_front_dart;
+    let front_w = f.front_dart;
+    let front_right = vec![
+        curved(
+            DVec2::new(0., y_top + neck_depth),
+            "neck-right",
+            DVec2::new(0.55 * nw_front, y_top + neck_depth),
+            DVec2::new(nw_front, y_top + 0.45 * neck_depth),
+        ),
+        Seg {
+            at: p20,
+            name: "shoulder-right".into(),
+            bend: None,
+        },
+        bulge(mid_closed, pivot, DVec2::X, dome, "princess-right"),
+        seg(pivot.x, pivot.y, "princess-right-2"),
+        seg(x_p - front_w / 2., y_w, "princess-right-3"),
+        seg(x_p, y_hip, "princess-right-4"),
+        seg(x_p - flare_p, y_hem, "hem-right"),
+    ];
+    let front = symmetric(front_right, DVec2::new(0., y_hem));
+    // The side front, in its frame from the seam's line, in the block's own orientation.
+    let sx = |x: f64| x - x_p;
+    let side_front = vec![
+        Seg {
+            at: DVec2::new(sx(mid_open.x), mid_open.y),
+            name: "shoulder".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(sx(p30.x), p30.y),
+            name: "armhole".into(),
+            bend: front_armhole
+                .bend
+                .map(|[c1, c2]| [DVec2::new(sx(c1.x), c1.y), DVec2::new(sx(c2.x), c2.y)]),
+        },
+        seg(sx(f.w_front), y_s, "side"),
+        seg(sx(f.w_front) - f.side_in, y_w, "side-2"),
+        seg(sx(f.w_front) + hip_delta, y_hip, "side-3"),
+        seg(sx(f.w_front) + hip_delta + flare_s, y_hem, "hem"),
+        seg(flare_p, y_hem, "princess-4"),
+        seg(0., y_hip, "princess-3"),
+        seg(front_w / 2., y_w, "princess-2"),
+        bulge(
+            DVec2::new(sx(pivot.x), pivot.y),
+            DVec2::new(sx(mid_open.x), mid_open.y),
+            -DVec2::X,
+            dome,
+            "princess",
+        ),
+    ];
+    // The back: the shoulder dart's legs become the seam's top, the seam through a point
+    // as far from both legs' ends as from both waist points, so its two edges are equal.
+    let back_shoulder = m.shoulder + BACK_SHOULDER_DART.0;
+    let p9 = DVec2::new(nw_back, 0.);
+    let p11 = DVec2::new(
+        nw_back + (back_shoulder * back_shoulder - y10 * y10).max(0.).sqrt(),
+        y10,
+    );
+    let along = (p11 - p9).normalize();
+    let down = DVec2::new(-along.y, along.x);
+    let p12 = (p9 + p11) / 2.;
+    let dart_a = p12 - along * (BACK_SHOULDER_DART.0 / 2.);
+    let dart_b = p12 + along * (BACK_SHOULDER_DART.0 / 2.);
+    let x_b = f.x_back_dart;
+    let back_w = f.back_dart;
+    let q = if down.x.abs() > 1e-6 {
+        let t = (x_b - p12.x) / down.x;
+        p12 + down * t.max(0.03)
+    } else {
+        DVec2::new(x_b, f.back_apex_y)
+    };
+    let q = DVec2::new(x_b, q.y.clamp(y10 + 0.03, y_w - 0.05));
+    let back_armhole = armhole(
+        p11,
+        DVec2::new(f.w_back, y_s),
+        f.x_back_scye,
+        ARMHOLE_CLEARANCE[0],
+        "armhole",
+    );
+    // The back panel, from the centre back (zipped) in its frame.
+    let back = vec![
+        seg(-flare_cb, y_hem, "centre"),
+        seg(0., y_hip, "centre-2"),
+        curved(
+            DVec2::new(0., BACK_NECK_RISE),
+            "neck",
+            DVec2::new(0.5 * nw_back, BACK_NECK_RISE),
+            DVec2::new(0.85 * nw_back, 0.4 * BACK_NECK_RISE),
+        ),
+        seg(p9.x, p9.y, "shoulder"),
+        seg(dart_a.x, dart_a.y, "princess"),
+        seg(q.x, q.y, "princess-2"),
+        seg(x_b - back_w / 2., y_w, "princess-3"),
+        seg(x_b, y_hip, "princess-4"),
+        seg(x_b - flare_p, y_hem, "hem"),
+    ];
+    let bx = |x: f64| x - x_b;
+    let side_back = vec![
+        seg(bx(dart_b.x), dart_b.y, "shoulder"),
+        Seg {
+            at: DVec2::new(bx(p11.x), p11.y),
+            name: "armhole".into(),
+            bend: back_armhole
+                .bend
+                .map(|[c1, c2]| [DVec2::new(bx(c1.x), c1.y), DVec2::new(bx(c2.x), c2.y)]),
+        },
+        seg(bx(f.w_back), y_s, "side"),
+        seg(bx(f.w_back) - f.side_in, y_w, "side-2"),
+        seg(bx(f.w_back) + hip_delta, y_hip, "side-3"),
+        seg(bx(f.w_back) + hip_delta + flare_s, y_hem, "hem"),
+        seg(flare_p, y_hem, "princess-4"),
+        seg(0., y_hip, "princess-3"),
+        seg(back_w / 2., y_w, "princess-2"),
+        seg(0., q.y, "princess"),
+    ];
+    let (front_z, back_z) = bodice_z(body, spec);
+    let origin = |x: f64, z: f64| DVec3::new(x, body.shoulder_y, z);
+    d.pieces.push(Piece::new(
+        "front",
+        "front panel",
+        front,
+        origin(0., front_z),
+    ));
+    for (side, sign) in [("right", 1.), ("left", -1.)] {
+        let mc = |o: &[Seg]| {
+            if sign > 0. {
+                o.to_vec()
+            } else {
+                mirror_closed(o)
+            }
+        };
+        // The side panels start a layer in front of and behind their neighbours at the
+        // block's own place: set out beside them instead, their shoulder straps started
+        // beyond the arm's root and hooked round the arm, 8 cm from the shoulder seam.
+        d.pieces.push(Piece::new(
+            &format!("side-front-{side}"),
+            &format!("side front {side}"),
+            mc(&side_front),
+            origin(sign * (x_p - SIDE_PANELS_IN * s), front_z + LAYER_GAP),
+        ));
+        d.pieces.push(Piece::new(
+            &format!("side-back-{side}"),
+            &format!("side back {side}"),
+            mc(&side_back),
+            origin(sign * (x_b - SIDE_PANELS_IN * s), back_z - LAYER_GAP),
+        ));
+        d.pieces.push(Piece::new(
+            &format!("back-{side}"),
+            &format!("back {side}"),
+            mc(&back),
+            origin(sign * (PANEL_GAP / 2. + flare_cb), back_z),
+        ));
+    }
+    let r = |p: &str, e: &str| (p.to_owned(), e.to_owned());
+    for side in ["right", "left"] {
+        let (sf, sb, bk) = (
+            format!("side-front-{side}"),
+            format!("side-back-{side}"),
+            format!("back-{side}"),
+        );
+        let right = side == "right";
+        // Shoulders: the front panel's and the side front's against the back's and the
+        // side back's, all from the neck to the tip on the right and back on the left.
+        let shoulder = |a: Vec<(String, String)>| {
+            if right {
+                a
+            } else {
+                a.into_iter().rev().collect()
+            }
+        };
+        d.sew(
+            &format!("shoulder-{side}"),
+            shoulder(vec![
+                r("front", &format!("shoulder-{side}")),
+                r(&sf, "shoulder"),
+            ]),
+            shoulder(vec![r(&bk, "shoulder"), r(&sb, "shoulder")]),
+            false,
+            false,
+        );
+        let chain = |piece: &str, base: &str, n: usize, forward: bool| -> Vec<(String, String)> {
+            let names: Vec<String> = (1..=n)
+                .map(|k| {
+                    if k == 1 {
+                        base.to_owned()
+                    } else {
+                        format!("{base}-{k}")
+                    }
+                })
+                .collect();
+            let it = names.iter().map(|e| r(piece, e));
+            if forward {
+                it.collect()
+            } else {
+                it.rev().collect()
+            }
+        };
+        // The front seam: the front's four lengths top to hem against the side front's,
+        // which run hem to top in its outline.
+        d.sew(
+            &format!("princess-front-{side}"),
+            chain("front", &format!("princess-{side}"), 4, right),
+            chain(&sf, "princess", 4, !right),
+            true,
+            false,
+        );
+        d.sew(
+            &format!("side-{side}"),
+            chain(&sf, "side", 3, right),
+            chain(&sb, "side", 3, right),
+            false,
+            false,
+        );
+        d.sew(
+            &format!("princess-back-{side}"),
+            chain(&sb, "princess", 4, !right),
+            chain(&bk, "princess", 4, right),
+            true,
+            false,
+        );
+        d.zippers.push(r(&bk, "centre-2"));
+    }
+    // The centre back: from the hem up on the right, down on the left.
+    d.sew(
+        "centre-back",
+        vec![r("back-right", "centre"), r("back-right", "centre-2")],
+        vec![r("back-left", "centre-2"), r("back-left", "centre")],
+        true,
+        false,
+    );
+    d.built.push("round neckline".into());
+    if spec.straps == Straps::Sleeveless {
+        d.built.push("sleeveless".into());
+    } else {
+        let hosts = |side: &str, front: bool| {
+            (
+                format!("side-{}-{side}", if front { "front" } else { "back" }),
+                "armhole".to_owned(),
+            )
+        };
+        sleeves(
+            d,
+            spec,
+            body,
+            vertices,
+            &(front_armhole.clone(), side_top),
+            &(back_armhole.clone(), DVec2::new(f.w_back, y_s)),
+            y_s,
+            &hosts,
+        )?;
+    }
+    d.built.push(format!(
+        "princess-line dress on the bodice block: seven panels from the shoulders to the hem, \
+         no waist seam, the front seams through the bust point, flared {:.1}, {:.1} and {:.1} cm \
+         at the hem, zipped at the centre back",
+        flare_p * 100.,
+        flare_s * 100.,
+        flare_cb * 100.
+    ));
+    d.notes.push(format!(
+        "Princess dress: the panel seams take in {:.1} (front) and {:.1} cm (back) at the \
+         waist and the side seams {:.1}, the front seam's dome {:.1} cm, {:.0} cm from the \
+         shoulder line to the hem",
+        front_w * 100.,
+        back_w * 100.,
+        f.side_in * 100.,
+        dome * 100.,
+        y_hem * 100.
     ));
     Ok(())
 }

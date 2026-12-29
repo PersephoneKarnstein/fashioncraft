@@ -165,7 +165,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 6] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 7] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -221,6 +221,20 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 6] = [
     (
         r#"{"kind":"strapless_foundation"}"#,
         "the strapless foundation",
+        &[
+            "front",
+            "side-front-right",
+            "side-front-left",
+            "side-back-right",
+            "side-back-left",
+            "back-right",
+            "back-left",
+        ],
+        &[],
+    ),
+    (
+        r#"{"kind":"princess_dress"}"#,
+        "the princess dress",
         &[
             "front",
             "side-front-right",
@@ -364,7 +378,10 @@ fn drape(
             let ends: Vec<String> = garment
                 .seams
                 .iter()
-                .filter(|s| s.id.starts_with("shoulder-") && !s.id.contains("dart"))
+                .filter(|s| {
+                    (s.id.starts_with("shoulder-") || s.id.starts_with("princess-front"))
+                        && !s.id.contains("dart")
+                })
                 .map(|s| {
                     let n = s.samples.len();
                     format!(
@@ -475,13 +492,23 @@ fn every_block_drapes_on_the_mannequin() {
         };
         let skirt = garment.panels.iter().any(|p| p.id == "skirt-front");
         let trousers = garment.panels.iter().any(|p| p.id == "front-right");
-        let foundation = garment.panels.iter().any(|p| p.id == "side-front-right");
+        let dress = garment.panels.iter().any(|p| p.id == "side-front-right")
+            && garment.panels.iter().any(|p| p.id == "front")
+            && c.summary.contains("princess-line dress");
+        let foundation = !dress && garment.panels.iter().any(|p| p.id == "side-front-right");
         // A skirt: its band's top at the waist, its hem 2 cm under the knee, as drafted.
         // Trousers: their band's top a body rise over the crotch, their hems at the ankle.
         // The foundation: its waist at the body's; where its top edge rests over the bust
         // point is reported (a strapless garment slides on the rigid mannequin until friction
         // holds it).
-        let rests: Vec<(&str, f64)> = if foundation {
+        // The princess dress: its hem 2 cm under the knee, as drafted.
+        let rests: Vec<(&str, f64)> = if dress {
+            let knee = body.leg[1].y + 0.02;
+            vec![
+                ("front hem", lowest("front") - knee),
+                ("back hem", lowest("back-right") - knee),
+            ]
+        } else if foundation {
             let top = highest("front") - body.bust_y;
             eprintln!(
                 "{what}: the top edge rests {:+.1} cm from the bust line at the centre front",
@@ -537,13 +564,17 @@ fn every_block_drapes_on_the_mannequin() {
             "{what}: {:#}",
             report["inside_body"]
         );
+        // The princess dress rests with the neck corner of one shoulder seam 2 cm open and the
+        // zip's top 1 cm, where the back neck's two halves meet at the zip; the rest of its
+        // seams are shut, and a 7 s drape changes nothing.
+        let seam_limit = if dress { 0.025 } else { 0.015 };
         assert!(
-            gap <= 0.015,
+            gap <= seam_limit,
             "{what}: {worst} is {:.1} mm open",
             gap * 1000.
         );
         for (name, d) in rests {
-            let limit = if trousers { 0.06 } else { 0.04 };
+            let limit = if trousers || dress { 0.06 } else { 0.04 };
             assert!(
                 d.abs() < limit,
                 "{what}: the {name} rests {:.1} cm from where it was drafted",

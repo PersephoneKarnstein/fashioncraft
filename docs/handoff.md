@@ -109,6 +109,16 @@ mannequin sewn quietly, the picture writer).
   woven gaped at the seams instead of shrinking), the foundation starts 4 cm high because
   the panels are dragged down the hips as the seams draw them round (the bra starts 8 cm
   high), and flat panels must start apart in their plane or the contact model refuses them.
+- The princess-line dress (29 December): `kind: princess_dress`, or `bodice: princess` on a
+  dress (`womenswear::princess`): the block's frame in seven panels from the shoulders to the
+  hem, the bust dart opened into the front seam at the shoulder's middle, the back seam from
+  the shoulder dart, Aldrich's flare, zipped; the one-piece sleeve now takes its armhole
+  hosts as a parameter so the dress's side panels carry it. Measured on the mannequin: both
+  hems within 3 cm of the draft, seams shut but one shoulder's neck corner (2 cm) and the
+  zip's top (1 cm), held at 25 mm with that said; both avatars and the sweep compile, sew
+  cleanly and start clear. Found: side panels whose shoulder straps start over the arm's
+  root let the arm out through the panel seam instead of the armhole (the owner spotted it
+  in the picture); they start 4 cm nearer the centre, a layer deep.
 - Next in the womenswear sample: the skirt block's gored and pleated adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
   contour guidelines and boning), the bias-cut dress, and the princess, empire and evening
   dresses.
