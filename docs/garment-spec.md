@@ -1915,6 +1915,51 @@ band's top 0.3 cm over its line and both hems 1.9 cm above the ankle, every seam
 start clear, and the men's suit and pleated trousers draft and drape exactly as before the
 draft's darts and waistband chains were generalised.
 
+### The strapless foundation
+
+`kind: strapless_foundation` (`foundation`), or `straps: strapless` on the block, builds a
+strapless foundation on the bodice block's frame (`womenswear::strapless`), re-expressed from
+Armstrong's strapless princess foundation (*Patternmaking for Fashion Design*, "Strapless
+foundation and interconstruction", and her contouring guidelines) and Aldrich's strapless
+lingerie block (p. 108–109), with Bray's rule for low-cut tops (the bust dart deepened, the
+side seams tightened) in agreement:
+
+- **Closer than the block.** The bust's ease is cut from the block's 10 cm to 4 at the side
+  seams (Aldrich's 1.5 cm at each), the top edge a centimetre closer again at each side seam
+  (her 1 cm at the top edge), the waist cut to the body's own girth with no ease (Armstrong's
+  waist stay is cut an inch short of the pattern's waist; the engine has no stay, and a
+  woven waist cut an inch under the body's could not shrink to it and gaped 13 mm at every
+  seam instead); the waist darts close into the panel
+  seams with half a centimetre more on each leg under the bust (Armstrong's semi-fit contour
+  of 3/16 in.); the bust dart is absorbed into the front panel seam, whose two edges are
+  drawn convex by a third of the dart's width and stand out in a dome, as the corsets' gores
+  and the bra's cups do. The top edge runs from 6 cm over the bust point at the centre front
+  (Armstrong's 3 in. bust circle) to 7 over the bust at the panel seam, to the underarm at the
+  side, and slopes down the back to 15 cm over the waist at the centre back, where it is
+  zipped.
+- **Pieces:** a front on the fold, side fronts, side backs and backs, seven panels, all
+  interfaced (the engine's strengthened panels, as the corsets' gores are boned); the seams
+  the panel seams, the side seams and the zipped centre back. Armstrong's boning on every
+  seam, her top-edge stay holding ⅛ in. of ease a section and her waist stay an inch short
+  are not modelled: the engine has no bone channels or stays, and the interfacing stands
+  for the firm foundation.
+- **Held by cut alone** on the rigid mannequin, and started 4 cm high: as the seams draw
+  the panels round the body they are dragged down the belly and hips, and placed where it
+  is drafted the foundation settled 4 cm under the waist, with 4 cm of waist ease or none
+  (the lingerie note's strapless bra starts 8 cm high for the same reason). The drape test
+  holds the waist to the body's and reports where the top edge rests.
+
+![The strapless foundation draped on the mannequin, from her left front
+](images/womenswear/strapless-foundation-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly): the panel
+seams take in 3.9 cm (front) and 3.2 (back) at the waist and the side seams 1.3, the front
+seam's dome 1.2 cm; the foundation settles in 1.5 s with its waist 1.6 cm under the body's
+and its top edge 5.9 cm over the bust line at the centre front (drafted at 6), every seam
+within 8.9 mm. The petite avatar and the six figures of the sweep compile, are sewn cleanly
+and start clear; the panels start a centimetre and a half apart and the dome's bulges
+further, since panels touching edge to edge in one plane are refused by the contact model.
+
 Not built: the easy fitting block, the two-piece sleeve, the neckline and dart variations
 (Aldrich's dart rotations about the bust point, Armstrong's dart-manipulation principle), the
 front waist lowered 1 cm at the centre (the skirt's waist would have to follow), and the

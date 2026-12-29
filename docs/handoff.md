@@ -98,6 +98,17 @@ mannequin sewn quietly, the picture writer).
   and the men's trousers drape as before. Measured on the mannequin: the band's top 0.3 cm
   over its line, the hems 1.9 cm above the ankle, seams within 6.8 mm; both avatars and the
   sweep compile, sew cleanly and start clear.
+- The strapless foundation (29 December): `kind: strapless_foundation`, or `straps:
+  strapless` on the block (`womenswear::strapless`): the block's frame (`womenswear::frame`,
+  lifted out of the bodice draft) cut in seven interfaced princess panels, contoured closer
+  than the body as Armstrong's strapless princess foundation and Aldrich's strapless lingerie
+  block are, the front seam a dome, zipped at the centre back. Measured on the mannequin:
+  the waist 1.6 cm under the body's, the top edge 5.9 cm over the bust line (drafted at 6),
+  seams within 8.9 mm; both avatars and the sweep compile, sew cleanly and start clear. Found
+  drafting it: the waist is cut to the body's girth with no ease (cut an inch under it, the
+  woven gaped at the seams instead of shrinking), the foundation starts 4 cm high because
+  the panels are dragged down the hips as the seams draw them round (the bra starts 8 cm
+  high), and flat panels must start apart in their plane or the contact model refuses them.
 - Next in the womenswear sample: the skirt block's gored and pleated adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
   contour guidelines and boning), the bias-cut dress, and the princess, empire and evening
   dresses.

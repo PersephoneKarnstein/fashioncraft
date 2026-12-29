@@ -39,6 +39,18 @@
 //! the book's proportions and no dart wider than 3.5 cm; straight from the hip to the hem.
 //! Its silhouette is the book's adaptation: `a_line` closes half of each dart into flare at
 //! the hem and adds 2.5 cm at the side, `fit_and_flare` closes them all.
+//!
+//! **The strapless foundation** (`kind: strapless_foundation`, or `straps: strapless` on the
+//! block): the bodice block cut in princess panels and contoured closer than the body above,
+//! between and under the busts, as Armstrong's strapless princess foundation and Aldrich's
+//! strapless lingerie block have it: the bust's ease cut from ten centimetres to four at the
+//! side seams and the top edge a centimetre closer again at each, the waist darts closed
+//! into the panel seams with half a centimetre more on each leg under the bust, the bust
+//! dart absorbed into the front panel seam as two convex edges that stand out in a dome, the
+//! top edge from six centimetres over the bust point at the centre front over the bust to
+//! the underarm at the side and sloping down the back to fifteen centimetres over the
+//! waist at the centre back, where it is zipped; every panel interfaced, as the corsets'
+//! gores are boned.
 use super::{
     BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, Neckline, Piece, SLEEVE_CLOTH_STEP, Seg, Sew,
     Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z, chain, curved, outerwear, seg,
@@ -184,39 +196,38 @@ fn armhole(tip: DVec2, under: DVec2, x_pitch: f64, clearance: f64, name: &str) -
     curved(tip, name, c1, c2)
 }
 
-/// The close-fitting bodice block's front and back, sewn at the shoulders, the sides and
-/// their darts, in place of the engine's top block (`bodice_pieces`).
-pub(super) fn bodice(
-    d: &mut Draft,
-    spec: &GarmentSpec,
-    body: &Body,
-    b: &Block,
-    hem_y: Option<f64>,
-    vertices: Option<&[DVec3]>,
-) -> Result<(), String> {
-    if !matches!(
-        spec.straps,
-        Straps::Sleeveless | Straps::LongSleeves | Straps::ShortSleeves
-    ) {
-        return Err("The bodice block is sleeveless or sleeved (straps: sleeveless, short_sleeves or long_sleeves)".into());
-    }
-    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
-        return Err("The bodice block keeps its own neckline: leave neckline out".into());
-    }
+/// The block's frame: the measurements and the lines every piece cut from the block shares
+/// (metres, in the pieces' frame: x from the centre, y down from the shoulder line).
+struct Frame {
+    m: Measures,
+    /// The waist line.
+    y_w: f64,
+    /// The scye line.
+    y_s: f64,
+    /// Half the bust and its ease: the back's and the front's widths together.
+    half: f64,
+    w_back: f64,
+    w_front: f64,
+    /// The back width's and the chest's verticals.
+    x_back_scye: f64,
+    x_front_scye: f64,
+    /// The waist darts' axes: the back's and the front's (the bust point's line).
+    x_back_dart: f64,
+    x_front_dart: f64,
+    bust_point: DVec2,
+    back_apex_y: f64,
+    /// The waist's reduction, shared: the back dart, each side seam, the front dart.
+    back_dart: f64,
+    side_in: f64,
+    front_dart: f64,
+    hip_half: f64,
+}
+
+fn frame(body: &Body, b: &Block) -> Result<Frame, String> {
     let m = measures(body, b)?;
     let y_w = BACK_NECK_RISE + m.nape_to_waist;
-    // The hem: the waist, or a top's hem below it (no waist darts then, the sides shaped).
-    let to_waist = hem_y.is_none_or(|h| h <= y_w + 0.03);
-    let hem = if to_waist { y_w } else { hem_y.unwrap_or(y_w) };
-    // The frame.
     let y_s = BACK_NECK_RISE + m.scye_depth + 0.005;
     let half = m.bust / 2. + BUST_EASE / 2.;
-    // The neck: the book's fifth of the neck size less 2 mm is the engine's neck point on the
-    // shoulder line (the avatar's neck girth is taken low on the neck, where the trapezius
-    // widens it); the front's is 5 mm narrower and the front neck as deep as the back is wide.
-    let nw_back = b.neck;
-    let nw_front = b.neck - 0.005;
-    let neck_depth = b.neck;
     let x_back_scye = m.back_width / 2. + 0.005;
     let x_front_scye = m.chest / 2. + m.dart / 2.;
     let between = half - x_back_scye - x_front_scye;
@@ -227,10 +238,80 @@ pub(super) fn bodice(
     }
     let w_back = x_back_scye + between / 2.;
     let w_front = half - w_back;
-    // The waist's reduction, shared out.
     let reduction = (half - (m.waist / 2. + WAIST_EASE / 2.)).max(0.);
     let [back_dart, side_in, front_dart] = WAIST_SHARES.map(|k| k * reduction);
-    let hip_half = (body.hip + 0.05) / 4.;
+    let x_front_dart = x_front_scye / 2.;
+    Ok(Frame {
+        y_w,
+        y_s,
+        half,
+        w_back,
+        w_front,
+        x_back_scye,
+        x_front_scye,
+        x_back_dart: x_back_scye / 2.,
+        x_front_dart,
+        bust_point: DVec2::new(x_front_dart, y_s + BUST_POINT_DROP),
+        back_apex_y: y_s + 0.35 * (y_w - y_s),
+        back_dart,
+        side_in,
+        front_dart,
+        hip_half: (body.hip + 0.05) / 4.,
+        m,
+    })
+}
+
+/// The close-fitting bodice block's front and back, sewn at the shoulders, the sides and
+/// their darts, in place of the engine's top block (`bodice_pieces`).
+pub(super) fn bodice(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    b: &Block,
+    hem_y: Option<f64>,
+    vertices: Option<&[DVec3]>,
+) -> Result<(), String> {
+    if spec.straps == Straps::Strapless {
+        return strapless(d, spec, body, b);
+    }
+    if !matches!(
+        spec.straps,
+        Straps::Sleeveless | Straps::LongSleeves | Straps::ShortSleeves
+    ) {
+        return Err("The bodice block is sleeveless, sleeved or strapless (straps: sleeveless, short_sleeves, long_sleeves or strapless)".into());
+    }
+    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
+        return Err("The bodice block keeps its own neckline: leave neckline out".into());
+    }
+    let f = frame(body, b)?;
+    let Frame {
+        y_w,
+        y_s,
+        half,
+        w_back,
+        w_front,
+        x_back_scye,
+        x_front_scye,
+        x_back_dart,
+        x_front_dart,
+        bust_point,
+        back_apex_y,
+        back_dart,
+        side_in,
+        front_dart,
+        hip_half,
+        ..
+    } = f;
+    let m = &f.m;
+    // The hem: the waist, or a top's hem below it (no waist darts then, the sides shaped).
+    let to_waist = hem_y.is_none_or(|h| h <= y_w + 0.03);
+    let hem = if to_waist { y_w } else { hem_y.unwrap_or(y_w) };
+    // The neck: the book's fifth of the neck size less 2 mm is the engine's neck point on the
+    // shoulder line (the avatar's neck girth is taken low on the neck, where the trapezius
+    // widens it); the front's is 5 mm narrower and the front neck as deep as the back is wide.
+    let nw_back = b.neck;
+    let nw_front = b.neck - 0.005;
+    let neck_depth = b.neck;
     // The back.
     let y10 = BACK_NECK_RISE + m.scye_depth / 5. - 0.007;
     let back_shoulder = m.shoulder + BACK_SHOULDER_DART.0;
@@ -245,8 +326,6 @@ pub(super) fn bodice(
     let dart_a = p12 - along * (BACK_SHOULDER_DART.0 / 2.);
     let dart_b = p12 + along * (BACK_SHOULDER_DART.0 / 2.);
     let p13 = p12 + down * BACK_SHOULDER_DART.1;
-    let x_back_dart = x_back_scye / 2.;
-    let back_apex_y = y_s + 0.35 * (y_w - y_s);
     let mut back = vec![
         curved(
             DVec2::new(0., BACK_NECK_RISE),
@@ -307,8 +386,6 @@ pub(super) fn bodice(
     // The front shoulder must still reach its tip, 1.5 cm under the back's level.
     let y_top = y_top.max(y10 + 0.015 - 0.9 * m.shoulder);
     let p20 = DVec2::new(nw_front, y_top);
-    let x_front_dart = x_front_scye / 2.;
-    let bust_point = DVec2::new(x_front_dart, y_s + BUST_POINT_DROP);
     let dart_point = bust_point - DVec2::new(0., DART_SHORT_OF_BUST);
     let leg = p20.distance(dart_point);
     let p27 = DVec2::new(
@@ -1151,6 +1228,283 @@ pub(super) fn skirt(
         length * 100.,
         back_side * 100.,
         front_side * 100.
+    ));
+    Ok(())
+}
+
+/// The strapless foundation's top edge over the bust point at the centre front and at the
+/// panel seam, metres on a 1.75 m body (Armstrong's 3 in. bust circle).
+const STRAPLESS_TOP: (f64, f64) = (0.06, 0.07);
+/// Its centre back's height over the waist, metres on a 1.75 m body (Armstrong's 6 in.).
+const STRAPLESS_BACK: f64 = 0.15;
+/// The bust ease cut from the block at each side seam, metres (Aldrich's lingerie block).
+const STRAPLESS_BUST_IN: f64 = 0.015;
+/// The top edge in at each side seam, metres (Aldrich's strapless bodice).
+const STRAPLESS_TOP_IN: f64 = 0.01;
+/// The foundation's waist ease, metres round: none. Armstrong's waist stay is cut an inch
+/// short of the pattern's waist and holds the foundation up; the engine has no stay, and a
+/// rigid body holds a cut-alone foundation where its girth is the garment's. With 4 cm of
+/// ease the foundation slid 5 cm down the mannequin to where its hips were as wide; cut an
+/// inch under the waist, the woven panels could not shrink to it and the seams gaped 13 mm
+/// at the waist instead, and it slid as far.
+const STRAPLESS_WAIST_EASE: f64 = 0.;
+/// Under the bust each panel seam leg takes in this much more, metres (Armstrong's 3/16 in.
+/// semi-fit contour).
+const UNDER_BUST_IN: f64 = 0.005;
+/// The foundation starts this much higher than it is drafted, metres on a 1.75 m body: its
+/// panels are dragged down the belly and hips as the seams draw them round the body, and
+/// cut to the body's waist it settled 4 cm under it (the lingerie bra starts 8 cm high for
+/// the same reason).
+const STRAPLESS_LIFT: f64 = 0.04;
+/// Neighbouring panels start this far apart in their plane, metres, and the front seam's
+/// dome's two bulges on top: touching, the contact model refuses the start.
+const PANEL_GAP: f64 = 0.015;
+
+/// A chord from `from` to `to` bulged `amount` toward `dir` as a cubic whose middle sits that
+/// far off the chord.
+fn bulge(from: DVec2, to: DVec2, dir: DVec2, amount: f64, name: &str) -> Seg {
+    let shift = dir.normalize_or_zero() * (amount / 0.75);
+    curved(
+        from,
+        name,
+        from.lerp(to, 1. / 3.) + shift,
+        from.lerp(to, 2. / 3.) + shift,
+    )
+}
+
+/// A closed outline's mirror image across x = 0: the same edges the other way round, each
+/// keeping its name.
+fn mirror_closed(outline: &[Seg]) -> Vec<Seg> {
+    let n = outline.len();
+    let m = |p: DVec2| DVec2::new(-p.x, p.y);
+    (0..n)
+        .map(|i| Seg {
+            at: m(outline[(i + 1) % n].at),
+            name: outline[i].name.clone(),
+            bend: outline[i].bend.map(|[c1, c2]| [m(c2), m(c1)]),
+        })
+        .rev()
+        .collect()
+}
+
+/// The strapless foundation on the block's frame: a front on the fold, side fronts, side
+/// backs and backs zipped at the centre, to the waist.
+fn strapless(d: &mut Draft, spec: &GarmentSpec, body: &Body, b: &Block) -> Result<(), String> {
+    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
+        return Err("The strapless foundation keeps its own top edge: leave neckline out".into());
+    }
+    let f = frame(body, b)?;
+    let s = body.scale();
+    let (y_w, y_s, bp) = (f.y_w, f.y_s, f.bust_point);
+    // Closer than the block: the bust's ease cut at the side seams, the waist's shared out.
+    let w_front = f.w_front - STRAPLESS_BUST_IN;
+    let w_back = f.w_back - STRAPLESS_BUST_IN;
+    let reduction = (w_front + w_back - (f.m.waist / 2. + STRAPLESS_WAIST_EASE / 2.)).max(0.);
+    let [back_w, side_in, front_w] = WAIST_SHARES.map(|k| k * reduction);
+    let x_p = f.x_front_dart;
+    let x_b = f.x_back_dart;
+    if x_p + 0.02 > w_front || x_b + 0.02 > w_back {
+        return Err("This avatar's bust is too narrow for the foundation's panels".into());
+    }
+    // The top edge: over the bust at the front, the underarm at the side, down the back.
+    let top_cf = bp.y - STRAPLESS_TOP.0 * s;
+    let top_p = bp.y - STRAPLESS_TOP.1 * s;
+    let y_cb = y_w - STRAPLESS_BACK * s;
+    let top_bp = y_cb + (y_s - y_cb) * (x_b / w_back);
+    let dome = f.m.dart / 3.;
+    let under = UNDER_BUST_IN;
+    // The front, on the fold.
+    let front_right = vec![
+        curved(
+            DVec2::new(0., top_cf),
+            "top-right",
+            DVec2::new(0.4 * x_p, top_cf),
+            DVec2::new(0.7 * x_p, top_p),
+        ),
+        bulge(DVec2::new(x_p, top_p), bp, DVec2::X, dome, "princess-right"),
+        Seg {
+            at: bp,
+            name: "princess-right-2".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(x_p - front_w / 2. - under, y_w),
+            name: "waist-right".into(),
+            bend: None,
+        },
+    ];
+    let front = symmetric(front_right, DVec2::new(0., y_w));
+    // The side front, in its own frame from the panel seam.
+    let side_front = vec![
+        Seg {
+            at: DVec2::new(0., top_p),
+            name: "top".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(w_front - STRAPLESS_TOP_IN - x_p, y_s),
+            name: "side".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(w_front - side_in - x_p, y_w),
+            name: "waist".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(front_w / 2. + under, y_w),
+            name: "princess-2".into(),
+            bend: None,
+        },
+        bulge(
+            DVec2::new(0., bp.y),
+            DVec2::new(0., top_p),
+            -DVec2::X,
+            dome,
+            "princess",
+        ),
+    ];
+    // The side back, from its panel seam.
+    let side_back = vec![
+        Seg {
+            at: DVec2::new(0., top_bp),
+            name: "top".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(w_back - STRAPLESS_TOP_IN - x_b, y_s),
+            name: "side".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(w_back - side_in - x_b, y_w),
+            name: "waist".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(back_w / 2. + under, y_w),
+            name: "princess".into(),
+            bend: None,
+        },
+    ];
+    // The back, from the centre back, zipped.
+    let back = vec![
+        Seg {
+            at: DVec2::new(0., y_cb),
+            name: "top".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(x_b, top_bp),
+            name: "princess".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(x_b - back_w / 2. - under, y_w),
+            name: "waist".into(),
+            bend: None,
+        },
+        Seg {
+            at: DVec2::new(0., y_w),
+            name: "centre".into(),
+            bend: None,
+        },
+    ];
+    let (front_z, back_z) = bodice_z(body, spec);
+    let origin = |x: f64, z: f64| DVec3::new(x, body.shoulder_y + STRAPLESS_LIFT * s, z);
+    d.pieces.push(Piece::new(
+        "front",
+        "front panel",
+        front,
+        origin(0., front_z),
+    ));
+    for (side, sign) in [("right", 1.), ("left", -1.)] {
+        let m = |o: &[Seg]| {
+            if sign > 0. {
+                o.to_vec()
+            } else {
+                mirror_closed(o)
+            }
+        };
+        d.pieces.push(Piece::new(
+            &format!("side-front-{side}"),
+            &format!("side front {side}"),
+            m(&side_front),
+            origin(sign * (x_p + PANEL_GAP + 2. * dome), front_z),
+        ));
+        d.pieces.push(Piece::new(
+            &format!("side-back-{side}"),
+            &format!("side back {side}"),
+            m(&side_back),
+            origin(sign * (x_b + 2. * PANEL_GAP), back_z),
+        ));
+        d.pieces.push(Piece::new(
+            &format!("back-{side}"),
+            &format!("back {side}"),
+            m(&back),
+            origin(sign * PANEL_GAP / 2., back_z),
+        ));
+    }
+    let r = |p: &str, e: &str| (p.to_owned(), e.to_owned());
+    for side in ["right", "left"] {
+        let (sf, sb, bk) = (
+            format!("side-front-{side}"),
+            format!("side-back-{side}"),
+            format!("back-{side}"),
+        );
+        // The front panel seam: the front's two lengths against the side front's two, run
+        // the other way.
+        let (a, b) = if side == "right" {
+            (
+                vec![r("front", "princess-right"), r("front", "princess-right-2")],
+                vec![r(&sf, "princess-2"), r(&sf, "princess")],
+            )
+        } else {
+            (
+                vec![r("front", "princess-left-2"), r("front", "princess-left")],
+                vec![r(&sf, "princess"), r(&sf, "princess-2")],
+            )
+        };
+        d.sew(&format!("princess-front-{side}"), a, b, true, false);
+        d.sew(
+            &format!("side-{side}"),
+            vec![r(&sf, "side")],
+            vec![r(&sb, "side")],
+            false,
+            false,
+        );
+        d.sew(
+            &format!("princess-back-{side}"),
+            vec![r(&sb, "princess")],
+            vec![r(&bk, "princess")],
+            true,
+            false,
+        );
+        d.zippers.push(r(&bk, "centre"));
+    }
+    d.sew(
+        "centre-back",
+        vec![r("back-right", "centre")],
+        vec![r("back-left", "centre")],
+        true,
+        false,
+    );
+    d.built.push("strapless".into());
+    d.built.push(format!(
+        "strapless foundation on the bodice block: seven interfaced panels, the bust's ease \
+         {:.0} cm, the waist cut to the body's, the top edge {:.0} cm over the bust point, \
+         {:.0} cm over the waist at the zipped centre back",
+        (BUST_EASE - 4. * STRAPLESS_BUST_IN) * 100.,
+        STRAPLESS_TOP.0 * s * 100.,
+        STRAPLESS_BACK * s * 100.
+    ));
+    d.notes.push(format!(
+        "Strapless foundation: panel seams take in {:.1} (front) and {:.1} cm (back) at the \
+         waist and the side seams {:.1}, the front seam's dome {:.1} cm",
+        (front_w + 2. * under) * 100.,
+        (back_w + 2. * under) * 100.,
+        side_in * 100.,
+        dome * 100.
     ));
     Ok(())
 }

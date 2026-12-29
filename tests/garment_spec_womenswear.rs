@@ -165,7 +165,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 5] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 6] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -215,6 +215,20 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 5] = [
             "back-left",
             "waistband-front",
             "waistband-back",
+        ],
+        &[],
+    ),
+    (
+        r#"{"kind":"strapless_foundation"}"#,
+        "the strapless foundation",
+        &[
+            "front",
+            "side-front-right",
+            "side-front-left",
+            "side-back-right",
+            "side-back-left",
+            "back-right",
+            "back-left",
         ],
         &[],
     ),
@@ -461,9 +475,20 @@ fn every_block_drapes_on_the_mannequin() {
         };
         let skirt = garment.panels.iter().any(|p| p.id == "skirt-front");
         let trousers = garment.panels.iter().any(|p| p.id == "front-right");
+        let foundation = garment.panels.iter().any(|p| p.id == "side-front-right");
         // A skirt: its band's top at the waist, its hem 2 cm under the knee, as drafted.
         // Trousers: their band's top a body rise over the crotch, their hems at the ankle.
-        let rests: Vec<(&str, f64)> = if trousers {
+        // The foundation: its waist at the body's; where its top edge rests over the bust
+        // point is reported (a strapless garment slides on the rigid mannequin until friction
+        // holds it).
+        let rests: Vec<(&str, f64)> = if foundation {
+            let top = highest("front") - body.bust_y;
+            eprintln!(
+                "{what}: the top edge rests {:+.1} cm from the bust line at the centre front",
+                top * 100.
+            );
+            vec![("waist", lowest("front") - body.waist_y)]
+        } else if trousers {
             let band_top = body.crotch_y + 0.28 * body.scale();
             let ankle = body.leg[2].y;
             vec![
