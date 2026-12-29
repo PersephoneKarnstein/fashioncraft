@@ -1747,6 +1747,86 @@ single-breasted suit's sleeve, started a centimetre away, closes (`docs/sewing.m
 starts tried). The drape test holds that sleeve's seams as a known fault until the start
 changes (#106, #109).
 
+## Womenswear: the basic bodice (28 December 2026)
+
+`kind: bodice` (`bodice_block`), or `bodice: block` on a top, builds the close-fitting bodice
+block in `src/garment_spec/womenswear.rs`, re-expressed from the women's pattern-cutting
+books the owner supplied, with nothing of them copied:
+
+- **The frame and the armhole** follow Aldrich's close fitting bodice block (*Metric Pattern
+  Cutting for Women's Wear*, 4th ed., "The Close Fitting Bodice Block", pp. 14–15, and
+  "Shaping the Waist", p. 27): a rectangle half the bust and 5 cm wide, the scye depth, the
+  waist and the hip squared across from the centre back; the back neck a fifth of the neck
+  size less 2 mm wide and rising 1.5 cm to the neck point; the back shoulder a centimetre
+  longer than the front with a 1 cm dart 5 cm long at its middle; the back width's vertical
+  half a centimetre out, the chest's vertical half the chest and half the dart in from the
+  centre front, the side seam halfway between them; the back shoulder's level a fifth of the
+  scye depth less 7 mm under the nape and the front's 1.5 cm lower; the bust point halfway
+  along the front's width and 2.5 cm under the scye line; the bust dart from the front neck
+  point to it, the chart's dart wide; the front armhole's pitch a third of the way up the
+  chest's vertical; the armhole clearing the corners of the verticals and the scye line by
+  2.5 cm (back) and 2 cm (front); the waist taken in a sixth of the shaping at each side seam,
+  3.5 twelfths in the back dart and 4.5 in the front's, the darts on the halves of the back
+  width's and the chest's verticals.
+- **The darts' legs are trued equal** as Bray folds and cuts them (*Dress Pattern Designing*,
+  "The Bodice Block", ch. II, and its dart manipulation, ch. VI), **the bust dart and the
+  front waist dart stop 2 cm short of the bust point** as Armstrong's working pattern
+  (*Patternmaking for Fashion Design*, "the basic pattern set", dart point ⅝ in. below the
+  bust point) and Aldrich's refinements do, and **the bust dart is turned to the underarm**
+  about its point, as Aldrich's toile and Bray's underarm dart have it (the shoulder, the
+  armhole and the side seam above the dart turn until the dart's far leg lies on its near one,
+  and the wedge opens at the side seam 6 cm under the scye line): drafted and draped with the
+  block's dart at the neck point, its 24 cm mouth crumpled the neckline into a collar and
+  rested 5 cm open. The back's side seam is bent where the front's dart leaves it, so the two
+  are exactly as long. Bray's proportions agree with Aldrich's within a
+  centimetre at the reference size (half the bust and 5, a 7–7.5 cm shoulder dart, the back
+  width's vertical plus 2 cm for the shoulder point); Armstrong's draft, driven by diagonals
+  from the centre front waist (shoulder slope, bust depth, strap), was consulted and not
+  followed; Erwin's *Practical Dress Design* has no draft and gave only ease tolerances;
+  Stringer's *Pattern Drafting for Dressmaking* body foundation (a quarter of the bust and 3
+  cm of tolerance on the front) was consulted for its underarm dart from the front length
+  less the back length.
+- **Every length is the avatar's own.** The bust, the waist and the hip are the body's girths;
+  the neck width is the engine's neck point on the shoulder line (the avatar's neck girth is
+  taken low on the neck); the shoulder seam is the engine's neck point to its shoulder tip;
+  the back width is the distance between the shoulder joints less 2 cm (the joints sit inside
+  the deltoids, where the sleeve seams run) and the chest 2 cm narrower, as Aldrich's chart
+  has them; the scye depth follows the chart's rule by size (21 cm at a 88 cm bust, half a
+  centimetre a size, scaled by height) and is kept a centimetre under the armpit; the bust
+  dart is 1 cm and 1.2 times the bust's projection over the ribcage (`Body::bust_projection`:
+  7 cm at a 5 cm projection, the chart's dart at size 12), between 2 and 10 cm; the nape to
+  the waist and the front neck point to the waist over the bust are measured along the
+  body's 5 cm profile, as a tape takes them (the avatar's vertices are too sparse down the
+  back for a finer line), and the front's top line sits above the back's by the front's extra
+  length, Aldrich's "front shoulder to waist". A bodice hung from the shoulders sits above
+  the shoulder line and loses length going round the body, so the nape to the waist is at
+  least the vertical drop and the engine's measured 6 cm (`Block::shoulder_length`): drafted
+  to the back's measured length alone (37 cm on the mannequin) the block's waist rested 7 cm
+  above the body's; at 41 cm it rests within 2.
+- **Pieces:** `bodice-front` and `bodice-back`, each cut whole, sewn at the shoulders (the
+  back's in two lengths round its dart), the sides, and in six darts: the bust darts, the back
+  shoulder darts and a waist dart each side of each piece. A round neckline, sleeveless; the
+  block refuses other necklines and straps until its sleeve is drafted (Aldrich's one-piece
+  sleeve, next). To the waist by default (`length: waist`); cut longer, the sides are shaped
+  at the waist and run out to the hip without waist darts.
+
+![The basic bodice draped on the mannequin, from her left front
+](images/womenswear/bodice-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly): the block
+is drafted for a 86 cm bust and 10 of ease, a 70 cm waist and 6, back width 33.2, chest 31.2,
+shoulder 12.2, scye depth 22.0, a 3.6 cm bust dart, 41.2 cm from the nape to the waist (the
+hang; the profile measures 37.2) and the same at the front; it settles in 2 s with its front
+waist +1.6 cm and its back waist −0.6 cm from the body's, every seam and dart within 1.4 mm
+and no cloth in the body. The petite avatar's block (84/67, 38.5 cm back and 41.7 front) and
+the six figures of the sweep (busts 80 to 124 cm, an apple and a pear) compile, are sewn
+cleanly and start clear.
+
+Not built: the sleeve block, the easy fitting block, the neckline and dart variations
+(Aldrich's dart rotations about the bust point, Armstrong's dart-manipulation principle), the
+front waist lowered 1 cm at the centre (the skirt's waist would have to follow), and the
+lingerie, princess and empire adaptations, which the dress blocks will take up.
+
 ## Underwear and swimwear
 
 `kind: underwear` (or one of its words, see the style table above) builds boxer briefs, briefs,

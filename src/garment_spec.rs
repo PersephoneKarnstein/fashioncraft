@@ -70,6 +70,7 @@ mod polo;
 mod stays;
 mod style;
 mod underwear;
+mod womenswear;
 
 /// What garment it is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -661,6 +662,9 @@ pub enum Bodice {
     Crossed,
     /// The front gathered into the waist seam.
     Gathered,
+    /// The close-fitting bodice block drafted from the figure after the women's pattern-cutting
+    /// books (`womenswear.rs`): shoulder and waist darts, a shaped armhole.
+    Block,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -973,6 +977,17 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
             return;
         }
         "jacket" => ("jacket", jacket.to_vec()),
+        // The women's basic bodice: the close-fitting block drafted from the figure, on a
+        // sleeveless woven top to the waist (`womenswear.rs`).
+        "bodice" | "bodice_block" => (
+            "top",
+            vec![
+                ("bodice", "block"),
+                ("straps", "sleeveless"),
+                ("length", "waist"),
+                ("fabric", "cotton"),
+            ],
+        ),
         "suit_jacket" | "suit" => (
             "jacket",
             vec![
@@ -1226,14 +1241,14 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
 /// tool's).
 pub fn schema_properties() -> Value {
     json!({
-        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie", "waistcoat", "vest", "suit_trousers", "slacks", "pleated_trousers", "suit_jacket", "suit", "double_breasted_suit", "overcoat"], "description": "suit_jacket (suit): tailored, to the seat; double_breasted_suit; overcoat: to the knee. suit_trousers (slacks, pleated_trousers): classic trousers. waistcoat (vest). corset (stays, waspie). polo (polo_shirt): a knit polo, ribbed collar (collar polo_rib), placket, short sleeves, jersey unless given; shirt (button_up): collared, buttoned, long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
+        "kind": {"type": "string", "enum": ["dress", "top", "skirt", "bodysuit", "jacket", "bomber", "hoodie", "coat", "blazer", "trousers", "pants", "cargo", "shorts", "jumpsuit", "overalls", "cape", "cloak", "underwear", "boxer_briefs", "boxers", "trunks", "briefs", "panties", "bikini_bottom", "bralette", "bikini_top", "bikini", "underwear_set", "bra", "polo", "polo_shirt", "shirt", "button_up", "trench", "peacoat", "corset", "stays", "1860", "1830", "riding", "wasp", "bridal", "plunge", "skirted", "1820", "1875", "waspie", "waistcoat", "vest", "suit_trousers", "slacks", "pleated_trousers", "suit_jacket", "suit", "double_breasted_suit", "overcoat", "bodice"], "description": "suit_jacket (suit): tailored, to the seat; double_breasted_suit; overcoat: to the knee. suit_trousers (slacks, pleated_trousers): classic trousers. waistcoat (vest). corset (stays, waspie). polo (polo_shirt): a knit polo, ribbed collar (collar polo_rib), placket, short sleeves, jersey unless given; shirt (button_up): collared, buttoned, long sleeves, cotton. underwear (stretch knit): boxer_briefs (boxers, trunks: short legs, gusset, waistband, a contoured pouch unless pouch flat), briefs (panties, bikini_bottom; field brief: thong, tanga...), bralette (bikini_top: cups on an underbust band, straps to the back band), bikini (underwear_set: bralette and briefs), bra (field bra), girdle (roll_on, high_waisted_girdle). bodysuit: a close one-piece, shoulders to crotch, legs bare (leotards, swimsuits; teddy, cami_knickers: field brief); stretch knit unless fabric is given. jacket: split front, set-in or raglan sleeves; bomber, hoodie, coat, blazer, trench and peacoat fill in their usual fields where the spec says nothing. trousers: four leg panels; shorts (mini length), cargo (cargo pockets). jumpsuit: an upper body sewn to trousers at the waist (with sleeves or wide_straps), bib overalls otherwise. cape: hangs from the shoulders, open at the front"},
         "silhouette": {"type": "string", "enum": ["fitted", "a_line", "fit_and_flare", "shift"], "description": "fitted: close, straight skirt; a_line (default); fit_and_flare: full skirt; shift: loose"},
         "length": {"type": "string", "enum": ["crop", "waist", "hip", "seat", "mini", "knee", "midi", "ankle", "floor"], "description": "crop, waist, hip (tops and jackets; hip by default), seat (a suit jacket's), knee (dresses, skirts by default), midi, ankle; trousers: mini (shorts) to ankle (default)"},
         "length_cm": {"type": "number", "description": "Instead of length: a skirt or trousers from the waist, a top, jacket or cape from the shoulder"},
         "neckline": {"type": "string", "enum": ["round", "scoop", "v", "square", "sweetheart", "cowl", "boat", "straight"]},
         "neckline_depth_cm": {"type": "number", "description": "How far it drops below its ends; a cowl: how far its folds fall"},
         "straps": {"type": "string", "enum": ["sleeveless", "wide_straps", "spaghetti", "halter", "strapless", "short_sleeves", "long_sleeves"], "description": "Also a jacket's sleeves (sleeveless: none) and a jumpsuit's upper body (sleeveless: bib overalls)"},
-        "bodice": {"type": "string", "enum": ["plain", "darts", "ruched", "crossed", "gathered"], "description": "darts by default; ruched: gathered into the side seams; crossed: two fronts crossing, gathered"},
+        "bodice": {"type": "string", "enum": ["plain", "darts", "ruched", "crossed", "gathered", "block"], "description": "darts by default; ruched: gathered; crossed; block"},
         "ruching": {"type": "number", "description": "Front length over back: ruched 1.5 by default; crossed is a plain wrap unless given (1.2-2)"},
         "skirt": {"type": "string", "enum": ["plain", "gathered", "high_low", "tiers", "ruffle_hem"]},
         "tiers": {"type": "integer", "minimum": 2, "maximum": 4},
@@ -2282,6 +2297,7 @@ pub fn compile(
                 Bodice::Ruched => "ruched",
                 Bodice::Crossed => "crossed",
                 Bodice::Gathered => "gathered",
+                Bodice::Block => "block",
                 Bodice::Plain => "plain",
             }
         ));
@@ -3173,6 +3189,9 @@ fn bodice_pieces(
     ruching: f64,
     hem_y: Option<f64>,
 ) -> Result<(), String> {
+    if bodice == Bodice::Block {
+        return womenswear::bodice(d, spec, body, b, hem_y);
+    }
     let origin = |z: f64| DVec3::new(0., body.shoulder_y, z);
     let (front_z, back_z) = bodice_z(body, spec);
     let ruched = matches!(bodice, Bodice::Ruched | Bodice::Crossed) && ruching > 1.;
@@ -3408,6 +3427,7 @@ fn bodice_pieces(
         Bodice::Crossed => "crossed fronts, the wearer's left over the right".into(),
         Bodice::Gathered if hem_y.is_some() => "shaped at the side seams".into(),
         Bodice::Gathered => "front gathered into the waist seam".into(),
+        Bodice::Block => unreachable!("the block bodice is built in womenswear.rs"),
     });
     d.built.extend(built);
     Ok(())

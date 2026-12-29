@@ -55,6 +55,7 @@ pub(super) const MEASURED: &[(&str, &[(&str, &str)])] = &[
             ("Cape", "cape"),
         ],
     ),
+    ("Womenswear", &[("Basic bodice", "bodice")]),
     (
         "Menswear",
         &[
@@ -749,6 +750,8 @@ pub(super) fn spanish(text: &str) -> Option<&'static str> {
         MEASURED_STATUS => "Trazado con las medidas del avatar · ejecuta para probarlo",
         "Everyday" => "Diario",
         "Outerwear" => "Prendas de abrigo",
+        "Womenswear" => "Mujer",
+        "Basic bodice" => "Corpiño base",
         "Menswear" => "Hombre",
         "Lingerie" => "Lencería",
         "Underwear and swimwear" => "Ropa interior y baño",

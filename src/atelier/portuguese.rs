@@ -5600,6 +5600,8 @@ pub(super) fn portuguese(text: &str) -> Option<&'static str> {
         "Boxer briefs" => "Cueca boxer",
         "Bikini" => "Biquíni",
         "Underwear set" => "Conjunto de roupa íntima",
+        "Womenswear" => "Feminino",
+        "Basic bodice" => "Corpete base",
         _ => return None,
     })
 }

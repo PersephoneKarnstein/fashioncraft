@@ -51,6 +51,31 @@ research entry in [research.md](research.md).
   (Vellum's "Inflate Collisions", #109); the scye for the side body is #106. The dressing in
   the editor (the pose transition exists: `begin_pose_transition`) is not tracked yet.
 
+## Womenswear: the basic bodice (`feature/corset`) — 28 December 2026
+
+`kind: bodice` (`bodice_block`), or `bodice: block` on a top, is the close-fitting bodice
+block of the women's books, in `src/garment_spec/womenswear.rs` (a new module; `Bodice::Block`
+routes `bodice_pieces` to it). Aldrich's frame and armhole, Bray's trued darts, Armstrong's
+dart point short of the bust, every length measured on the avatar, including the nape to the
+waist and the front to the waist along the surface (`surface_length`). On the Home card's
+new Womenswear group with Spanish, Chinese and Portuguese labels. Provenance, measurements
+and limits in
+[garment-spec.md](garment-spec.md#womenswear-the-basic-bodice-28-december-2026); tests in
+`tests/garment_spec_womenswear.rs` (both avatars, the six-figure sweep, the drape on the
+mannequin sewn quietly, the picture writer).
+
+- Measured: on the mannequin the block settles in 2 s with its front waist +1.6 cm and its
+  back waist −0.6 cm from the body's, seams and darts within 1.4 mm; both avatars and the
+  six-figure sweep compile, sew cleanly and start clear. Two findings along the way, both
+  in the note: the block's dart at the neck point crumples the neckline when draped (turned
+  to the underarm, as the toile is), and the nape to the waist must carry the engine's 6 cm
+  hang (the back's measured length alone rode 7 cm up).
+- Next in the womenswear sample, on this block: Aldrich's one-piece sleeve (the armhole's
+  length is the block's output and the sleeve's input), then the fitted skirt block and its
+  adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
+  contour guidelines and boning), the bias-cut dress, and the princess, empire and evening
+  dresses.
+
 ## Menswear: the double-breasted suit and the overcoat (`feature/corset`) — 28 December 2026
 
 `kind: double_breasted_suit` and `kind: overcoat` are style words on the suit jacket's

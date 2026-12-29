@@ -1,0 +1,438 @@
+//! GarmentSpec womenswear re-expressed from the women's pattern-cutting books
+//! (`src/garment_spec/womenswear.rs`): the basic bodice block. Each block compiles on the
+//! 1.75 m mannequin and on the mannequin reshaped to 161 cm, is sewn cleanly with every seam
+//! exactly as long on both sides, starts clear of the avatar, drafts across the size range,
+//! and drapes on the mannequin with its seams and darts closed, no cloth in the body and its
+//! waist at the body's. Everything here runs on the CPU.
+use fashioncraft::{
+    agent_check, agent_ops,
+    avatar::{MeshCollider, SurfaceMesh, diagnostics::check_vbd_initialization},
+    avatar_shape::{BodyMeasurements, measure, reshape},
+    garment::{CompiledGarment, GarmentTemplate, arrangement::load_sidecar, seam::audit},
+    garment_spec::{self, Body, GarmentSpec},
+    model::State,
+    vbd::{VbdSettings, VbdSolver},
+};
+use glam::DVec3;
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+
+type Avatar = (SurfaceMesh, BTreeMap<String, DVec3>);
+
+fn mannequin() -> Avatar {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/makehuman/mannequin.obj");
+    let joints = load_sidecar(&path)
+        .unwrap()
+        .unwrap()
+        .landmarks
+        .into_iter()
+        .map(|l| (l.id, l.position_m))
+        .collect();
+    (SurfaceMesh::load_obj(&path).unwrap(), joints)
+}
+
+/// The mannequin reshaped to a 1.61 m woman's proportions, as the library's first avatar.
+fn petite() -> Avatar {
+    let (surface, joints) = mannequin();
+    let now = measure(&surface, &joints).unwrap();
+    reshape(
+        &surface,
+        &joints,
+        &BodyMeasurements {
+            height_m: 1.61,
+            bust_m: now.bust_m - 0.02,
+            waist_m: now.waist_m - 0.03,
+            hip_m: now.hip_m,
+            arm_m: now.arm_m - 0.05,
+            inseam_m: now.inseam_m * 1.61 / 1.75,
+        },
+    )
+    .unwrap()
+}
+
+/// The mannequin reshaped to a figure, when it will.
+fn shaped(height: f64, bust: f64, waist: f64, hip: f64) -> Option<Avatar> {
+    let (surface, joints) = mannequin();
+    let now = measure(&surface, &joints).unwrap();
+    let k = height / now.height_m;
+    reshape(
+        &surface,
+        &joints,
+        &BodyMeasurements {
+            height_m: height,
+            bust_m: bust,
+            waist_m: waist,
+            hip_m: hip,
+            arm_m: now.arm_m * k,
+            inseam_m: now.inseam_m * k,
+        },
+    )
+    .ok()
+}
+
+fn spec(v: Value) -> GarmentSpec {
+    serde_json::from_value(v).unwrap()
+}
+
+fn build(v: &Value, avatar: &Avatar) -> garment_spec::Compiled {
+    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+    garment_spec::compile(&spec(v.clone()), &body, Some(&avatar.0.vertices))
+        .unwrap_or_else(|e| panic!("{v}: {e}"))
+}
+
+/// The sewing audit is valid and every seam joins equal lengths along every span.
+fn sewn_cleanly(t: &GarmentTemplate, what: &str) {
+    let report = audit::report(t).unwrap();
+    assert!(
+        report.valid,
+        "{what}: {}",
+        serde_json::to_string(&report.seams).unwrap()
+    );
+    for s in &report.seams {
+        assert!(s.errors.is_empty(), "{what}: {} {:?}", s.seam_id, s.errors);
+        assert!(!s.allow_ease, "{what}: {} is eased", s.seam_id);
+        assert!(
+            s.intervals.iter().all(|i| !i.requires_easing),
+            "{what}: {} would need easing",
+            s.seam_id
+        );
+    }
+}
+
+/// Says which pieces an initialization error's faces belong to.
+fn whose(garment: &CompiledGarment, e: &str) -> String {
+    let names: Vec<String> = e
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|w| w.parse::<usize>().ok())
+        .map(|f| {
+            garment
+                .panels
+                .iter()
+                .find(|p| p.triangles.contains(&f))
+                .map_or("the avatar".to_owned(), |p| {
+                    let t = &garment.mesh.triangles[f];
+                    let c: DVec3 = t
+                        .vertices
+                        .iter()
+                        .map(|v| garment.initial_state.x[*v])
+                        .sum::<DVec3>()
+                        / 3.;
+                    format!(
+                        "{} at x {:.0} y {:.0} z {:.0} cm",
+                        p.id,
+                        c.x * 100.,
+                        c.y * 100.,
+                        c.z * 100.
+                    )
+                })
+        })
+        .collect();
+    format!("{e} ({})", names.join(", "))
+}
+
+fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
+    let garment = Arc::new(t.compile().unwrap());
+    if std::env::var_os("WOMENSWEAR_DEBUG").is_some() {
+        let collider = MeshCollider::new(Arc::new(surface.clone()), 1.).unwrap();
+        for p in &garment.panels {
+            let (d, at) = p
+                .triangles
+                .clone()
+                .flat_map(|f| garment.mesh.triangles[f].vertices)
+                .map(|i| garment.initial_state.x[i])
+                .map(|x| (collider.signed_distance(x), x))
+                .fold(
+                    (f64::INFINITY, DVec3::ZERO),
+                    |w, c| if c.0 < w.0 { c } else { w },
+                );
+            eprintln!(
+                "  {what}: {} starts {:.1} mm off the avatar at x {:.1} y {:.1} z {:.1} cm",
+                p.id,
+                d * 1000.,
+                at.x * 100.,
+                at.y * 100.,
+                at.z * 100.
+            );
+        }
+    }
+    check_vbd_initialization(garment.clone(), surface, &garment.initial_state)
+        .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
+}
+
+/// The blocks by the word that names each, what each is called, and the pieces each is cut in.
+const BLOCKS: [(&str, &str, &[&str]); 1] = [(
+    "bodice",
+    "the basic bodice",
+    &["bodice-front", "bodice-back"],
+)];
+
+/// Every block compiles on both avatars into its pieces, is sewn cleanly, starts clear, and
+/// says what it built.
+#[test]
+fn every_block_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
+    let only = std::env::var("WOMENSWEAR_ONLY").ok();
+    for (name, avatar) in [
+        ("the mannequin", mannequin()),
+        ("the petite woman", petite()),
+    ] {
+        for (word, called, pieces) in BLOCKS {
+            if only.as_deref().is_some_and(|o| o != word) {
+                continue;
+            }
+            let what = format!("{called} on {name}");
+            let c = build(&json!({"kind": word}), &avatar);
+            let t = &c.template;
+            let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
+            for piece in pieces {
+                assert!(ids.contains(piece), "{what}: no {piece} among {ids:?}");
+            }
+            assert_eq!(ids.len(), pieces.len(), "{what}: {ids:?}");
+            sewn_cleanly(t, &what);
+            starts_clear(t, &avatar.0, &what);
+            if std::env::var_os("WOMENSWEAR_DEBUG").is_some() {
+                eprintln!("{what}: {}", c.summary);
+                for n in &c.notes {
+                    eprintln!("  {n}");
+                }
+            }
+        }
+    }
+}
+
+/// Every block drafts on figures across the books' size range and beyond its proportions,
+/// compiles, is sewn cleanly and starts clear of its avatar.
+#[test]
+fn every_block_drafts_across_the_size_range() {
+    let figures = [
+        ("size 80/62/84 at 1.55 m", 1.55, 0.80, 0.62, 0.84),
+        ("size 94/76/100 at 1.68 m", 1.68, 0.94, 0.76, 1.00),
+        ("size 112/94/118 at 1.75 m", 1.75, 1.12, 0.94, 1.18),
+        ("size 124/104/130 at 1.90 m", 1.90, 1.24, 1.04, 1.30),
+        ("apple 102/98/100 at 1.70 m", 1.70, 1.02, 0.98, 1.00),
+        ("pear 86/70/112 at 1.65 m", 1.65, 0.86, 0.70, 1.12),
+    ];
+    let only = std::env::var("WOMENSWEAR_ONLY").ok();
+    let figure = std::env::var("WOMENSWEAR_FIGURE").ok();
+    let mut drafted = 0;
+    for (name, height, bust, waist, hip) in figures {
+        if figure.as_deref().is_some_and(|f| !name.contains(f)) {
+            continue;
+        }
+        let Some(avatar) = shaped(height, bust, waist, hip) else {
+            eprintln!("{name}: the mannequin would not reshape to it");
+            continue;
+        };
+        for (word, called, _) in BLOCKS {
+            if only.as_deref().is_some_and(|o| o != word) {
+                continue;
+            }
+            let what = format!("{called} on {name}");
+            let c = build(&json!({"kind": word}), &avatar);
+            sewn_cleanly(&c.template, &what);
+            starts_clear(&c.template, &avatar.0, &what);
+            drafted += 1;
+        }
+    }
+    assert!(drafted > 0, "no figure reshaped");
+}
+
+/// `t` draped on `avatar` for `seconds`, or until it settles, as the editor does.
+fn drape(
+    t: &GarmentTemplate,
+    avatar: &Avatar,
+    seconds: f64,
+    what: &str,
+) -> (Arc<CompiledGarment>, State) {
+    let garment = Arc::new(t.compile().unwrap());
+    let surface = Arc::new(avatar.0.clone());
+    let mut state = garment.initial_state.clone();
+    let mut solver = VbdSolver::new(garment.clone(), Some(&surface), &state)
+        .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
+    let settings = VbdSettings {
+        dt: 1. / 120.,
+        iterations: 24,
+        friction: 0.3,
+        ..Default::default()
+    };
+    let mut sewing = fashioncraft::sewing::Sewing::start(garment.clone(), &state.x, state.time);
+    let mut steps = 0;
+    while state.time < seconds {
+        match sewing.as_mut() {
+            Some(s) => {
+                s.step(&mut solver, &mut state, &settings).unwrap();
+            }
+            None => {
+                solver.step(&mut state, &settings, None).unwrap();
+            }
+        }
+        steps += 1;
+        if steps % 30 == 0 && state.time >= 1. {
+            let (sum, max) = state.v.iter().fold((0., 0f64), |(s, m), v| {
+                (s + v.length_squared(), m.max(v.length()))
+            });
+            let rms = (sum / state.v.len() as f64).sqrt();
+            if max < agent_check::SETTLED_MAX_SPEED && rms < agent_check::SETTLED_RMS_SPEED {
+                break;
+            }
+        }
+    }
+    assert!(state.x.iter().chain(&state.v).all(|p| p.is_finite()));
+    (garment, state)
+}
+
+/// Every block, draped on the mannequin as the editor does (sewn quietly), closes every seam
+/// and dart to within 15 mm with no cloth in the body, and its waist rests within 4 cm of the
+/// body's. `WOMENSWEAR_ONLY` picks a block, `WOMENSWEAR_SECONDS` the time.
+#[test]
+fn every_block_drapes_on_the_mannequin() {
+    let avatar = mannequin();
+    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+    let only = std::env::var("WOMENSWEAR_ONLY").ok();
+    let seconds: f64 = std::env::var("WOMENSWEAR_SECONDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4.);
+    let collider = MeshCollider::new(Arc::new(avatar.0.clone()), 1.).unwrap();
+    for (word, called, _) in BLOCKS {
+        if only.as_deref().is_some_and(|o| o != word) {
+            continue;
+        }
+        let what = format!("{called} on the mannequin");
+        let c = build(&json!({"kind": word}), &avatar);
+        let t = &c.template;
+        let (garment, state) = drape(t, &avatar, seconds, &what);
+        let (gap, worst) = garment
+            .seams
+            .iter()
+            .map(|s| (s.max_gap(&state.x), s.id.as_str()))
+            .fold((0., ""), |m, g| if g.0 > m.0 { g } else { m });
+        let lowest = |piece: &str| -> f64 {
+            garment
+                .panels
+                .iter()
+                .find(|p| p.id == piece)
+                .map(|p| {
+                    p.vertices
+                        .clone()
+                        .map(|v| state.x[v].y)
+                        .fold(f64::INFINITY, f64::min)
+                })
+                .unwrap_or(f64::NAN)
+        };
+        let rests: Vec<(&str, f64)> = vec![
+            ("front waist", lowest("bodice-front") - body.waist_y),
+            ("back waist", lowest("bodice-back") - body.waist_y),
+        ];
+        eprintln!(
+            "{what}: after {:.1} s it rests {} from the body's waist, widest seam gap {:.1} mm ({worst})",
+            state.time,
+            rests
+                .iter()
+                .map(|(n, d)| format!("{n} {:+.1} cm", d * 100.))
+                .collect::<Vec<_>>()
+                .join(", "),
+            gap * 1000.
+        );
+        let report = agent_check::check(&agent_check::Input {
+            template: t,
+            live: agent_ops::Live {
+                garment: &garment,
+                x: &state.x,
+                simulated: true,
+            },
+            v: &state.v,
+            body: Some(&collider),
+            pressure: None,
+            body_cm: None,
+        });
+        assert_eq!(
+            report["inside_body"].as_array().map_or(0, Vec::len),
+            0,
+            "{what}: {:#}",
+            report["inside_body"]
+        );
+        assert!(
+            gap <= 0.015,
+            "{what}: {worst} is {:.1} mm open",
+            gap * 1000.
+        );
+        for (name, d) in rests {
+            assert!(
+                d.abs() < 0.04,
+                "{what}: the {name} rests {:.1} cm from the body's waist",
+                d * 100.
+            );
+        }
+    }
+}
+
+/// The blocks' patterns as SVGs and the blocks draped on the mannequin, from her left front
+/// and from behind, into `docs/images/womenswear/`. Ignored: it rewrites the pictures.
+/// `WOMENSWEAR_ONLY` picks a block, `WOMENSWEAR_VIEWS` the views (comma-separated).
+#[test]
+#[ignore = "rewrites docs/images/womenswear/*"]
+fn write_every_block() {
+    use fashioncraft::agent_headless::raster;
+    use std::io::Write;
+    let avatar = mannequin();
+    let only = std::env::var("WOMENSWEAR_ONLY").ok();
+    let seconds: f64 = std::env::var("WOMENSWEAR_SECONDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4.);
+    let views: Vec<String> = std::env::var("WOMENSWEAR_VIEWS")
+        .map(|v| v.split(',').map(str::to_owned).collect())
+        .unwrap_or_else(|_| vec!["three_quarter_left".into(), "back".into()]);
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/images/womenswear");
+    std::fs::create_dir_all(&dir).unwrap();
+    for (word, called, _) in BLOCKS {
+        if only.as_deref().is_some_and(|o| o != word) {
+            continue;
+        }
+        let what = format!("{called} on the mannequin");
+        let c = build(&json!({"kind": word, "color_rgb": [120, 40, 30]}), &avatar);
+        let stem = word.replace('_', "-");
+        let svg = fashioncraft::garment::export::pattern_svg(&c.template);
+        std::fs::File::create(dir.join(format!("{stem}.svg")))
+            .unwrap()
+            .write_all(svg.as_bytes())
+            .unwrap();
+        let (garment, state) = drape(&c.template, &avatar, seconds, &what);
+        let mut tris = Vec::new();
+        for tri in &avatar.0.triangles {
+            tris.push(raster::Tri {
+                p: tri.map(|i| avatar.0.vertices[i]),
+                rgb: [214, 208, 204],
+            });
+        }
+        for range in &garment.panels {
+            for tri in &garment.mesh.triangles[range.triangles.clone()] {
+                tris.push(raster::Tri {
+                    p: tri.vertices.map(|v| state.x[v]),
+                    rgb: [120, 40, 30],
+                });
+            }
+        }
+        for view in &views {
+            let (yaw, pitch) = raster::view_angles(view).unwrap();
+            let png = raster::png(
+                &tris,
+                &raster::Frame {
+                    yaw_degrees: yaw,
+                    pitch_degrees: pitch,
+                    width: 540,
+                    height: 720,
+                },
+            )
+            .unwrap();
+            std::fs::File::create(dir.join(format!("{stem}-on-the-mannequin-{view}.png")))
+                .unwrap()
+                .write_all(&png)
+                .unwrap();
+        }
+        eprintln!(
+            "{what}: wrote {stem}.svg and its pictures after {:.2} s",
+            state.time
+        );
+    }
+}
