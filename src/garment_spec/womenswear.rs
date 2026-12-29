@@ -29,9 +29,20 @@
 //! underarm seams straight to the wrist, the wrist a centimetre lower at the back and higher
 //! at the front, narrowed 4 cm. Set in with the ease the chords carry; placed and sewn as the
 //! engine's set-in sleeves are, the fuller half at the back.
+//!
+//! **The tailored skirt block** (`kind: fitted_skirt`, or `skirt: block` on a skirt):
+//! Aldrich's tailored skirt block: the hip and 3 cm of ease, the side seam 1.5 cm forward of
+//! the half, the waist a centimetre eased onto a straight band, its reduction from the hip
+//! shared between the side seams (curving out half a centimetre to the hip bone, the side
+//! waist points raised 1.25 cm) and darts, two on the back at the thirds of its waist, 14
+//! and 12.5 cm long, one on the front a third of the way in from the side, 10 cm long, in
+//! the book's proportions and no dart wider than 3.5 cm; straight from the hip to the hem.
+//! Its silhouette is the book's adaptation: `a_line` closes half of each dart into flare at
+//! the hem and adds 2.5 cm at the side, `fit_and_flare` closes them all.
 use super::{
-    Block, Body, Draft, GarmentSpec, Neckline, Piece, SLEEVE_CLOTH_STEP, Seg, Sew, Straps,
-    UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z, curved, outerwear, seg, symmetric,
+    BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, Neckline, Piece, SLEEVE_CLOTH_STEP, Seg, Sew,
+    Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z, chain, curved, outerwear, seg,
+    symmetric,
 };
 use crate::garment::presets;
 use glam::{DVec2, DVec3};
@@ -842,6 +853,304 @@ fn sleeves(
         h * 100.,
         armscye * 100.,
         width * 100.
+    ));
+    Ok(())
+}
+
+/// The skirt's hip ease, metres, the whole way round (Aldrich's tailored skirt).
+const SKIRT_HIP_EASE: f64 = 0.03;
+/// The skirt's waist ease, metres, eased onto its band.
+const SKIRT_WAIST_EASE: f64 = 0.01;
+/// The side seam sits this far forward of the hip's half, metres.
+const SIDE_FORWARD: f64 = 0.015;
+/// How the waist's reduction from the hip is shared: the back's side seam, the front's, the
+/// two back darts together and the front dart (the book's 3.25, 3.75, 4 and 2 of 13).
+const SKIRT_SHARES: [f64; 4] = [3.25 / 13., 3.75 / 13., 4. / 13., 2. / 13.];
+/// A skirt dart is at most this wide, metres; the rest goes to the side seam.
+const SKIRT_DART_MAX: f64 = 0.035;
+/// The side waist points rise this much above the waist line, metres (on a 1.75 m body).
+const SIDE_WAIST_RISE: f64 = 0.0125;
+/// The side seam bows out this much between the waist and the hip, metres.
+const HIP_BOW: f64 = 0.005;
+/// The darts' lengths, metres on a 1.75 m body: the back's nearer the centre, the back's
+/// nearer the side, the front's.
+const SKIRT_DART_LENGTHS: [f64; 3] = [0.14, 0.125, 0.10];
+/// The waistband's depth, metres on a 1.75 m body.
+const BAND_DEPTH: f64 = 0.04;
+/// An A-line adds this much at each side seam's hem, metres on a 1.75 m body.
+const SIDE_FLARE: f64 = 0.025;
+
+/// A dart on a skirt's waist: where its centre is along the waist, its width and its length.
+#[derive(Clone, Copy)]
+struct SkirtDart {
+    x: f64,
+    width: f64,
+    length: f64,
+}
+
+/// The right half of a skirt piece from the waist's centre to the side, down to the hem and
+/// back to the centre: the waist slanting up to the side point `side_w` with `darts` in it,
+/// the side bowing out to the hip point `hip` at `hip_depth`, then to the hem corner at
+/// `hem_x` and `length`.
+fn skirt_half(
+    side_w: f64,
+    rise: f64,
+    darts: &[SkirtDart],
+    hip: f64,
+    hip_depth: f64,
+    hem_x: f64,
+    length: f64,
+) -> Vec<Seg> {
+    let waist_y = |x: f64| -rise * x / side_w;
+    let mut right = vec![seg(0., 0., "waist-right")];
+    for (i, dart) in darts.iter().enumerate() {
+        let n = i + 1;
+        // The dart's point on its mouth's perpendicular bisector, so its legs are equal
+        // though the waist slants.
+        let (a, b) = (
+            DVec2::new(dart.x - dart.width / 2., waist_y(dart.x - dart.width / 2.)),
+            DVec2::new(dart.x + dart.width / 2., waist_y(dart.x + dart.width / 2.)),
+        );
+        let along = (b - a).normalize_or(DVec2::X);
+        let apex = (a + b) / 2. + DVec2::new(-along.y, along.x) * dart.length;
+        right.push(seg(a.x, a.y, &format!("dart-{n}-right-a")));
+        right.push(seg(apex.x, apex.y, &format!("dart-{n}-right-b")));
+        right.push(seg(b.x, b.y, &format!("waist-right-{}", n + 1)));
+    }
+    let side_top = DVec2::new(side_w, -rise);
+    let hip_point = DVec2::new(hip, hip_depth);
+    let out = DVec2::new(HIP_BOW / 0.75, 0.);
+    right.push(curved(
+        side_top,
+        "hip-right",
+        side_top.lerp(hip_point, 1. / 3.) + out,
+        side_top.lerp(hip_point, 2. / 3.) + out,
+    ));
+    right.push(seg(hip, hip_depth, "side-right"));
+    right.push(seg(hem_x, length, "hem-right"));
+    right
+}
+
+/// The tailored skirt block: `skirt-front` and `skirt-back` with their darts, sewn at the
+/// sides and eased onto a straight waistband, placed as the engine's skirt is; the hem at
+/// `hem` (metres above the floor's origin).
+pub(super) fn skirt(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    hem: f64,
+) -> Result<(), String> {
+    let s = body.scale();
+    let hip_depth = (body.waist_y - body.hip_y).max(0.10 * s);
+    let length = body.waist_y - hem;
+    if length < hip_depth + 0.05 {
+        return Err(format!(
+            "The skirt must reach below the hip: at least {:.0} cm from the waist",
+            (hip_depth + 0.05) * 100.
+        ));
+    }
+    if hem < body.floor_y + 0.005 {
+        return Err("The skirt would reach below the floor".into());
+    }
+    if spec.silhouette == Silhouette::Shift {
+        return Err("The skirt block is fitted, a_line or fit_and_flare".into());
+    }
+    let band = BAND_DEPTH * s;
+    // The band takes the top of the length.
+    let length = length - band;
+    let rise = SIDE_WAIST_RISE * s;
+    // The hip with its ease, the side seam forward; the waist's reduction shared out.
+    let half_hip = body.hip / 2. + SKIRT_HIP_EASE / 2.;
+    let back_hip = body.hip / 4. + SIDE_FORWARD;
+    let front_hip = half_hip - back_hip;
+    let reduction = (half_hip - (body.waist / 2. + SKIRT_WAIST_EASE / 2.)).max(0.);
+    let [mut back_side, mut front_side, back_darts, front_dart] =
+        SKIRT_SHARES.map(|k| k * reduction);
+    let mut back_dart = back_darts / 2.;
+    if back_dart > SKIRT_DART_MAX {
+        back_side += 2. * (back_dart - SKIRT_DART_MAX);
+        back_dart = SKIRT_DART_MAX;
+    }
+    let mut front_dart = front_dart;
+    if front_dart > SKIRT_DART_MAX {
+        front_side += front_dart - SKIRT_DART_MAX;
+        front_dart = SKIRT_DART_MAX;
+    }
+    // The side seams take in the same, so the two pieces' side seams are exactly as long
+    // (the book's 3.25 and 3.75 differ by a millimetre in length and are trued by hand).
+    let side = (back_side + front_side) / 2.;
+    let (back_side, front_side) = (side, side);
+    // The silhouette: the darts kept, half closed into flare, or all of it.
+    let (kept, flare_words) = match spec.silhouette {
+        Silhouette::Fitted => (1., "straight from the hip"),
+        Silhouette::ALine => (0.5, "half of each dart closed into flare, an A-line"),
+        _ => (0., "the darts closed into flare"),
+    };
+    let flare_of =
+        |width: f64, dart_len: f64| (1. - kept) * width * (length - dart_len) / dart_len.max(0.03);
+    let side_flare = if kept < 1. { SIDE_FLARE * s } else { 0. };
+    let back_side_w = back_hip - back_side;
+    let front_side_w = front_hip - front_side;
+    let dart_lengths = SKIRT_DART_LENGTHS.map(|l| l * s);
+    let mut back_darts_list = vec![
+        SkirtDart {
+            x: back_side_w / 3.,
+            width: back_dart * kept,
+            length: dart_lengths[0],
+        },
+        SkirtDart {
+            x: 2. * back_side_w / 3.,
+            width: back_dart * kept,
+            length: dart_lengths[1],
+        },
+    ];
+    let mut front_darts_list = vec![SkirtDart {
+        x: 2. * front_side_w / 3.,
+        width: front_dart * kept,
+        length: dart_lengths[2],
+    }];
+    back_darts_list.retain(|dt| dt.width > 0.004);
+    front_darts_list.retain(|dt| dt.width > 0.004);
+    // The flare the closed darts open at the hem, the same at both side seams so the two
+    // pieces' side seams are exactly as long (the book opens it at the darts' lines).
+    let flare = side_flare
+        + (2. * flare_of(back_dart, dart_lengths[0]) + flare_of(front_dart, dart_lengths[2])) / 2.;
+    let (mut back_hem, mut front_hem) = (back_hip + flare, front_hip + flare);
+    // Wide enough to pass round the legs as the avatar stands, both pieces alike.
+    let legs = body.legs_quarter(hem);
+    let short = legs - back_hem.min(front_hem);
+    if short > 0. {
+        d.notes.push(format!(
+            "The hem was widened to {:.0} cm round to clear the avatar's stance",
+            (back_hem + front_hem + 2. * short) * 200.
+        ));
+        back_hem += short;
+        front_hem += short;
+    }
+    let back = skirt_half(
+        back_side_w,
+        rise,
+        &back_darts_list,
+        back_hip,
+        hip_depth,
+        back_hem,
+        length,
+    );
+    let front = skirt_half(
+        front_side_w,
+        rise,
+        &front_darts_list,
+        front_hip,
+        hip_depth,
+        front_hem,
+        length,
+    );
+    // Placed as the engine's banded skirt: the band at the waist, the skirt a centimetre
+    // under it, front and back flat before and behind the body.
+    let top_y = body.waist_y - band - 0.01;
+    let origin = |z: f64| DVec3::new(0., top_y, z);
+    let centre_end = DVec2::new(0., length);
+    d.pieces.push(Piece::new(
+        "skirt-front",
+        "skirt front",
+        symmetric(front, centre_end),
+        origin(FRONT_Z),
+    ));
+    d.pieces.push(Piece::new(
+        "skirt-back",
+        "skirt back",
+        symmetric(back, centre_end),
+        origin(BACK_Z),
+    ));
+    let r = |p: &str, e: &str| (p.to_owned(), e.to_owned());
+    for edge in ["hip-right", "side-right", "hip-left", "side-left"] {
+        d.sew(
+            &format!("skirt-{edge}"),
+            vec![r("skirt-front", edge)],
+            vec![r("skirt-back", edge)],
+            false,
+            false,
+        );
+    }
+    for (piece, darts) in [
+        ("skirt-front", front_darts_list.len()),
+        ("skirt-back", back_darts_list.len()),
+    ] {
+        let side = &piece["skirt-".len()..];
+        for n in 1..=darts {
+            d.sews.push(Sew {
+                id: format!("{side}-dart-{n}-right"),
+                a: vec![r(piece, &format!("dart-{n}-right-a"))],
+                b: vec![r(piece, &format!("dart-{n}-right-b"))],
+                reverse_b: true,
+                ease: false,
+            });
+            d.sews.push(Sew {
+                id: format!("{side}-dart-{n}-left"),
+                a: vec![r(piece, &format!("dart-{n}-left-b"))],
+                b: vec![r(piece, &format!("dart-{n}-left-a"))],
+                reverse_b: true,
+                ease: false,
+            });
+        }
+    }
+    // The band: the waist and its ease, the skirt's waist eased onto it.
+    let quarter = (body.waist + SKIRT_WAIST_EASE) / 4.;
+    let rect = symmetric(
+        vec![
+            seg(0., 0., "top-right"),
+            seg(quarter, 0., "side-right"),
+            seg(quarter, band, "bottom-right"),
+        ],
+        DVec2::new(0., band),
+    );
+    for (side, z) in [("front", FRONT_Z), ("back", BACK_Z)] {
+        let piece = Piece::new(
+            &format!("waistband-{side}"),
+            &format!("waistband {side}"),
+            rect.clone(),
+            DVec3::new(0., body.waist_y, z),
+        );
+        let skirt_id = format!("skirt-{side}");
+        let skirts: Vec<&Piece> = d.pieces.iter().filter(|p| p.id == skirt_id).collect();
+        let a = chain(&[&piece], "bottom", false);
+        let b = chain(&skirts, "waist", true);
+        d.sews.push(Sew {
+            id: format!("waistband-{side}"),
+            a,
+            b,
+            reverse_b: true,
+            ease: true,
+        });
+        d.pieces.push(piece);
+    }
+    for edge in ["side-right", "side-left"] {
+        d.sew_same(
+            &format!("waistband-{edge}"),
+            "waistband-front",
+            "waistband-back",
+            edge,
+            false,
+        );
+    }
+    d.built.push(format!(
+        "tailored skirt block: back darts {:.0} mm, a front dart {:.0} mm, {flare_words}, on a \
+         {:.0} mm waistband",
+        back_dart * kept * 1000.,
+        front_dart * kept * 1000.,
+        band * 1000.
+    ));
+    d.notes.push(format!(
+        "Skirt block: hip {:.0} cm and {:.0} of ease, waist {:.0} and {:.0}, hip depth {:.1}, \
+         length {:.1}, the side seams take in {:.1} (back) and {:.1} (front)",
+        body.hip * 100.,
+        SKIRT_HIP_EASE * 100.,
+        body.waist * 100.,
+        SKIRT_WAIST_EASE * 100.,
+        hip_depth * 100.,
+        length * 100.,
+        back_side * 100.,
+        front_side * 100.
     ));
     Ok(())
 }

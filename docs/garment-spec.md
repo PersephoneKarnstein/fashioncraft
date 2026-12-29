@@ -1835,10 +1835,61 @@ while the neck ends of the shoulder seams were still 15 cm apart, and those hook
 neck and rested 4 to 6 cm open; the quiet sewing now sets the sleeves in after the shell
 (`docs/sewing.md`), as a tailor does.
 
+### The tailored skirt block
+
+`kind: fitted_skirt` (`pencil_skirt`, `tailored_skirt`; `a_line_skirt`), or `skirt: block` on
+a skirt, builds Aldrich's tailored skirt block ("The Tailored Skirt Block", pp. 78–79, and its
+adaptations, pp. 80–86), re-expressed from the figure in `womenswear::skirt`:
+
+- **The block.** The hip and 3 cm of ease round, the side seam 1.5 cm forward of the hip's
+  half (the back a quarter of the hip and 1.5, the front a quarter); the waist to the hip the
+  body's own; the side waist points raised 1.25 cm and the side seams bowing out half a
+  centimetre to the hip bone; the waist a centimetre eased onto a straight band 4 cm deep. The
+  waist's reduction from the hip (the book's 13 cm at size 12) is shared in the book's
+  proportions: the back's side seam a quarter, the front's a little more, the two back darts
+  together four thirteenths and the front dart two, no dart wider than 3.5 cm (the book's
+  2.5 for a small waist, Armstrong's 1⅜ in. at most) and the rest to the side seam; the back
+  darts at the thirds of its waist, 14 and 12.5 cm long, the front's a third of the way in
+  from the side, 10 cm long. Below the hip the block is straight; a hem narrower than the
+  avatar's stance is widened to clear it, as the engine's skirts are.
+- **Its adaptations by the silhouette** (the book's straight skirt, basic A-line and extra
+  flare): `fitted` keeps the block; `a_line` closes half of each dart into flare at the hem
+  (the dart's angle times the length below its point) and adds 2.5 cm at each side seam's
+  hem; `fit_and_flare` closes the darts whole. The book opens the flare at the darts' lines
+  and the panels swing; here the two pieces keep their shape and the flare is taken at the
+  side seam, the same width at the hem.
+- Bray's standard skirt block (strips spread at the knee by a tenth of the hip, the waist
+  reduction into a side dart and two back darts) and Armstrong's basic skirt (the darts from
+  a chart by the hip's excess over the waist) were consulted; Aldrich's is followed for its
+  made-to-measure form.
+- **Pieces:** `skirt-front` and `skirt-back` with their darts, `waistband-front` and
+  `waistband-back`. Knee-length by default (`length: knee`), wool.
+
+![The fitted skirt draped on the mannequin, from her left front
+](images/womenswear/fitted-skirt-on-the-mannequin-three_quarter_left.png)
+
+![The A-line skirt draped on the mannequin, from her left front
+](images/womenswear/a-line-skirt-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly): the block
+is drafted for a 102 cm hip and 3 of ease, a 70 cm waist and 1, a 22.3 cm hip depth, the side
+seams taking in 4.5 cm each and the darts 2.6 cm; the fitted skirt settles in 2.7 s with its
+band's top 0.5 cm under the waist and its hem within 0.6 cm of its drafted length (2 cm under
+the knee), every seam within 4.8 mm; the A-line, its darts 1.3 cm and the rest in the flare,
+within 0.9 and 1.3 cm with its seams within 5.5 mm. The petite avatar and the six figures of
+the sweep compile, are sewn cleanly and start clear. Found drafting it: the band takes the
+top of the skirt's length (drafted to the whole length the hem rested 5 cm low), and every
+seam of a front and back pair, the side seams from the waist to the hip and from the hip to
+the hem, must be congruent for the audit, so the two pieces take in the same at the side,
+flare the same and widen the same for the stance, and a dart's point sits on its mouth's
+perpendicular bisector though the waist slants.
+
 Not built: the easy fitting block, the two-piece sleeve, the neckline and dart variations
 (Aldrich's dart rotations about the bust point, Armstrong's dart-manipulation principle), the
 front waist lowered 1 cm at the centre (the skirt's waist would have to follow), and the
-lingerie, princess and empire adaptations, which the dress blocks will take up.
+lingerie, princess and empire adaptations, which the dress blocks will take up; of the
+skirt, the gored, pleated and panel skirts and the skirt block on a dress (`kind: dress`
+with `skirt: block` is refused for now).
 
 ## Underwear and swimwear
 

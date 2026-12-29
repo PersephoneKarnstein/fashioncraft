@@ -1,6 +1,6 @@
 # Repository handoff
 
-## Home card: "From measurements" (`feature/corset`) — 27 December 2026
+## Home card: "From measurements" (`feature/made-to-measure`) — 27 December 2026
 
 The Home card (`src/atelier/home.rs`) now begins with three rows: **New empty project**, **From
 a template** (the four bundled tiles and "More templates…", unfolded under its row; the skirt and
@@ -13,7 +13,7 @@ after the usual save-or-discard prompt. `MEASURED` is the table, `measured_spec`
 word names; `every_measured_block_drafts_on_the_mannequin` compiles each; Spanish is in
 `home::spanish`, Chinese and Portuguese in `scripts/*/v029_home_measurements.tsv`.
 
-## Quiet sewing and the dressing start (`feature/corset`) — 28 December 2026
+## Quiet sewing and the dressing start (`feature/made-to-measure`) — 28 December 2026
 
 The made-to-measure menswear found a systemic fault in how every garment started: seams at
 full stiffness across gaps of 40 cm closed in three steps at 8 m/s, and the momentum turned or
@@ -55,7 +55,7 @@ research entry in [research.md](research.md).
   (Vellum's "Inflate Collisions", #109); the scye for the side body is #106. The dressing in
   the editor (the pose transition exists: `begin_pose_transition`) is not tracked yet.
 
-## Womenswear: the basic bodice (`feature/corset`) — 28 December 2026
+## Womenswear: the basic bodice (`feature/made-to-measure`) — 28 December 2026
 
 `kind: bodice` (`bodice_block`), or `bodice: block` on a top, is the close-fitting bodice
 block of the women's books, in `src/garment_spec/womenswear.rs` (a new module; `compile`
@@ -82,11 +82,20 @@ mannequin sewn quietly, the picture writer).
   hooked on the neck. The quiet sewing now starts a sleeve's seams into the shell halfway
   through the sewing (`sewing::SLEEVES_FROM`), the tailor's order; the shirt, the overcoat,
   the set-in suit and the double-breasted suit drape as before within a few millimetres.
-- Next in the womenswear sample, on this block: the fitted skirt block and its adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
+- The tailored skirt block (same day): `kind: fitted_skirt` (`a_line_skirt`), or `skirt:
+  block` on a skirt (`womenswear::skirt`): Aldrich's tailored skirt from the figure, its
+  waist reduction shared in the book's proportions into the side seams and three darts, on
+  a straight band; the silhouette closes the darts into flare. Measured on the mannequin:
+  the fitted skirt settles with its band's top 0.5 cm under the waist and its hem within
+  0.6 cm of its drafted length, seams within 4.8 mm; the A-line within 0.9 and 1.3 cm, seams
+  within 5.5 mm; both avatars and the sweep compile, sew cleanly and start clear. The band
+  takes the top of the length, and each front/back pair of seams must be congruent for the
+  audit (the note lists what that fixed).
+- Next in the womenswear sample: the skirt block's gored and pleated adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
   contour guidelines and boning), the bias-cut dress, and the princess, empire and evening
   dresses.
 
-## Menswear: the double-breasted suit and the overcoat (`feature/corset`) — 28 December 2026
+## Menswear: the double-breasted suit and the overcoat (`feature/made-to-measure`) — 28 December 2026
 
 `kind: double_breasted_suit` and `kind: overcoat` are style words on the suit jacket's
 machinery (`resolve_style`): the engine's double-breasted front with peaked lapels and 17 cm
@@ -114,7 +123,7 @@ the coat's deeper scye, its fly front, flap pockets and vent are not drawn.
   (`docs/sewing.md`); the fault is held in the drape test as a known one and tracked with
   the start issues (#106, #109).
 
-## Menswear: the suit jacket (`feature/corset`) — 27 to 28 December 2026
+## Menswear: the suit jacket (`feature/made-to-measure`) — 27 to 28 December 2026
 
 `kind: suit_jacket` (`suit`) builds the tailored jacket (single-breasted, notched lapels, welt
 pockets, wool) cut to a suit's length, the hem 5 cm under the crotch, with the two-piece
@@ -134,7 +143,7 @@ Findings in [garment-spec.md](garment-spec.md#menswear-the-suit-jacket-27-decemb
 - `MENSWEAR_DEBUG` prints where the two-piece seams start; `MENSWEAR_SECONDS` shorter than the
   dressing stops in it and pictures the raised body.
 
-## Menswear: the classic shirt (`feature/corset`) — 27 December 2026
+## Menswear: the classic shirt (`feature/made-to-measure`) — 27 December 2026
 
 `kind: shirt` (`button_up`) is now the classic shirt: the polo engine's shirt collar and buttoned
 front with a shirt's ease and length, a shirttail hem, a back yoke and shirt cuffs, after
@@ -152,7 +161,7 @@ measured in [garment-spec.md](garment-spec.md#menswear-the-classic-shirt-27-dece
   yoke's pleats, the shoulder seam moved onto the yoke, the front facing, the sleeve placket's
   pieces and collar styles are not built.
 
-## Menswear: the classic trousers (`feature/corset`) — 27 December 2026
+## Menswear: the classic trousers (`feature/made-to-measure`) — 27 December 2026
 
 `kind: suit_trousers` (`slacks`, `pleated_trousers`; `trousers: classic | pleated` on `kind:
 trousers`) drafts the classic tailored trousers after Aldrich's classic trouser block, Jungclaus's
@@ -171,7 +180,7 @@ pants and Poulin's trouser formula; the method and what is measured in
   leg snapped into a ring at the start and held the hem up); the fly facing, pocket bags, belt
   loops and the band's closure are not built; pleats are eased fullness rather than folds.
 
-## Menswear: the waistcoat (`feature/corset`) — 27 December 2026
+## Menswear: the waistcoat (`feature/made-to-measure`) — 27 December 2026
 
 `kind: waistcoat` (`vest`, `gilet`) drafts a waistcoat on the jacket engine after the three
 tailoring books (Aldrich's menswear volume, Jungclaus, Poulin), the first of the menswear sample
@@ -218,7 +227,7 @@ the owner asked for; the method and what is measured in
   stays parked until there is a child avatar. After the soft-body and friction branch lands, a
   pass over the existing garments' mechanics.
 
-## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/corset`) — 26 December 2026
+## Lingerie: the bra, the brief family, teddies, the waspie, girdles and the S-bend corsets (`feature/made-to-measure`) — 26 December 2026
 
 `kind: bra` (`strapless_bra`, `long_line_bra`; `kind: underwear` with `underwear: bra` and the
 `bra` field) drafts an underwired bra after the bra chapter of Powell's *Lingerie Design* (2016),
@@ -287,7 +296,7 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   six-figure sweep, a drape on the mannequin; `write_every_lingerie_block` regenerates
   `docs/images/lingerie/`, `how_the_strapless_bra_slides` prints the slide by friction). The assistant's catalogue test now prints its sizes.
 
-## Stays: eight bodice-cut blocks of 1598–1793 (`feature/corset`) — 26 December 2026
+## Stays: eight bodice-cut blocks of 1598–1793 (`feature/made-to-measure`) — 26 December 2026
 
 `kind: corset` drafts eighteen blocks: the eight stays and corset bodices of both volumes
 (`stays_1598`, `stays_1680`, `stays_1735`, `stays_1760_brocade`, `stays_1760_strapless`,
@@ -320,7 +329,7 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
 - **Tests:** `tests/garment_spec_corset.rs` (6 tests, about 6 minutes; `write_every_block`
   regenerates `docs/images/corsets/`).
 
-## Corsets: the gusseted 1820 and 1875, and every block across six figures (`feature/corset`) — 26 December 2026
+## Corsets: the gusseted 1820 and 1875, and every block across six figures (`feature/made-to-measure`) — 26 December 2026
 
 `kind: corset` drafts ten blocks: `corset_1820` (`1820`, `gusseted`) and `corset_1875` (`1875`,
 `quilted`) join the eight gored ones, built in `src/garment_spec/corset_gusset.rs` (a back and a
@@ -369,7 +378,7 @@ the method and what is measured in
 - **Tests:** `tests/garment_spec_corset.rs` (6 tests, about 2.5 minutes; `write_every_block`
   ignored regenerates `docs/images/corsets/corset-<block>*`).
 
-## Corsets: seven more gored blocks from both volumes (`feature/corset`) — 25 December 2026
+## Corsets: seven more gored blocks from both volumes (`feature/made-to-measure`) — 25 December 2026
 
 `kind: corset` now drafts eight blocks (`corset`: `corset_1860`, `corset_1830`,
 `corset_1890_riding`, `corset_1890_wasp`, `corset_1890_black`, `corset_1890_bridal`,
@@ -400,7 +409,7 @@ the method and what is measured in
 - **Tests:** `tests/garment_spec_corset.rs` (5 tests, about 90 s; `write_every_block` ignored
   regenerates `docs/images/corsets/corset-<block>*`).
 
-## Lacing: eyelets, a cord with rest lengths, the Lace mode and the corset laced (`feature/corset`) — 25 December 2026
+## Lacing: eyelets, a cord with rest lengths, the Lace mode and the corset laced (`feature/made-to-measure`) — 25 December 2026
 
 A new constraint beside the tacks, no file-format version change (an optional `lacings` field). The
 documentation is [lacing.md](lacing.md); the corset's use of it is in
@@ -459,7 +468,7 @@ documentation is [lacing.md](lacing.md); the corset's use of it is in
   `write_the_1860_project` and `drape_the_project_like_the_editor` ignored diagnostics writing to
   `CORSET_PROJECT_OUT`), the corset's pictures regenerated with the lacing drawn.
 
-## Corsets: `kind: corset`, the 1860 closed-front block (`feature/corset`) — 25 December 2026
+## Corsets: `kind: corset`, the 1860 closed-front block (`feature/made-to-measure`) — 25 December 2026
 
 *The lacing follow-up above supersedes this section's tacks: the back is laced, not tacked, since the
 same day.*

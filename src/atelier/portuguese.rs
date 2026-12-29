@@ -5602,6 +5602,8 @@ pub(super) fn portuguese(text: &str) -> Option<&'static str> {
         "Underwear set" => "Conjunto de roupa íntima",
         "Womenswear" => "Feminino",
         "Basic bodice" => "Corpete base",
+        "Fitted skirt" => "Saia reta",
+        "A-line skirt" => "Saia evasê",
         _ => return None,
     })
 }

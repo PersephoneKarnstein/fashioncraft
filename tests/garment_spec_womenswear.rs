@@ -165,7 +165,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 2] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 4] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -182,6 +182,28 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 2] = [
             "sleeve-left-front",
             "sleeve-left-back",
         ],
+    ),
+    (
+        r#"{"kind":"fitted_skirt"}"#,
+        "the fitted skirt",
+        &[
+            "skirt-front",
+            "skirt-back",
+            "waistband-front",
+            "waistband-back",
+        ],
+        &["waistband-front", "waistband-back"],
+    ),
+    (
+        r#"{"kind":"a_line_skirt"}"#,
+        "the A-line skirt",
+        &[
+            "skirt-front",
+            "skirt-back",
+            "waistband-front",
+            "waistband-back",
+        ],
+        &["waistband-front", "waistband-back"],
     ),
 ];
 
@@ -411,12 +433,36 @@ fn every_block_drapes_on_the_mannequin() {
                 })
                 .unwrap_or(f64::NAN)
         };
-        let rests: Vec<(&str, f64)> = vec![
-            ("front waist", lowest("bodice-front") - body.waist_y),
-            ("back waist", lowest("bodice-back") - body.waist_y),
-        ];
+        let highest = |piece: &str| -> f64 {
+            garment
+                .panels
+                .iter()
+                .find(|p| p.id == piece)
+                .map(|p| {
+                    p.vertices
+                        .clone()
+                        .map(|v| state.x[v].y)
+                        .fold(f64::NEG_INFINITY, f64::max)
+                })
+                .unwrap_or(f64::NAN)
+        };
+        let skirt = garment.panels.iter().any(|p| p.id == "skirt-front");
+        // A skirt: its band's top at the waist, its hem 2 cm under the knee, as drafted.
+        let rests: Vec<(&str, f64)> = if skirt {
+            let knee = body.leg[1].y + 0.02;
+            vec![
+                ("waistband's top", highest("waistband-front") - body.waist_y),
+                ("front hem", lowest("skirt-front") - knee),
+                ("back hem", lowest("skirt-back") - knee),
+            ]
+        } else {
+            vec![
+                ("front waist", lowest("bodice-front") - body.waist_y),
+                ("back waist", lowest("bodice-back") - body.waist_y),
+            ]
+        };
         eprintln!(
-            "{what}: after {:.1} s it rests {} from the body's waist, widest seam gap {:.1} mm ({worst})",
+            "{what}: after {:.1} s it rests {} from where it was drafted, widest seam gap {:.1} mm ({worst})",
             state.time,
             rests
                 .iter()
@@ -451,7 +497,7 @@ fn every_block_drapes_on_the_mannequin() {
         for (name, d) in rests {
             assert!(
                 d.abs() < 0.04,
-                "{what}: the {name} rests {:.1} cm from the body's waist",
+                "{what}: the {name} rests {:.1} cm from where it was drafted",
                 d * 100.
             );
         }
