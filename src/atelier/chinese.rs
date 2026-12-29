@@ -5158,6 +5158,7 @@ pub(super) fn chinese(text: &str) -> Option<&'static str> {
         "Basic bodice" => "基础上身原型",
         "Fitted skirt" => "直筒裙",
         "A-line skirt" => "A字裙",
+        "Fitted trousers" => "女式西裤",
         "+ Add layer" => "+ 添加缝合层",
         "Lay the pleats and close the window" => "设置褶裥并关闭窗口",
         _ => return None,

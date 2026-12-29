@@ -1884,6 +1884,37 @@ the hem, must be congruent for the audit, so the two pieces take in the same at 
 flare the same and widen the same for the stance, and a dart's point sits on its mouth's
 perpendicular bisector though the waist slants.
 
+### The tailored trouser block
+
+`kind: fitted_trousers` (`tailored_trousers`), or `trousers: block`, builds Aldrich's classic
+tailored trouser block for women ("The Classic Tailored Trouser Block", pp. 98–99) as a
+second set of numbers on the classic trousers' draft in `lower.rs` (the men's block from the
+same author's menswear volume, re-expressed for the suit trousers): the construction is one,
+the frame a body rise over the crotch, the fork a sixteenth of the hip and half a centimetre
+past the fork line and the back's half as much again, the front a quarter of the hip and
+half a centimetre wide, the centre front slanted a centimetre, the back's seam lengths
+transferred from the front's. The women's numbers: a 2 cm dart on each front's crease, 10 cm
+long; two 2 cm darts on each back at the thirds of its waist, 12 and 10 cm long, where the
+men's has one of 2.5; the back's centre raised 2 cm (the men's 3.5); the back a centimetre
+and a half wider than the front at the hip and a centimetre at the knee and hem (the men's
+two); the knees 1.3 cm wider than the hems; the hems 0.47 of the seat round (the book's 22 cm
+bottom width on a 94 cm hip; the men's 0.45). The crease halves each panel as the men's does:
+the book's crease, a twelfth of the hip and 1.5 cm from the fork line, falls within half a
+centimetre of it. The waistband, the zipped fly, the creases and the back pocket mouths are
+the classic draft's. Bray's and Armstrong's books have no trouser draft; Aldrich's is the
+source.
+
+![The fitted trousers draped on the mannequin, from her left front
+](images/womenswear/fitted-trousers-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly): drafted
+for a 78 cm trouser waist 28 cm over the crotch and a 102 cm seat, the waistband 4 cm deep,
+102 cm from its top to the hem, 46 cm round each hem; the trousers settle in 2.5 s with the
+band's top 0.3 cm over its line and both hems 1.9 cm above the ankle, every seam within
+6.8 mm. The petite avatar and the six figures of the sweep compile, are sewn cleanly and
+start clear, and the men's suit and pleated trousers draft and drape exactly as before the
+draft's darts and waistband chains were generalised.
+
 Not built: the easy fitting block, the two-piece sleeve, the neckline and dart variations
 (Aldrich's dart rotations about the bust point, Armstrong's dart-manipulation principle), the
 front waist lowered 1 cm at the centre (the skirt's waist would have to follow), and the

@@ -165,7 +165,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 4] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 5] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -204,6 +204,19 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 4] = [
             "waistband-back",
         ],
         &["waistband-front", "waistband-back"],
+    ),
+    (
+        r#"{"kind":"fitted_trousers"}"#,
+        "the fitted trousers",
+        &[
+            "front-right",
+            "front-left",
+            "back-right",
+            "back-left",
+            "waistband-front",
+            "waistband-back",
+        ],
+        &[],
     ),
 ];
 
@@ -447,8 +460,18 @@ fn every_block_drapes_on_the_mannequin() {
                 .unwrap_or(f64::NAN)
         };
         let skirt = garment.panels.iter().any(|p| p.id == "skirt-front");
+        let trousers = garment.panels.iter().any(|p| p.id == "front-right");
         // A skirt: its band's top at the waist, its hem 2 cm under the knee, as drafted.
-        let rests: Vec<(&str, f64)> = if skirt {
+        // Trousers: their band's top a body rise over the crotch, their hems at the ankle.
+        let rests: Vec<(&str, f64)> = if trousers {
+            let band_top = body.crotch_y + 0.28 * body.scale();
+            let ankle = body.leg[2].y;
+            vec![
+                ("waistband's top", highest("waistband-front") - band_top),
+                ("right hem", lowest("front-right") - ankle),
+                ("left hem", lowest("front-left") - ankle),
+            ]
+        } else if skirt {
             let knee = body.leg[1].y + 0.02;
             vec![
                 ("waistband's top", highest("waistband-front") - body.waist_y),
@@ -495,8 +518,9 @@ fn every_block_drapes_on_the_mannequin() {
             gap * 1000.
         );
         for (name, d) in rests {
+            let limit = if trousers { 0.06 } else { 0.04 };
             assert!(
-                d.abs() < 0.04,
+                d.abs() < limit,
                 "{what}: the {name} rests {:.1} cm from where it was drafted",
                 d * 100.
             );

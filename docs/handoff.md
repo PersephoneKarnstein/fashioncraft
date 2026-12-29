@@ -91,6 +91,13 @@ mannequin sewn quietly, the picture writer).
   within 5.5 mm; both avatars and the sweep compile, sew cleanly and start clear. The band
   takes the top of the length, and each front/back pair of seams must be congruent for the
   audit (the note lists what that fixed).
+- The tailored trouser block (29 December): `kind: fitted_trousers`, or `trousers: block`:
+  Aldrich's women's trouser block as a second set of numbers on the classic trousers' draft
+  in `lower.rs` (a front dart on the crease, two back darts, a lower seat, a narrower back,
+  the hems 0.47 of the seat); the draft's darts and waistband chains were generalised for it
+  and the men's trousers drape as before. Measured on the mannequin: the band's top 0.3 cm
+  over its line, the hems 1.9 cm above the ankle, seams within 6.8 mm; both avatars and the
+  sweep compile, sew cleanly and start clear.
 - Next in the womenswear sample: the skirt block's gored and pleated adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
   contour guidelines and boning), the bias-cut dress, and the princess, empire and evening
   dresses.

@@ -393,6 +393,13 @@ const CLASSIC_DART: (f64, f64) = (0.025, 0.12);
 const CLASSIC_PLEATS: [f64; 2] = [0.03, 0.02];
 /// A turn-up's depth.
 const TURN_UP: f64 = 0.04;
+/// The women's tailored trouser block's hem as a share of the seat (Aldrich's 22 cm bottom
+/// width on a 94 cm hip: 21 and 23 cm round the front and back halves).
+const BLOCK_HEM: f64 = 0.47;
+/// The women's block's front dart on the crease: its intake and length.
+const BLOCK_FRONT_DART: (f64, f64) = (0.02, 0.10);
+/// The women's block's two back darts at the thirds of the back's waist: intake and length.
+const BLOCK_BACK_DARTS: [(f64, f64); 2] = [(0.02, 0.12), (0.02, 0.10)];
 
 /// The classic tailored trousers, re-expressed from Aldrich's classic trouser block (*Metric
 /// Pattern Cutting for Menswear*), Jungclaus's pants (*Modern Men's Tailoring*) and Poulin's
@@ -415,6 +422,15 @@ const TURN_UP: f64 = 0.04;
 ///   left front; side pocket mouths slant from the waist to the side seam, a jetted pocket
 ///   mouth crosses each back dart; the creases are drawn front and back; turn-ups
 ///   (`cuffs: turn_up`, [`TURN_UP`]) are the hems' last 4 cm cut as bands of their own.
+/// - **The women's tailored trouser block** (`trousers: block`, `kind: fitted_trousers`) is
+///   the same draft with Aldrich's women's numbers (*Metric Pattern Cutting for Women's
+///   Wear*, "The Classic Tailored Trouser Block"): a dart on each front's crease
+///   ([`BLOCK_FRONT_DART`]), two on each back at the thirds of its waist
+///   ([`BLOCK_BACK_DARTS`]), the back's centre raised 2 cm (not 3.5), the back a centimetre
+///   and a half wider than the front at the hip and a centimetre at the knee and hem (not
+///   two), the knees 1.3 cm wider than the hems, the hems [`BLOCK_HEM`] of the seat round.
+///   The crease halves the panel as the men's does (the book's crease, a twelfth of the hip
+///   and 1.5 cm from the fork line, falls within half a centimetre of it).
 fn classic_legs(
     d: &mut Draft,
     spec: &GarmentSpec,
@@ -424,6 +440,7 @@ fn classic_legs(
 ) -> Result<(), String> {
     let s = body.scale();
     let pleated = spec.trousers == Some(TrouserStyle::Pleated);
+    let womens = spec.trousers == Some(TrouserStyle::Block);
     let turn_ups = o.cuffs == Cuffs::TurnUp;
     if o.hem_band == HemBand::Waistband {
         d.notes
@@ -463,10 +480,11 @@ fn classic_legs(
     );
     let side_f = seat / 4. + 0.005 * s;
     let crease = (side_f - ef) / 2.;
-    let hf = CLASSIC_HEM * seat / 4. - 0.01 * s;
-    let hb = hf + 0.02 * s;
-    let kf = hf + 0.015 * s;
-    let kb = hb + 0.015 * s;
+    let hf = if womens { BLOCK_HEM } else { CLASSIC_HEM } * seat / 4. - 0.01 * s;
+    let hb = hf + if womens { 0.01 } else { 0.02 } * s;
+    let knee_extra = if womens { 0.013 } else { 0.015 } * s;
+    let kf = hf + knee_extra;
+    let kb = hb + knee_extra;
     // The front. The waist is the trouser waist exactly: the waistband is cut to it (Poulin's
     // belt), and on a rigid body it slides down until the body is as wide as it.
     let w4 = waist / 4.;
@@ -476,7 +494,8 @@ fn classic_legs(
         0.
     };
     let cf_top = DVec2::new(0.01 * s, top);
-    let fw = DVec2::new(cf_top.x + w4 + pleats, top);
+    let front_dart = womens.then_some((BLOCK_FRONT_DART.0 * s, BLOCK_FRONT_DART.1 * s));
+    let fw = DVec2::new(cf_top.x + w4 + pleats + front_dart.map_or(0., |d| d.0), top);
     let fh = DVec2::new(side_f, y_hip);
     let fk_out = DVec2::new(crease + kf, y_knee);
     let fk_in = DVec2::new(crease - kf, y_knee);
@@ -496,11 +515,14 @@ fn classic_legs(
         (fk_out, fk_in, fhem_out, fhem_in)
     };
     let front: Vec<Seg> = {
-        let mut o = vec![
-            seg(cf_top.x, cf_top.y, "waist"),
-            seg(fw.x, fw.y, "outseam-upper"),
-            seg(fh.x, fh.y, "outseam-mid"),
-        ];
+        let mut o = vec![seg(cf_top.x, cf_top.y, "waist")];
+        if let Some((dw, dl)) = front_dart {
+            o.push(seg(crease - dw / 2., top, "dart-a"));
+            o.push(seg(crease, top + dl, "dart-b"));
+            o.push(seg(crease + dw / 2., top, "waist-2"));
+        }
+        o.push(seg(fw.x, fw.y, "outseam-upper"));
+        o.push(seg(fh.x, fh.y, "outseam-mid"));
         if !short {
             o.push(seg(fk_out.x, fk_out.y, "outseam-lower"));
         }
@@ -520,7 +542,7 @@ fn classic_legs(
     };
     // The back: the same seam lengths, Jungclaus's transfer.
     let x_bf = 0.25 * (seat / 8. - 0.01 * s);
-    let raise = 0.035 * s;
+    let raise = if womens { 0.02 } else { 0.035 } * s;
     let cb_top = DVec2::new(x_bf + 0.02 * s, top - raise);
     let bk_out = DVec2::new(crease + kb, y_knee);
     let bk_in = DVec2::new(crease - kb, y_knee);
@@ -528,7 +550,7 @@ fn classic_legs(
     let bhem_in = DVec2::new(crease - hb, y_leg);
     // The back's hip point: the seat's width from the back fork line, at the height that
     // makes the knee-to-hip seam as long as the front's.
-    let side_b = x_bf + seat / 4. + 0.02 * s;
+    let side_b = x_bf + seat / 4. + if womens { 0.015 } else { 0.02 } * s;
     let up = |from: DVec2, x: f64, len: f64| {
         let dx = x - from.x;
         DVec2::new(x, from.y - (len * len - dx * dx).max(0.).sqrt())
@@ -536,8 +558,16 @@ fn classic_legs(
     let bh = up(bk_out, side_b, fk_out.distance(fh));
     // Its waist point: the quarter waist and the dart from the raised centre back, at the
     // height that makes the hip-to-waist seam as long as the front's.
-    let (dart_w, dart_l) = (CLASSIC_DART.0 * s, CLASSIC_DART.1 * s);
-    let bw_x = cb_top.x + w4 + dart_w;
+    let back_darts: Vec<(f64, f64)> = if womens {
+        BLOCK_BACK_DARTS
+            .iter()
+            .map(|(w, l)| (w * s, l * s))
+            .collect()
+    } else {
+        vec![(CLASSIC_DART.0 * s, CLASSIC_DART.1 * s)]
+    };
+    let (dart_w, dart_l) = back_darts[0];
+    let bw_x = cb_top.x + w4 + back_darts.iter().map(|d| d.0).sum::<f64>();
     let bw = up(bh, bw_x, fh.distance(fw));
     // The back fork tip: half as far again past the front's, at the height that makes the
     // inseam as long as the front's.
@@ -546,12 +576,19 @@ fn classic_legs(
         let len = fk_in.distance(f_tip);
         DVec2::new(-eb, bk_in.y - (len * len - dx * dx).max(0.).sqrt())
     };
-    // The dart, midway along the waist, square to it.
+    // The darts along the waist, square to it: one midway, or two at the thirds.
     let along = (bw - cb_top).normalize();
     let down = DVec2::new(-along.y, along.x);
-    let mid = cb_top.lerp(bw, 0.5);
-    let (da, db) = (mid - along * dart_w / 2., mid + along * dart_w / 2.);
-    let apex = mid + down * dart_l;
+    let n_darts = back_darts.len();
+    let dart_points: Vec<(DVec2, DVec2, DVec2)> = back_darts
+        .iter()
+        .enumerate()
+        .map(|(k, (w, l))| {
+            let m = cb_top.lerp(bw, (k + 1) as f64 / (n_darts + 1) as f64);
+            (m - along * w / 2., m + down * l, m + along * w / 2.)
+        })
+        .collect();
+    let mid = cb_top.lerp(bw, 1. / (n_darts + 1) as f64);
     let y_mid = 0.5 * (cb_top.y + y_cr);
     let (bk_out, bk_in, bhem_out, bhem_in) = if short {
         (
@@ -564,14 +601,19 @@ fn classic_legs(
         (bk_out, bk_in, bhem_out, bhem_in)
     };
     let back: Vec<Seg> = {
-        let mut o = vec![
-            seg(cb_top.x, cb_top.y, "waist"),
-            seg(da.x, da.y, "dart-a"),
-            seg(apex.x, apex.y, "dart-b"),
-            seg(db.x, db.y, "waist-2"),
-            seg(bw.x, bw.y, "outseam-upper"),
-            seg(bh.x, bh.y, "outseam-mid"),
-        ];
+        let mut o = vec![seg(cb_top.x, cb_top.y, "waist")];
+        for (k, (da, apex, db)) in dart_points.iter().enumerate() {
+            let tag = if k == 0 {
+                String::new()
+            } else {
+                format!("{}-", k + 1)
+            };
+            o.push(seg(da.x, da.y, &format!("dart-{tag}a")));
+            o.push(seg(apex.x, apex.y, &format!("dart-{tag}b")));
+            o.push(seg(db.x, db.y, &format!("waist-{}", k + 2)));
+        }
+        o.push(seg(bw.x, bw.y, "outseam-upper"));
+        o.push(seg(bh.x, bh.y, "outseam-mid"));
         if !short {
             o.push(seg(bk_out.x, bk_out.y, "outseam-lower"));
         }
@@ -638,21 +680,41 @@ fn classic_legs(
             sew_pair(d, &format!("{edge}-{part}"), &rt, &lt, edge, edge);
         }
     }
-    // The back darts.
-    d.sews.push(Sew {
-        id: "dart-back-right".into(),
-        a: vec![r("back-right", "dart-a")],
-        b: vec![r("back-right", "dart-b")],
-        reverse_b: true,
-        ease: false,
-    });
-    d.sews.push(Sew {
-        id: "dart-back-left".into(),
-        a: vec![r("back-left", "dart-b")],
-        b: vec![r("back-left", "dart-a")],
-        reverse_b: true,
-        ease: false,
-    });
+    // The darts: the back's, and the fronts' on the women's block.
+    let mut darted: Vec<(&str, usize)> = vec![("back", n_darts)];
+    if front_dart.is_some() {
+        darted.push(("front", 1));
+    }
+    for (part, n) in darted {
+        for k in 0..n {
+            let tag = if k == 0 {
+                String::new()
+            } else {
+                format!("{}-", k + 1)
+            };
+            let (a, b) = (format!("dart-{tag}a"), format!("dart-{tag}b"));
+            let id = if k == 0 {
+                format!("dart-{part}")
+            } else {
+                format!("dart-{}-{part}", k + 1)
+            };
+            let (rt, lt) = (format!("{part}-right"), format!("{part}-left"));
+            d.sews.push(Sew {
+                id: format!("{id}-right"),
+                a: vec![r(&rt, &a)],
+                b: vec![r(&rt, &b)],
+                reverse_b: true,
+                ease: false,
+            });
+            d.sews.push(Sew {
+                id: format!("{id}-left"),
+                a: vec![r(&lt, &b)],
+                b: vec![r(&lt, &a)],
+                reverse_b: true,
+                ease: false,
+            });
+        }
+    }
     // The fly: the fronts' centre seam zipped.
     d.zippers.push(r("front-right", "centre"));
     d.zippers.push(r("front-left", "centre"));
@@ -661,16 +723,27 @@ fn classic_legs(
     // the fronts' pleats are eased onto the front half, cut to the trouser waist.
     for (part, front) in [("front", true), ("back", false)] {
         let id = format!("waistband-{part}");
-        let host = if front {
-            vec![r("front-left", "waist"), r("front-right", "waist")]
+        // The panels' waist segments between their darts, left to right.
+        let n_waists = if front {
+            1 + usize::from(front_dart.is_some())
         } else {
-            vec![
-                r("back-left", "waist-2"),
-                r("back-left", "waist"),
-                r("back-right", "waist"),
-                r("back-right", "waist-2"),
-            ]
+            n_darts + 1
         };
+        let names: Vec<String> = (0..n_waists)
+            .map(|k| {
+                if k == 0 {
+                    "waist".to_owned()
+                } else {
+                    format!("waist-{}", k + 1)
+                }
+            })
+            .collect();
+        let host: Vec<(String, String)> = names
+            .iter()
+            .rev()
+            .map(|e| r(&format!("{part}-left"), e))
+            .chain(names.iter().map(|e| r(&format!("{part}-right"), e)))
+            .collect();
         let eased = front && pleated;
         let half = if eased {
             outerwear::chain_length(d, &host) - 2. * pleats
@@ -780,7 +853,13 @@ fn classic_legs(
         let m = |p: DVec2| DVec2::new(sign * p.x, p.y);
         let f = format!("front-{side}");
         let b = format!("back-{side}");
-        let crease_top = if pleated { top } else { y_hip };
+        let crease_top = if pleated {
+            top
+        } else if let Some((_, dl)) = front_dart {
+            top + dl
+        } else {
+            y_hip
+        };
         d.lines.push((
             f.clone(),
             line(
@@ -863,7 +942,13 @@ fn classic_legs(
         "{} trousers in four leg panels from a {:.0} cm trouser waist ({:.0} cm over the \
          crotch) and a {:.0} cm seat: the waistband {:.0} cm deep, {:.0} cm from its top to the \
          hem, {:.0} cm round each hem, back darts {:.1} cm, a zipped fly{}{}",
-        if pleated { "pleated" } else { "classic" },
+        if pleated {
+            "pleated"
+        } else if womens {
+            "women's tailored block"
+        } else {
+            "classic"
+        },
         waist * 100.,
         (origin_y - body.crotch_y) * 100.,
         seat * 100.,
@@ -873,6 +958,8 @@ fn classic_legs(
         dart_w * 100.,
         if pleated {
             ", two pleats in each front eased into the band"
+        } else if womens {
+            ", a dart on each front's crease and two in each back"
         } else {
             ""
         },
