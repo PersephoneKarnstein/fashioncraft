@@ -126,7 +126,7 @@ impl Problem<'_> {
                     gap[k] = gap[k] + S::c(w) * q[k];
                 }
             }
-            e = e + S::c(0.5 * s.stiffness) * crate::math::dot(gap, gap);
+            e = e + crate::garment::seam::stitch_energy(gap, s.stiffness, s.cap_gap);
         }
         for &i in contact_ids {
             let c = &self.contacts.contacts[i];

@@ -1,5 +1,54 @@
 # Repository handoff
 
+## Stitching: a capped stitch energy (`#107`) and welded seams (`#108`) (`feature/seam-huber-weld` from `92852a2`) — 29 December 2026
+
+Solver change, no file-format change; `docs/stitch-energy.md` has the account. From the
+made-to-measure blocks on `feature/corset`: a seam that starts tens of centimetres open pulled
+with kilonewtons and snapped the shell shut (issue #107), and a shut seam stays a stiff spring
+for the whole simulation (issue #108).
+
+- **Capped stitch energy (`#107`, first commit), opt-in.** `seam::stitch_energy` /
+  `seam::capped_pull`: a stitch sample's pull is `k w r` up to the cap gap `g₀`
+  (`CompiledSeam::cap_gap_m`), rises smoothly to `1.5 k w g₀` by `2 g₀` and stays there: the
+  energy is C², convex, its Hessian `φ′ ĝ ĝᵀ + φ / r (I − ĝ ĝᵀ)` semi-definite, and under the
+  cap exactly the quadratic it was. One expression in the VBD local step (`src/vbd.rs`), the
+  seam blocks, `CompiledSeam::energy` / `elements` (the Newton reference, the energy audit) and
+  the GPU kernel (`src/vbd.wgsl` kind 2, `b.y` the cap gap; validated by naga in
+  `tests/vbd_shader.rs`, **not run on a GPU** in this session). **Every seam compiles
+  unbounded** (infinite cap: every existing garment drafts, starts and drapes bit for bit as
+  before); `CompiledGarment::with_seam_cap(g₀)` caps a garment (tacks stay unbounded) and
+  `VbdSolver::set_garment` takes it mid-run, so a dressing caps its start and lifts the cap
+  once shut, in place of the corset branch's stiffness ramp and per-seam 6 N cap;
+  `seam::SEAM_CAP_GAP_M` = 3 cm is the measured value. Issue #107 asked for a Huber energy
+  (quadratic, then linear): its Hessian's jump at `g₀` left the Newton reference converging
+  linearly on a multi-layer seam, so the band from `g₀` to `2 g₀` smooths it and the energy is
+  exactly linear past `2 g₀`.
+- **Why opt-in (observed, CPU, 29 December).** With the cap the default at 1 cm (750 N per
+  metre of seam) the CPU suites lost three drapes: a leather bomber's shoulder seam stayed
+  14.3 mm open (the bounded pull not enough against the body's friction), a muscular man's
+  polo cuffs strained 12.9 % (7.3 % before), the trench's notch settled at 9.2 mm (limit 10);
+  at 3 cm the bomber and polo were as before and the trench's notch still differed (6.5 mm,
+  Woman · medium). Other failures were tests stating the quadratic law at large gaps or pinning
+  a bit-for-bit trajectory (`tests/garment.rs`, `tests/sewing_chains.rs`,
+  `tests/dense_contact.rs`, `tests/cloth_safety.rs` CS15, the solver lab) and a seam-fold
+  torture sweep crushing a face under the gentler pull. A cap low enough to bound a start is
+  high enough to change how some seams settle: a judgement per garment, by eye, as with the
+  scye. With the law unbounded by default every one of those tests passes unchanged.
+- **Reference solver.** Its Armijo test now allows `16 ε |E|` of roundoff: near a minimum the
+  promised decrease is under the objective's floating resolution and the test passed or failed
+  on noise, leaving the iterate crawling at 2 × 10⁻¹⁰ N on a capped fanned three-panel fixture
+  (the stiff quadratic seams had passed the full step by luck). The PCG, the Hessians and the
+  convergence criterion are unchanged.
+- **Measured** (CPU, `tests/stitch_cap.rs`, two-panel demo 40 cm apart, no gravity, 120 Hz):
+  at 1 cm the bounded pull is 45 N on 48 g, peak 25.8 m/s against 51.6 unbounded, shut under
+  5 mm at 0.175 s against 0.133 s; the bounded pull is 135 N, peak 46.8 m/s against 51.6, shut under 5 mm at 0.133 s like the unbounded seam, 0.3 mm at 1.5 s at 3 cm. A bounded pull is not a gentle start by
+  itself (the corset branch's quiet sewing and raised-arm dressing still do that); it bounds
+  the worst of it inside the objective, on every solver.
+- **Welded seams (`#108`).** Not in this commit: the second commit of the branch.
+- **Gating (observed, CPU, first commit):** `cargo build --locked -j 2` ok; full CPU suite 225
+  binaries, 1,746 passed, 0 failed, 6 ignored; the desktop binary's tests 495 passed, 0 failed,
+  2 ignored; clippy clean on both feature sets; rustfmt clean.
+
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 
 No physics, solver or file-format change.

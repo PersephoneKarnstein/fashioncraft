@@ -1131,6 +1131,13 @@ impl Prepared {
                     t.a[i] = *w as f32;
                 }
                 t.b[0] = (s.weight_m * seam.stiffness) as f32;
+                // The cap gap of the Huber stitch energy; 0 (a tack's infinite cap, a grab)
+                // keeps the quadratic throughout.
+                t.b[1] = if seam.cap_gap_m.is_finite() {
+                    seam.cap_gap_m as f32
+                } else {
+                    0.
+                };
                 terms.push(t);
             }
         }

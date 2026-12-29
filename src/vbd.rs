@@ -390,6 +390,9 @@ pub struct VbdMetrics {
 struct Stitch {
     terms: Vec<(usize, f64)>,
     stiffness: f64,
+    /// The gap past which the pull stops growing (infinite unless the garment is capped,
+    /// `CompiledGarment::with_seam_cap`).
+    cap_gap: f64,
 }
 #[derive(Clone)]
 pub struct VbdSolver {
@@ -540,6 +543,7 @@ impl VbdSolver {
         for seam in sb {
             for sample in &seam.samples {
                 self.stitches[idx].stiffness = seam.stiffness * sample.weight_m;
+                self.stitches[idx].cap_gap = seam.cap_gap_m;
                 idx += 1;
             }
         }
@@ -580,6 +584,7 @@ impl VbdSolver {
                 stitches.push(Stitch {
                     terms: sample.point.terms.clone(),
                     stiffness: seam.stiffness * sample.weight_m,
+                    cap_gap: seam.cap_gap_m,
                 });
             }
         }
@@ -896,7 +901,7 @@ impl VbdSolver {
                     d[k] = d[k] + S::c(*w) * q[k];
                 }
             }
-            value = value + S::c(0.5 * s.stiffness) * crate::math::dot(d, d);
+            value = value + crate::garment::seam::stitch_energy(d, s.stiffness, s.cap_gap);
         }
         for i in &contact.incident[v] {
             let c = &contact.contacts[*i];
@@ -1516,15 +1521,34 @@ mod tests {
             if !solver_sewn.vertex_stitches[v].is_empty() {
                 let c0 = dh.col(0)[0];
                 assert!(c0 > 0.0, "sewn vertex {v}: diagonal Hessian must be > 0");
+                // Under the cap gap every stitch is the quadratic: an isotropic block. Past it
+                // the block is semi-definite and symmetric, softer along the gap.
+                let under_cap = solver_sewn.vertex_stitches[v].iter().all(|i| {
+                    let s = &solver_sewn.stitches[*i];
+                    let gap: DVec3 = s.terms.iter().map(|(j, w)| x[*j] * *w).sum();
+                    gap.length() <= s.cap_gap
+                });
                 let iso_tol = 1e-12 * c0.max(1.0);
                 for r in 0..3 {
                     for c in 0..3 {
-                        let expected = if r == c { c0 } else { 0.0 };
                         assert!(
-                            (dh.col(c)[r] - expected).abs() <= iso_tol,
-                            "sewn vertex {v}: non-isotropic seam Hessian block {dh:?}"
+                            (dh.col(c)[r] - dh.col(r)[c]).abs() <= iso_tol,
+                            "sewn vertex {v}: asymmetric seam Hessian block {dh:?}"
                         );
+                        if under_cap {
+                            let expected = if r == c { c0 } else { 0.0 };
+                            assert!(
+                                (dh.col(c)[r] - expected).abs() <= iso_tol,
+                                "sewn vertex {v}: non-isotropic seam Hessian block {dh:?}"
+                            );
+                        }
                     }
+                }
+                for dir in [DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(0.3, -0.5, 0.8)] {
+                    assert!(
+                        dir.dot(dh * dir) >= -iso_tol,
+                        "sewn vertex {v}: indefinite seam Hessian block {dh:?}"
+                    );
                 }
                 if v < compiled_sewn.panels[0].vertices.end
                     && compiled_sewn.mesh.uv[v].y.abs() < 1e-9
