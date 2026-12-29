@@ -2556,12 +2556,14 @@ pub fn compile(
                 spec.leg_cut.unwrap_or_default(),
                 vertices,
             )?;
+        } else if bodice == Bodice::Block {
+            womenswear::bodice(&mut d, spec, body, &block, hem_y, vertices)?;
         } else {
             bodice_pieces(&mut d, spec, body, &block, bodice, ruching, hem_y)?;
         }
         if polo {
             polo::finish_polo(&mut d, spec, body, &block, sleeve_width, vertices, knit)?;
-        } else if sleeves {
+        } else if sleeves && bodice != Bodice::Block {
             add_sleeves(
                 &mut d,
                 spec,
@@ -3189,9 +3191,6 @@ fn bodice_pieces(
     ruching: f64,
     hem_y: Option<f64>,
 ) -> Result<(), String> {
-    if bodice == Bodice::Block {
-        return womenswear::bodice(d, spec, body, b, hem_y);
-    }
     let origin = |z: f64| DVec3::new(0., body.shoulder_y, z);
     let (front_z, back_z) = bodice_z(body, spec);
     let ruched = matches!(bodice, Bodice::Ruched | Bodice::Crossed) && ruching > 1.;

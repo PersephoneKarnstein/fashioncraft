@@ -46,6 +46,10 @@ research entry in [research.md](research.md).
 - The test's `arms_down` poses the made men by rotating the rig's upper arms from the A-pose;
   the rig's bone angle of a "15°" man is 32° (the humerus slants inside the deltoid), which
   is what `Dressing::arms_raised` measures and raises from.
+- Sleeves last (28 December, late): a seam with one side on a lively piece and the other
+  on the shell (a sleeve's head into its armhole) starts its rise halfway through the
+  sewing (`SLEEVES_FROM`), so the shell is shut before the sleeves pull on it; found on the
+  women's bodice block with sleeves (`docs/garment-spec.md`).
 - Left, as issues: a per-sample force cap (a Huber stitch energy) in the solver and its WGSL
   kernels (#107), welded seams (#108), a body shrunk and grown back for a start near it
   (Vellum's "Inflate Collisions", #109); the scye for the side body is #106. The dressing in
@@ -54,8 +58,9 @@ research entry in [research.md](research.md).
 ## Womenswear: the basic bodice (`feature/corset`) — 28 December 2026
 
 `kind: bodice` (`bodice_block`), or `bodice: block` on a top, is the close-fitting bodice
-block of the women's books, in `src/garment_spec/womenswear.rs` (a new module; `Bodice::Block`
-routes `bodice_pieces` to it). Aldrich's frame and armhole, Bray's trued darts, Armstrong's
+block of the women's books, in `src/garment_spec/womenswear.rs` (a new module; `compile`
+routes `Bodice::Block` to it), with Aldrich's one-piece sleeve on it (`straps: long_sleeves`
+or `short_sleeves`; `womenswear::sleeves`, drafted over the block's own armholes). Aldrich's frame and armhole, Bray's trued darts, Armstrong's
 dart point short of the bust, every length measured on the avatar, including the nape to the
 waist and the front to the waist along the surface (`surface_length`). On the Home card's
 new Womenswear group with Spanish, Chinese and Portuguese labels. Provenance, measurements
@@ -70,9 +75,14 @@ mannequin sewn quietly, the picture writer).
   in the note: the block's dart at the neck point crumples the neckline when draped (turned
   to the underarm, as the toile is), and the nape to the waist must carry the engine's 6 cm
   hang (the back's measured length alone rode 7 cm up).
-- Next in the womenswear sample, on this block: Aldrich's one-piece sleeve (the armhole's
-  length is the block's output and the sleeve's input), then the fitted skirt block and its
-  adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
+- The sleeve, measured on the mannequin: a 14 cm head on a 42 cm armhole, 34 cm wide; the
+  sleeved block settles in 4 s with its waist within 2.3 cm of the body's and every seam
+  within 3.4 mm. Its first drape left both shoulder seams 4 to 6 cm open at the neck: the
+  sleeves pinned the shoulder tips while the neck ends were still far apart, and those
+  hooked on the neck. The quiet sewing now starts a sleeve's seams into the shell halfway
+  through the sewing (`sewing::SLEEVES_FROM`), the tailor's order; the shirt, the overcoat,
+  the set-in suit and the double-breasted suit drape as before within a few millimetres.
+- Next in the womenswear sample, on this block: the fitted skirt block and its adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
   contour guidelines and boning), the bias-cut dress, and the princess, empire and evening
   dresses.
 
@@ -91,14 +101,13 @@ the coat's deeper scye, its fly front, flap pockets and vent are not drawn.
   metre open, cloth at 7 to 20 m/s), with every cap on their open seams tried and with set-in
   sleeves too; the lapped front is left loose by the capped seams while the body moves and
   tangles.
-- Measured on the slim man (`tests/garment_spec_menswear.rs`, CPU, 4.5 s): the overcoat
-  rests its back hem +8.5 cm and its fronts +9.7 and +8.9 from the draft, seams 5.9 mm,
-  tacks 8.3 mm. The coat rests high because its shell starts clear of the hands beside the
+- Measured on the slim man (`tests/garment_spec_menswear.rs`, CPU, 4.5 s, the sleeves set
+  in last): the overcoat rests its back hem +7.8 cm and its fronts +9.5 and +8.7 from the
+  draft, seams 5.1 mm, tacks 8.2 mm. The coat rests high because its shell starts clear of the hands beside the
   thighs (shoulder seams 54 cm open against the suit's 41) and closing them draws the coat up
-  the body; its test limit is 10 cm, with that reason. The double-breasted suit rests +3.9,
-  +4.6 and +4.2 cm with tacks 1.4 mm, but **its right sleeve rests 9 cm from its armhole at
-  the back and 8 cm open along its own underarm seam, and the right side seam 2 cm under
-  it**: the sleeve's tube snaps shut round
+  the body; its test limit is 10 cm, with that reason. The double-breasted suit rests +3.1,
+  +4.5 and +4.1 cm with tacks 1.5 mm, but **its right sleeve rests 8 cm from its armhole at
+  the back and open along its own underarm seam**: the sleeve's tube snaps shut round
   the arm in the first steps (its own seam holds at full stiffness while the sleeve keeps its
   speed) and twists; the single-breasted
   suit's sleeve, started a centimetre away, closes. Ten starts were tried

@@ -102,6 +102,12 @@ ramp):
   rest, a set-in sleeve was still open when the shell closed under the arm and its edges were
   trapped there (10 cm open); shut at once and free to move, it slides out (the single-breasted
   suit's underarm closes to 6.5 mm). The cost is the tube's own snap, below.
+- a seam setting a lively piece into the rest (a sleeve's head into the shell's armhole)
+  starts its rise halfway through the sewing, so the shell is shut before the sleeves pull
+  on it, as a tailor sets the sleeves in last: sewn with the shell's seams, the sleeves of
+  the women's bodice block pinned its shoulder tips to the arms within a tenth of a second
+  while the neck ends of its shoulder seams were still 15 cm apart, and those hooked on the
+  neck and rested 4 to 6 cm open; set in last, every seam shuts within 3.4 mm.
 - at 0.3 s the garment is let go with its seams at full stiffness.
 
 The stiffness curve sets when the seams close: a stitch sample pulls `k w` per metre of gap
@@ -145,11 +151,16 @@ under the pull cap:
 | waistcoat (3.5 s, buttoned at 2 s) | back hem −0.5 cm, points +1.3 and +1.4 | 13.2 mm | 20.5 mm |
 | suit trousers (2.7 s) | waistband −1.7 cm, hems −1.1 and −1.4 | 3.3 mm | |
 | pleated trousers with turn-ups (3.0 s) | waistband −2.0 cm, hems −2.0 and −2.0 | 3.6 mm | |
-| classic shirt (4.5 s) | back hem +0.6 cm, fronts +3.6 and +3.9 | 2.5 mm | 1.8 mm |
+| classic shirt (4.2 s) | back hem +0.5 cm, fronts +3.0 and +2.7 | 2.7 mm | 3.9 mm |
 | suit jacket (4.3 s, dressed) | back hem +2.5 cm, fronts +3.9 and +6.1 | 2.8 mm | 5.6 mm |
-| suit jacket with set-in sleeves (4.5 s) | back hem +2.2 cm, fronts +5.9 and +2.9 | 6.9 mm | 4.1 mm |
-| double-breasted suit (4.5 s) | back hem +3.9 cm, fronts +4.6 and +4.2 | 88 mm at the right sleeve's back seam, 77 along its underarm, 22 at the right side seam under it (below); every other seam shut | 1.4 mm |
-| overcoat (4.5 s) | back hem +8.5 cm, fronts +9.7 and +8.9 | 5.9 mm | 8.3 mm |
+| suit jacket with set-in sleeves (4.5 s) | back hem +2.8 cm, fronts +6.0 and +5.7 | 7.2 mm | 5.3 mm |
+| double-breasted suit (4.5 s) | back hem +3.1 cm, fronts +4.5 and +4.1 | 83 mm at the right sleeve's back seam (below); every other seam within 2.8 mm | 1.5 mm |
+| overcoat (4.5 s) | back hem +7.8 cm, fronts +9.5 and +8.7 | 5.1 mm | 8.2 mm |
+| women's bodice block with sleeves (4.0 s, the mannequin) | waist +2.3 cm front, +0.5 back | 3.4 mm | |
+
+The sleeved blocks are measured with the sleeves set in last (the rule above); before it the
+shirt rested within a centimetre of these numbers with its seams at 2.5 mm, the set-in suit
+at 6.9 mm and the overcoat 8.5 cm up with 5.9 mm.
 
 Every block passes its drape test as before. The shirt's front now hangs flat with its placket
 on the centre line and its buttons within 2 mm (it bundled across the chest before,

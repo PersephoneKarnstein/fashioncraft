@@ -18,11 +18,23 @@
 //! shoulder joints sit inside the deltoids, where the sleeve seams run), the scye depth from
 //! the book's size rule checked against the armpit, and the bust dart from the bust's
 //! projection over the ribcage.
+//!
+//! **The one-piece sleeve** (`straps: long_sleeves` or `short_sleeves` on the block): Aldrich's
+//! one-piece sleeve block, drafted over the bodice's armhole: the head's height a third of
+//! the armhole less 5 mm; the back balance point halfway up it on the back armhole, the
+//! front's a quarter of the way up on the front's; the head's chords from the balance points
+//! to the crown a centimetre longer than the armhole above them, and down to the underarm
+//! corners 3 mm shorter than the armhole below them; the head drawn 1 cm out of the back's
+//! upper chord and 2 cm out of the front's, and 0.75 and 1 cm into the lower ones; the
+//! underarm seams straight to the wrist, the wrist a centimetre lower at the back and higher
+//! at the front, narrowed 4 cm. Set in with the ease the chords carry; placed and sewn as the
+//! engine's set-in sleeves are, the fuller half at the back.
 use super::{
-    Block, Body, Draft, GarmentSpec, Neckline, Piece, Seg, Sew, Straps, UNDERARM_ABOVE_WAIST,
-    bodice_z, curved, seg, symmetric,
+    Block, Body, Draft, GarmentSpec, Neckline, Piece, SLEEVE_CLOTH_STEP, Seg, Sew, Straps,
+    UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z, curved, outerwear, seg, symmetric,
 };
-use glam::DVec2;
+use crate::garment::presets;
+use glam::{DVec2, DVec3};
 
 /// Ease round the bust, metres (Aldrich's close fitting block: 5 cm on the half block).
 const BUST_EASE: f64 = 0.10;
@@ -169,9 +181,13 @@ pub(super) fn bodice(
     body: &Body,
     b: &Block,
     hem_y: Option<f64>,
+    vertices: Option<&[DVec3]>,
 ) -> Result<(), String> {
-    if spec.straps != Straps::Sleeveless {
-        return Err("The bodice block is drafted sleeveless (straps: sleeveless)".into());
+    if !matches!(
+        spec.straps,
+        Straps::Sleeveless | Straps::LongSleeves | Straps::ShortSleeves
+    ) {
+        return Err("The bodice block is sleeveless or sleeved (straps: sleeveless, short_sleeves or long_sleeves)".into());
     }
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The bodice block keeps its own neckline: leave neckline out".into());
@@ -255,6 +271,7 @@ pub(super) fn bodice(
             "armhole-right",
         ),
     ];
+    let back_scye = (back[back.len() - 1].clone(), DVec2::new(w_back, y_s));
     // The back's side seam is bent where the front's bust dart leaves it, so the two are
     // exactly as long.
     back.push(Seg {
@@ -317,6 +334,7 @@ pub(super) fn bodice(
         ARMHOLE_CLEARANCE[1],
         "armhole-right",
     );
+    let front_scye = (front_armhole.clone(), side_top);
     let front_armhole = Seg {
         at: turned(front_armhole.at),
         name: front_armhole.name,
@@ -477,7 +495,11 @@ pub(super) fn bodice(
         );
     }
     d.built.push("round neckline".into());
-    d.built.push("sleeveless".into());
+    if spec.straps == Straps::Sleeveless {
+        d.built.push("sleeveless".into());
+    } else {
+        sleeves(d, spec, body, vertices, &front_scye, &back_scye, y_s)?;
+    }
     d.built.push(format!(
         "close-fitting bodice block: a bust dart {:.0} mm wide, turned to the underarm, a \
          back shoulder dart, waist darts {:.0} and {:.0} mm",
@@ -553,4 +575,273 @@ fn lower_from(
             right.push(seg(hip_half.max(waist.x), hem, "hem-right"));
         }
     }
+}
+
+/// The head's chords are drawn this far out of (positive) or into their line, metres, back
+/// lower, back upper, front upper, front lower (Aldrich's 0.75 in, 1 out, 2 out, 1 in).
+const HEAD_BOWS: [f64; 4] = [-0.0075, 0.01, 0.02, -0.01];
+/// The wrist is narrowed this much in all, metres, half at each underarm seam.
+const WRIST_NARROWING: f64 = 0.04;
+
+/// A point `t` along a cubic segment from `a` (with its bend) to `b`.
+fn cubic(a: &Seg, b: DVec2, t: f64) -> DVec2 {
+    match a.bend {
+        Some([c1, c2]) => {
+            let u = 1. - t;
+            u * u * u * a.at + 3. * u * u * t * c1 + 3. * u * t * t * c2 + t * t * t * b
+        }
+        None => a.at.lerp(b, t),
+    }
+}
+
+/// The length of the armhole `arm` (ending at `end`) from its start down to the height `y`
+/// (metres, in the piece's frame), and from there to its end.
+fn armhole_lengths(arm: &Seg, end: DVec2, y: f64) -> (f64, f64) {
+    let n = 200;
+    let pts: Vec<DVec2> = (0..=n)
+        .map(|i| cubic(arm, end, f64::from(i) / n as f64))
+        .collect();
+    let (mut above, mut below, mut reached) = (0., 0., false);
+    for w in pts.windows(2) {
+        let d = w[0].distance(w[1]);
+        if !reached && w[1].y >= y {
+            reached = true;
+        }
+        if reached {
+            below += d;
+        } else {
+            above += d;
+        }
+    }
+    (above, below)
+}
+
+/// A straight chord from `from` to `to` bowed `bow` out of its line (outward is up, away
+/// from the sleeve), as a cubic whose middle sits that far off the chord.
+fn bowed(from: DVec2, to: DVec2, bow: f64, name: &str) -> Seg {
+    let d = to - from;
+    let out = DVec2::new(d.y, -d.x).normalize_or_zero() * if d.x < 0. { -1. } else { 1. };
+    let shift = out * (bow / 0.75);
+    curved(
+        from,
+        name,
+        from + d / 3. + shift,
+        from + d * 2. / 3. + shift,
+    )
+}
+
+/// The outline run the other way round, each edge keeping its name.
+fn reversed(outline: &[Seg], width: f64) -> Vec<Seg> {
+    let n = outline.len();
+    let m = |p: DVec2| DVec2::new(width - p.x, p.y);
+    (0..n)
+        .map(|i| {
+            // Edge i runs from outline[i] to outline[i + 1]; mirrored it runs the other way.
+            let next = outline[(i + 1) % n].at;
+            Seg {
+                at: m(next),
+                name: outline[i].name.clone(),
+                bend: outline[i].bend.map(|[c1, c2]| [m(c2), m(c1)]),
+            }
+        })
+        .rev()
+        .collect()
+}
+
+/// Aldrich's one-piece sleeve on the block's armholes (`front` and `back`: each armhole's
+/// segment with its end at the underarm, in its piece's frame, the scye line at `y_s`),
+/// both sleeves placed round the arms and sewn in, the fuller half of the head at the back.
+#[allow(clippy::too_many_arguments)]
+fn sleeves(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    vertices: Option<&[DVec3]>,
+    front: &(Seg, DVec2),
+    back: &(Seg, DVec2),
+    y_s: f64,
+) -> Result<(), String> {
+    let long = spec.straps == Straps::LongSleeves;
+    let (front_len, back_len) = (
+        armhole_lengths(&front.0, front.1, y_s).0 + armhole_lengths(&front.0, front.1, y_s).1,
+        armhole_lengths(&back.0, back.1, y_s).0 + armhole_lengths(&back.0, back.1, y_s).1,
+    );
+    let armscye = front_len + back_len;
+    let h = (armscye / 3. - 0.005).max(0.08);
+    // The balance points: the back's halfway up the head on the back armhole, the front's a
+    // quarter of the way up on the front's.
+    let (back_upper, back_lower) = armhole_lengths(&back.0, back.1, y_s - h / 2.);
+    let (front_upper, front_lower) = armhole_lengths(&front.0, front.1, y_s - h / 4.);
+    let reach = |chord: f64, rise: f64| (chord * chord - rise * rise).max(0.).sqrt();
+    let x5 = reach(front_upper + 0.01, 0.75 * h);
+    let x9 = reach(back_upper + 0.01, 0.5 * h);
+    let x11 = x5 + reach(front_lower - 0.003, 0.25 * h);
+    let x12 = x9 + reach(back_lower - 0.003, 0.5 * h);
+    let width = x11 + x12;
+    if !(0.15..=0.8).contains(&width) {
+        return Err(format!(
+            "The sleeve head came out {:.0} cm wide on this armhole",
+            width * 100.
+        ));
+    }
+    // In the sleeve's frame: x across from the back corner, y down from the crown.
+    let crown = DVec2::new(x12, 0.);
+    let p9 = DVec2::new(x12 - x9, h / 2.);
+    let p5 = DVec2::new(x12 + x5, 0.75 * h);
+    let p12 = DVec2::new(0., h);
+    let p11 = DVec2::new(width, h);
+    let cap_rise = if long { body.sleeve_cap_rise() } else { 0. };
+    let length = if long {
+        (body.arm_length(0).min(body.arm_length(1)) + cap_rise - WRIST_GAP).max(h + 0.05)
+    } else {
+        (0.2 * body.scale()).max(h + 0.05)
+    };
+    let narrowing = if long { WRIST_NARROWING } else { 0. };
+    let hem_width = (width - narrowing).max(if long { body.wrist_hem() } else { 0. });
+    let inset = (width - hem_width) / 2.;
+    let wrist_back = DVec2::new(inset, length);
+    let wrist_front = DVec2::new(width - inset, length);
+    let wrist_mid = DVec2::new(width / 2., length);
+    let outline = vec![
+        bowed(p12, p9, HEAD_BOWS[0], "cap-back-2"),
+        bowed(p9, crown, HEAD_BOWS[1], "cap-back"),
+        bowed(crown, p5, HEAD_BOWS[2], "cap-front"),
+        bowed(p5, p11, HEAD_BOWS[3], "cap-front-2"),
+        Seg {
+            at: p11,
+            name: "underarm-front".into(),
+            bend: None,
+        },
+        // The wrist: a centimetre higher at the front, lower at the back.
+        curved(
+            wrist_front,
+            "hem-front",
+            wrist_front.lerp(wrist_mid, 0.5) - DVec2::new(0., 0.01 / 0.75),
+            wrist_mid,
+        ),
+        curved(
+            wrist_mid,
+            "hem-back",
+            wrist_mid.lerp(wrist_back, 0.5) + DVec2::new(0., 0.01 / 0.75),
+            wrist_back,
+        ),
+        Seg {
+            at: wrist_back,
+            name: "underarm-back".into(),
+            bend: None,
+        },
+    ];
+    let taper = long.then_some((hem_width, body.wrist_girth / std::f64::consts::TAU + 0.022));
+    let cloth: Vec<DVec3> = d
+        .pieces
+        .iter()
+        .filter(|p| p.id.starts_with("bodice-"))
+        .flat_map(|p| outerwear::world_points(d, &p.id, SLEEVE_CLOTH_STEP))
+        .collect();
+    let axis = |k: usize| {
+        if long {
+            [body.arms[k][0], body.wrists[k]]
+        } else {
+            body.arms[k]
+        }
+    };
+    let r = |p: &str, e: &str| (p.to_owned(), e.to_owned());
+    for (k, side) in ["right", "left"].into_iter().enumerate() {
+        let id = format!("sleeve-{side}");
+        // Placed round the arm; if the fuller half would face forward, the outline is run
+        // the other way round and placed again.
+        let mut placed = None;
+        let mut mirrored = false;
+        for try_mirrored in [false, true] {
+            let candidate = if try_mirrored {
+                reversed(&outline, width)
+            } else {
+                outline.clone()
+            };
+            let points: Vec<DVec2> = candidate.iter().map(|s| s.at).collect();
+            let (placement, wrap) = presets::sleeve_on_arm_fitted_clear(
+                axis(k),
+                k == 0,
+                &points,
+                None,
+                taper,
+                cap_rise,
+                vertices,
+                &cloth,
+            )?;
+            let world = |u: f64, v: f64| placement.transform(wrap.bend(DVec3::new(u, -v, 0.)));
+            let front_x = if try_mirrored {
+                width * 0.25
+            } else {
+                width * 0.75
+            };
+            let front_forward = world(front_x, h / 2.).z > world(width - front_x, h / 2.).z;
+            placed = Some((candidate, placement, wrap));
+            mirrored = try_mirrored;
+            if front_forward {
+                break;
+            }
+        }
+        let Some((outline, placement, wrap)) = placed else {
+            unreachable!()
+        };
+        if std::env::var_os("WOMENSWEAR_DEBUG").is_some() {
+            let world = |u: f64, v: f64| placement.transform(wrap.bend(DVec3::new(u, -v, 0.)));
+            eprintln!(
+                "  {id}: mirrored {mirrored}; x 0.25 at z {:.3}, x 0.75 at z {:.3}; crown at {:?}",
+                world(width * 0.25, h / 2.).z,
+                world(width * 0.75, h / 2.).z,
+                world(if mirrored { width - x12 } else { x12 }, 0.)
+            );
+        }
+        // The front armhole runs from the shoulder tip down on the right, up on the left; the
+        // sleeve's front chain runs from the crown down unless the outline was reversed.
+        let front_chain = if mirrored {
+            vec![r(&id, "cap-front-2"), r(&id, "cap-front")]
+        } else {
+            vec![r(&id, "cap-front"), r(&id, "cap-front-2")]
+        };
+        let back_chain = if mirrored {
+            vec![r(&id, "cap-back"), r(&id, "cap-back-2")]
+        } else {
+            vec![r(&id, "cap-back-2"), r(&id, "cap-back")]
+        };
+        let arm_edge = format!("armhole-{side}");
+        d.sew(
+            &format!("{id}-front"),
+            vec![r("bodice-front", &arm_edge)],
+            front_chain,
+            (side == "right") == mirrored,
+            true,
+        );
+        d.sew(
+            &format!("{id}-back"),
+            vec![r("bodice-back", &arm_edge)],
+            back_chain,
+            (side == "right") != mirrored,
+            true,
+        );
+        d.sew(
+            &format!("{id}-underarm"),
+            vec![r(&id, "underarm-front")],
+            vec![r(&id, "underarm-back")],
+            true,
+            false,
+        );
+        d.pieces.push(Piece::new(
+            &id,
+            &format!("sleeve {side}"),
+            outline,
+            DVec3::ZERO,
+        ));
+        d.sleeves.push((id, placement, Some(wrap)));
+    }
+    d.built.push(format!(
+        "one-piece {} sleeves, the head {:.0} cm high on a {:.0} cm armhole, {:.0} cm wide",
+        if long { "long" } else { "short" },
+        h * 100.,
+        armscye * 100.,
+        width * 100.
+    ));
+    Ok(())
 }

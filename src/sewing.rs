@@ -43,6 +43,12 @@ pub const SOFT: f64 = 1e-5;
 pub const OPEN_M: f64 = SEAM_RAMP_GAP_THRESHOLD_M;
 /// A refresh of the solver's seams is worth it once their stiffness has risen this share.
 const REFRESH: f64 = 0.1;
+/// A seam setting a lively piece into the shell (a sleeve's head into its armhole) starts
+/// rising this far into the sewing, so the shell is shut before the sleeves pull on it: as
+/// a tailor sets the sleeves in last. Sewn with the rest, the sleeves pinned a bodice's
+/// shoulder tips to the arms in a tenth of a second while the neck ends of its shoulder
+/// seams were still 15 cm apart, and those hooked on the neck and rested 4 to 6 cm open.
+const SLEEVES_FROM: f64 = 0.5;
 /// Whether gravity rises from nothing with the sewing (rustle3d's "so pieces do not fall before
 /// they are sewn"): it does (a waistcoat put on open hung its fronts 9 cm wide without the
 /// ramp, 5 with it).
@@ -71,6 +77,8 @@ pub struct Sewing {
     open: Vec<bool>,
     /// The vertices that keep their speed meanwhile ([`lively_vertices`]).
     lively: Vec<bool>,
+    /// The open seams that set a lively piece into the rest ([`SLEEVES_FROM`]).
+    late: Vec<bool>,
     /// The share of their stiffness the solver's seams carry now, 1 once restored.
     scale: f64,
     /// Whether the solver has the full garment back.
@@ -149,6 +157,24 @@ fn lively_vertices(garment: &CompiledGarment, x: &[DVec3]) -> Vec<bool> {
         .collect()
 }
 
+/// Among the `open` seams, those with one side on a lively piece and the other not: a
+/// sleeve's head sewn into the shell's armhole.
+fn late_seams(garment: &CompiledGarment, open: &[bool], lively: &[bool]) -> Vec<bool> {
+    let is_lively = |v: usize| lively.get(v).copied().unwrap_or(false);
+    garment
+        .seams
+        .iter()
+        .zip(open)
+        .map(|(s, open)| {
+            *open
+                && !s.pairs.is_empty()
+                && s.pairs
+                    .iter()
+                    .all(|[a, b]| is_lively(a[0].0) != is_lively(b[0].0))
+        })
+        .collect()
+}
+
 impl Sewing {
     /// The sewing of `garment` from the cloth at `x` and time `t0`; `None` when no seam starts
     /// open, so there is nothing to sew quietly.
@@ -169,6 +195,7 @@ impl Sewing {
     ) -> Option<Self> {
         let open = open_seams(&garment, x);
         let lively = lively_vertices(&garment, x);
+        let late = late_seams(&garment, &open, &lively);
         open.iter().any(|&b| b).then_some(Self {
             full: garment,
             t0,
@@ -176,6 +203,7 @@ impl Sewing {
             free_from: free_from.clamp(SOFT, 1.),
             open,
             lively,
+            late,
             scale: f64::NAN,
             restored: false,
         })
@@ -229,19 +257,26 @@ impl Sewing {
 
     /// The share of their stiffness the open seams carry at `t`.
     pub fn scale_at(&self, t: f64) -> f64 {
-        let p = self.progress(t);
+        Self::curve(self.progress(t))
+    }
+    /// The share of its stiffness a late seam carries at `t`.
+    fn late_scale_at(&self, t: f64) -> f64 {
+        Self::curve(((self.progress(t) - SLEEVES_FROM) / (1. - SLEEVES_FROM)).max(0.))
+    }
+    fn curve(p: f64) -> f64 {
         if p >= 1. { 1. } else { SOFT.powf(1. - p) }
     }
 
     /// `self.full` with the open seams at `scale` of their stiffness.
-    fn scaled(&self, scale: f64) -> Arc<CompiledGarment> {
+    fn scaled(&self, scale: f64, late_scale: f64) -> Arc<CompiledGarment> {
         if scale >= 1. {
             return self.full.clone();
         }
         let mut g = (*self.full).clone();
-        for (seam, open) in g.seams.iter_mut().zip(&self.open) {
+        for ((seam, open), late) in g.seams.iter_mut().zip(&self.open).zip(&self.late) {
             if *open {
-                seam.stiffness = (seam.stiffness * scale).max(1.);
+                let share = if *late { late_scale } else { scale };
+                seam.stiffness = (seam.stiffness * share).max(1.);
             }
         }
         Arc::new(g)
@@ -263,7 +298,7 @@ impl Sewing {
                 self.scale = 1.;
             }
         } else if self.scale.is_nan() || scale > self.scale * (1. + REFRESH) {
-            solver.set_garment(self.scaled(scale))?;
+            solver.set_garment(self.scaled(scale, self.late_scale_at(t)))?;
             self.scale = scale;
         }
         Ok(VbdSettings {

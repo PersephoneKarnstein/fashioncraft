@@ -80,8 +80,9 @@ fn build(v: &Value, avatar: &Avatar) -> garment_spec::Compiled {
         .unwrap_or_else(|e| panic!("{v}: {e}"))
 }
 
-/// The sewing audit is valid and every seam joins equal lengths along every span.
-fn sewn_cleanly(t: &GarmentTemplate, what: &str) {
+/// The sewing audit is valid and every seam but those in `eased` joins equal lengths along
+/// every span.
+fn sewn_cleanly(t: &GarmentTemplate, what: &str, eased: &[&str]) {
     let report = audit::report(t).unwrap();
     assert!(
         report.valid,
@@ -90,6 +91,9 @@ fn sewn_cleanly(t: &GarmentTemplate, what: &str) {
     );
     for s in &report.seams {
         assert!(s.errors.is_empty(), "{what}: {} {:?}", s.seam_id, s.errors);
+        if eased.contains(&s.seam_id.as_str()) {
+            continue;
+        }
         assert!(!s.allow_ease, "{what}: {} is eased", s.seam_id);
         assert!(
             s.intervals.iter().all(|i| !i.requires_easing),
@@ -159,12 +163,48 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
         .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
 }
 
-/// The blocks by the word that names each, what each is called, and the pieces each is cut in.
-const BLOCKS: [(&str, &str, &[&str]); 1] = [(
-    "bodice",
-    "the basic bodice",
-    &["bodice-front", "bodice-back"],
-)];
+/// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
+/// with ease (a sleeve's head onto its armhole).
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 2] = [
+    (
+        r#"{"kind":"bodice"}"#,
+        "the basic bodice",
+        &["bodice-front", "bodice-back"],
+        &[],
+    ),
+    (
+        r#"{"kind":"bodice","straps":"long_sleeves"}"#,
+        "the basic bodice with sleeves",
+        &["bodice-front", "bodice-back", "sleeve-right", "sleeve-left"],
+        &[
+            "sleeve-right-front",
+            "sleeve-right-back",
+            "sleeve-left-front",
+            "sleeve-left-back",
+        ],
+    ),
+];
+
+/// A block's spec as JSON, with `more` folded in.
+fn block_spec(json: &str, more: Value) -> Value {
+    let mut v: Value = serde_json::from_str(json).unwrap();
+    if let (Some(m), Some(extra)) = (v.as_object_mut(), more.as_object()) {
+        for (k, x) in extra {
+            m.insert(k.clone(), x.clone());
+        }
+    }
+    v
+}
+
+/// A block's word for files and `WOMENSWEAR_ONLY`: its kind and its straps.
+fn block_word(json: &str) -> String {
+    let v: Value = serde_json::from_str(json).unwrap();
+    let kind = v["kind"].as_str().unwrap_or("block").to_owned();
+    match v["straps"].as_str() {
+        Some(straps) => format!("{kind}_{straps}"),
+        None => kind,
+    }
+}
 
 /// Every block compiles on both avatars into its pieces, is sewn cleanly, starts clear, and
 /// says what it built.
@@ -175,21 +215,26 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
         ("the mannequin", mannequin()),
         ("the petite woman", petite()),
     ] {
-        for (word, called, pieces) in BLOCKS {
-            if only.as_deref().is_some_and(|o| o != word) {
+        for (json, called, pieces, eased) in BLOCKS {
+            if only.as_deref().is_some_and(|o| o != block_word(json)) {
                 continue;
             }
             let what = format!("{called} on {name}");
-            let c = build(&json!({"kind": word}), &avatar);
+            let c = build(&block_spec(json, json!({})), &avatar);
             let t = &c.template;
             let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
             for piece in pieces {
                 assert!(ids.contains(piece), "{what}: no {piece} among {ids:?}");
             }
             assert_eq!(ids.len(), pieces.len(), "{what}: {ids:?}");
-            sewn_cleanly(t, &what);
+            sewn_cleanly(t, &what, eased);
             starts_clear(t, &avatar.0, &what);
             if std::env::var_os("WOMENSWEAR_DEBUG").is_some() {
+                for sm in &audit::report(t).unwrap().seams {
+                    if sm.seam_id.starts_with("sleeve") || sm.seam_id.starts_with("shoulder") {
+                        eprintln!("  {}", serde_json::to_string(sm).unwrap());
+                    }
+                }
                 eprintln!("{what}: {}", c.summary);
                 for n in &c.notes {
                     eprintln!("  {n}");
@@ -222,13 +267,13 @@ fn every_block_drafts_across_the_size_range() {
             eprintln!("{name}: the mannequin would not reshape to it");
             continue;
         };
-        for (word, called, _) in BLOCKS {
-            if only.as_deref().is_some_and(|o| o != word) {
+        for (json, called, _, eased) in BLOCKS {
+            if only.as_deref().is_some_and(|o| o != block_word(json)) {
                 continue;
             }
             let what = format!("{called} on {name}");
-            let c = build(&json!({"kind": word}), &avatar);
-            sewn_cleanly(&c.template, &what);
+            let c = build(&block_spec(json, json!({})), &avatar);
+            sewn_cleanly(&c.template, &what, eased);
             starts_clear(&c.template, &avatar.0, &what);
             drafted += 1;
         }
@@ -266,6 +311,29 @@ fn drape(
             }
         }
         steps += 1;
+        if std::env::var_os("WOMENSWEAR_TRACE").is_some() && steps % 12 == 0 && state.time < 1.5 {
+            let ends: Vec<String> = garment
+                .seams
+                .iter()
+                .filter(|s| s.id.starts_with("shoulder-") && !s.id.contains("dart"))
+                .map(|s| {
+                    let n = s.samples.len();
+                    format!(
+                        "{} {:.0}/{:.0}/{:.0}",
+                        s.id,
+                        s.samples[0].point.gap(&state.x).length() * 1000.,
+                        s.samples[n / 2].point.gap(&state.x).length() * 1000.,
+                        s.samples[n - 1].point.gap(&state.x).length() * 1000.
+                    )
+                })
+                .collect();
+            let speed = state.v.iter().map(|v| v.length()).fold(0., f64::max);
+            eprintln!(
+                "  {what} at {:.2} s: v {speed:.1} m/s; {}",
+                state.time,
+                ends.join("; ")
+            );
+        }
         if steps % 30 == 0 && state.time >= 1. {
             let (sum, max) = state.v.iter().fold((0., 0f64), |(s, m), v| {
                 (s + v.length_squared(), m.max(v.length()))
@@ -293,12 +361,12 @@ fn every_block_drapes_on_the_mannequin() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(4.);
     let collider = MeshCollider::new(Arc::new(avatar.0.clone()), 1.).unwrap();
-    for (word, called, _) in BLOCKS {
-        if only.as_deref().is_some_and(|o| o != word) {
+    for (json, called, _, _) in BLOCKS {
+        if only.as_deref().is_some_and(|o| o != block_word(json)) {
             continue;
         }
         let what = format!("{called} on the mannequin");
-        let c = build(&json!({"kind": word}), &avatar);
+        let c = build(&block_spec(json, json!({})), &avatar);
         let t = &c.template;
         let (garment, state) = drape(t, &avatar, seconds, &what);
         let (gap, worst) = garment
@@ -306,6 +374,30 @@ fn every_block_drapes_on_the_mannequin() {
             .iter()
             .map(|s| (s.max_gap(&state.x), s.id.as_str()))
             .fold((0., ""), |m, g| if g.0 > m.0 { g } else { m });
+        let open: Vec<String> = garment
+            .seams
+            .iter()
+            .map(|s| (s.max_gap(&state.x), s.id.as_str()))
+            .filter(|(g, _)| *g > 0.01)
+            .map(|(g, id)| format!("{id} {:.0} mm", g * 1000.))
+            .collect();
+        if !open.is_empty() {
+            eprintln!("{what}: open seams: {}", open.join(", "));
+            for sm in garment.seams.iter().filter(|s| s.max_gap(&state.x) > 0.01) {
+                let n = sm.samples.len();
+                let along: Vec<String> = [0, n / 4, n / 2, 3 * n / 4, n - 1]
+                    .iter()
+                    .map(|&i| {
+                        format!(
+                            "{:.2}:{:.0}",
+                            sm.samples[i].span[0],
+                            sm.samples[i].point.gap(&state.x).length() * 1000.
+                        )
+                    })
+                    .collect();
+                eprintln!("  {} gaps along (share:mm): {}", sm.id, along.join(" "));
+            }
+        }
         let lowest = |piece: &str| -> f64 {
             garment
                 .panels
@@ -385,12 +477,16 @@ fn write_every_block() {
         .unwrap_or_else(|_| vec!["three_quarter_left".into(), "back".into()]);
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/images/womenswear");
     std::fs::create_dir_all(&dir).unwrap();
-    for (word, called, _) in BLOCKS {
+    for (json, called, _, _) in BLOCKS {
+        let word = block_word(json);
         if only.as_deref().is_some_and(|o| o != word) {
             continue;
         }
         let what = format!("{called} on the mannequin");
-        let c = build(&json!({"kind": word, "color_rgb": [120, 40, 30]}), &avatar);
+        let c = build(
+            &block_spec(json, json!({"color_rgb": [120, 40, 30]})),
+            &avatar,
+        );
         let stem = word.replace('_', "-");
         let svg = fashioncraft::garment::export::pattern_svg(&c.template);
         std::fs::File::create(dir.join(format!("{stem}.svg")))

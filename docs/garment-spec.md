@@ -1735,13 +1735,14 @@ Both on the suit jacket's machinery (`double_breasted_suit`, `overcoat`: style w
 ](images/menswear/overcoat-on-the-man-three_quarter_left.png)
 
 Measured on the slim man (`tests/garment_spec_menswear.rs`, CPU, 4.5 s, put on as they stand
-and sewn quietly): the overcoat rests its back hem +8.5 cm and its fronts +9.7 and +8.9 cm
-from the draft, widest seam 5.9 mm, the buttons' tacks 8.3 mm; it rests high because its
+and sewn quietly, the sleeves set in last): the overcoat rests its back hem +7.8 cm and its
+fronts +9.5 and +8.7 cm from the draft, widest seam 5.1 mm, the buttons' tacks 8.2 mm; it
+rests high because its
 shell starts clear of the hands beside the thighs (its shoulder seams 54 cm open against the
 suit's 41) and closing them draws the whole coat up the body, so its test allows 10 cm. The
-double-breasted suit rests +3.9, +4.6 and +4.2 cm with its tacks within 1.4 mm, but its right
-sleeve rests 9 cm from its armhole at the back and 8 cm open along its own underarm seam, with
-the right side seam 2 cm open under it: the
+double-breasted suit rests +3.1, +4.5 and +4.1 cm with its tacks within 1.5 mm and every
+other seam within 3 mm, but its right sleeve rests 8 cm from its armhole at the back and
+open along its own underarm seam: the
 sleeve's tube snaps shut round the arm in the first steps of the sewing and twists, where the
 single-breasted suit's sleeve, started a centimetre away, closes (`docs/sewing.md` lists the
 starts tried). The drape test holds that sleeve's seams as a known fault until the start
@@ -1813,6 +1814,9 @@ books the owner supplied, with nothing of them copied:
 ![The basic bodice draped on the mannequin, from her left front
 ](images/womenswear/bodice-on-the-mannequin-three_quarter_left.png)
 
+![The basic bodice with its one-piece sleeves draped on the mannequin, from her left front
+](images/womenswear/bodice-long-sleeves-on-the-mannequin-three_quarter_left.png)
+
 Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly): the block
 is drafted for a 86 cm bust and 10 of ease, a 70 cm waist and 6, back width 33.2, chest 31.2,
 shoulder 12.2, scye depth 22.0, a 3.6 cm bust dart, 41.2 cm from the nape to the waist (the
@@ -1822,7 +1826,16 @@ and no cloth in the body. The petite avatar's block (84/67, 38.5 cm back and 41.
 the six figures of the sweep (busts 80 to 124 cm, an apple and a pear) compile, are sewn
 cleanly and start clear.
 
-Not built: the sleeve block, the easy fitting block, the neckline and dart variations
+With its sleeves (`straps: long_sleeves`) on the mannequin: the head 14 cm high on a 42 cm
+armhole and 34 cm wide (the petite avatar's 13 on 40, 32 wide), the sleeve to 2 cm above
+the wrist; it settles in 4 s with its front waist +2.3 cm and its back waist +0.5 cm from the
+body's, every seam within 3.4 mm, the sleeves hanging from the shoulder tips. Sewn with the
+shell's seams, the sleeves pinned the shoulder tips to the arms within a tenth of a second
+while the neck ends of the shoulder seams were still 15 cm apart, and those hooked on the
+neck and rested 4 to 6 cm open; the quiet sewing now sets the sleeves in after the shell
+(`docs/sewing.md`), as a tailor does.
+
+Not built: the easy fitting block, the two-piece sleeve, the neckline and dart variations
 (Aldrich's dart rotations about the bust point, Armstrong's dart-manipulation principle), the
 front waist lowered 1 cm at the centre (the skirt's waist would have to follow), and the
 lingerie, princess and empire adaptations, which the dress blocks will take up.

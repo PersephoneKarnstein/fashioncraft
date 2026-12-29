@@ -958,7 +958,8 @@ fn every_block_drapes_on_the_slim_man() {
         // (`docs/sewing.md`); the known fault is held here until a start near the body
         // (issue #109) or the scye (#106) changes it, and the test says so when it closes.
         let known_open = (block == "double_breasted_suit").then_some("sleeve-right");
-        // The shell's right side seam under that sleeve rests 22 mm open with it.
+        // The shell's right side seam under that sleeve rested 22 mm open with it before
+        // the sleeves were set in last; it closes now, and keeps its allowance.
         let is_known =
             |id: &str| known_open.is_some_and(|k| id.starts_with(k) || id == "side-right");
         let (gap, worst) = garment
