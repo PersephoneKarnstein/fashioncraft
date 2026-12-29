@@ -489,7 +489,7 @@ impl VbdSolver {
         for (index, block) in self.seam_components.iter().enumerate() {
             let mut current = 0;
             for &v in &block.vertices {
-                super::coloring::neighbors(v, &self.graph, contacts, grab, |i| {
+                super::coloring::neighbors(v, &self.graph, contacts, grab, &self.welds, |i| {
                     if i < level.len() && level[i] != usize::MAX {
                         current = current.max(level[i] + 1);
                     }

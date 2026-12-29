@@ -88,7 +88,9 @@ fn evaluate(t:Term,v:u32,p:vec3f)->Result {
         // 1.5·k·cap beyond; the Hessian φ′ along the gap and φ/r across it. 0 keeps the quadratic.
         var d=t.c.w*x[0]-t.c.xyz;var first_weight=t.c.w;
         for(var j=1u;j<t.info.y;j++){d+=t.a[j]*(x[j]-x[0]);first_weight-=t.a[j];}
-        let weight=select(t.a[local],first_weight,local==0u);
+        // Every slot that is this vertex counts: a welded group's two sides of one stitch.
+        var weight=0.0;
+        for(var j=0u;j<t.info.y;j++){if t.ids[j]==v {weight+=select(t.a[j],first_weight,j==0u);}}
         let cap=t.b.y;let r2=dot(d,d);let k=t.b.x;
         if cap>0.0 && r2>cap*cap {
             let len=sqrt(r2);let u=d/len;

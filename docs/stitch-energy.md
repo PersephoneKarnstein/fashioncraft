@@ -103,4 +103,64 @@ refreshing the seams while it is on.
 
 ## Welded seams (#108)
 
-WELD_SECTION
+A sewn seam stayed a stiff spring between two sets of vertices for the whole simulation: once
+shut that is wasted work and a source of chatter (two sewn vertices pull each other back and
+forth between their local solves), its stitches stay in every contact exclusion list, and a
+snag can pull it open again. Houdini Vellum switches a stitch to a weld after a frame delay;
+rustle3d welds a pair closed within 1 mm after the first frame, the two particles one for the
+cloth's constraints with the group's mass (`reference/rustle3d/docs/physics.md`, "Welded
+seams (M58)": clean drapes 38 → 39, sliding 16 → 12, seams open over 10 mm 29 → 23 on its
+hundred patterns).
+
+**What a weld is here** (`src/vbd/weld.rs`, `VbdSolver::welds`). A seam's `pairs` are the
+points of its common partition on one side with the point sewn to each on the other. Where both
+points are mesh vertices (a weight of 1 on one vertex of each side) the pair can be merged into
+one solver degree of freedom without touching the mesh: the engine's own drafted garments,
+whose two sides of a seam are subdivided alike, have such a pair at every partition point; an
+eased seam (a sleeve cap into an armhole, the two-panel demo's 3 × 4 against 4 × 7) has none
+and stays a stitched spring. Which pairs a seam may weld is decided once, when the solver
+starts: from `CompiledSeam::weld_pairs()` (the export-eligible pairs, keeping ≥ 3-layer
+stretches manifold), vertex pairs only, neither vertex pinned, the two not joined by a
+triangle, hinge or line (the element would collapse); a pair whose union would put two
+vertices of one element in a group is left out when the groups are made.
+
+**When.** A seam is welded once every probe gap of it is under `WELD_GAP_M` = 1 mm for
+`WELD_STEPS` = 3 consecutive committed steps (not on the start state: rustle3d found welding a
+stretched start kept its stretch). The new groups' members take their representative's position
+and velocity (they were under a millimetre from it). `VbdSolver::set_garment` unwelds a seam
+whose stiffness or cap changed (a ramp running on it), and it welds again once it has stayed
+shut; a tear or a seam edit recompiles the garment and starts a new solver, unwelded.
+
+**In the solver.** Each group's representative is its lowest vertex. The CPU sweep solves
+representatives only, with the group's terms (the union of its members' triangles, hinges,
+lines, stitches and contacts: no element holds two members), the group's inertia target (the
+members' weighted by their inertias) and inertia (their sum), inside every member's OGC ball;
+members take the representative's position after each colour. The colouring runs on the
+adjacency with groups merged onto their representatives, a member taking its representative's
+colour for its neighbours' sake, so a colour still shares no element whatever has been welded.
+Stitches whose terms cancel under the welds (every vertex welded to its partner with the same
+weight) are skipped; a partly welded stitch stays. The OGC world (`OgcWorld::set_welds`) keeps
+every vertex of a group out of contact with the other members' neighbourhoods, as the faces
+round a welded pair now meet at a point, and rebuilds its candidates; the seam's own exclusions
+stay. `VbdMetrics::welded_seams` and `welded_vertices` report the state; `max_seam_gap_m` is
+measured on the probes as before (a welded seam's is zero). The Newton reference solver keeps
+every seam a spring; the coupled seam blocks (off by default) ignore the welds.
+
+**On the GPU** (`src/gpu_vbd.rs`). The resident rest terms are packed per weld generation with
+every vertex id mapped to its representative and the cancelled stitches left out (a term's
+incidence counts a vertex once, however many of its slots became that vertex); the kind-2
+kernel sums the weight of every slot that is the local vertex, so a stitch whose two sides are
+one welded vertex pulls on it once with the right coefficient. Each step the contact, friction
+and grab terms are mapped the same way, a representative's incidence row is its whole group's,
+its target the group's and its ball the tightest member's, members are flagged pinned and set to
+the representative's position before the upload and after the readback, and a group with a
+precision-refined member is refined whole on the CPU. The weld decision follows the GPU step as
+it does the CPU's. The kernel validates without a GPU (`tests/vbd_shader.rs`); **the GPU weld
+path was not run on hardware** in this session.
+
+**Measured** (CPU, 29 December 2026): the T-shirt preset on the mannequin, three seconds at 60 Hz (`tests/weld_seams.rs`): four of its eight seams weld (the sleeves' eased seams stay springs); the widest seam at the end is 2.00 mm welded against 1.99 mm with springs alone, and the cloth's rms speed at the end of each second 98, 56 and 22 mm/s welded against 119, 68 and 22 mm/s: a little quieter early, the same at rest. Merging a new group at its representative's position instead of its centre of mass had left it moving at 58 mm/s at three seconds: a millimetre's snap in stiff cloth is strain energy. Welding is **opt-in** (`VbdSolver::set_welding`,
+off by default, as the cap and the scye): with welds on by default the bit-for-bit fixtures of
+`tests/cloth_safety.rs` and a multi-layer physics check moved, so every existing drape stays as
+it was until a garment or a dressing asks. The block sweeps (`tests/garment_spec_*.rs`) were not
+re-run with welds on; that measurement, seams open at rest and settling time per garment, is the
+next step before any default changes.
