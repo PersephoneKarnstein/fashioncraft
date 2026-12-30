@@ -564,6 +564,27 @@ measurements to a historical block, with its back laced shut by tacks. The docum
   `write_the_1860_pattern` and `write_the_1860_on_the_mannequin` (ignored) rewrite
   `docs/images/corsets/corset-1860-closed-front*`: the gores as cut, four pictures of the laced corset
   on the mannequin reshaped to its girths, and the draped mesh as an OBJ.
+## A start round a shrunk body (`#109`; `feature/shrunk-start` from `92852a2`) — 29 December 2026
+
+No physics, solver or file-format change; a new start, in `src/shrunk_start.rs`, documented in
+`docs/garment-spec.md` ("A start round a shrunk body"). From the made-to-measure work: a
+sleeved shell's seams start tens of centimetres open on the wraps placed clear of the standing
+body, and the closing from there snaps the shell shut.
+
+- **Shrunk body:** `shrunk_body(surface, joints, shrink_m)` draws every vertex toward the point
+  of its bones it is skinned to by the shrink (`SHRINK_M` = 3 cm), never nearer than 1.2 cm;
+  joints untouched. `shrunk_with_rig` takes a rig and posed bones for a posed surface.
+- **Placement:** `compile(spec, full, joints, shrink_m)` measures the garment on the full body
+  and places it round the shrunk one (`start_body`: the shrunk body's depth extent and profile
+  on the full body's measurements; the shrunk vertices to `garment_spec::compile`).
+- **Growth:** `put_on(garment, start, state, settings, sew_s, grow_s, progress)` sews on the
+  shrunk body until shut or the sewing time, then blends the obstacle to the full body under
+  `BODY_STEP_M` a step, and returns the solver on the full body with the figures (`Growth`).
+- **Measured** (CPU, `tests/shrunk_start.rs`, 3 tests): Measured on the mannequin, the widest seam at the start as it stands against round the body shrunk 3 cm: blazer 47.5 → 42.0 cm, bomber 37.1 → 31.7, jumpsuit with long sleeves 36.9 → 34.0; the polo (53.0) and a dress with long sleeves (53.1) do not move, since a bodice starts on fixed planes (`bodice_z`), not at the body's reach. The gain is about twice the shrink at the most, because the torso wrap's half width is the shoulder joints' (unchanged) plus its clearance and only its depth follows the body. Grown: the bomber on the mannequin, two seconds at 60 Hz: as it stands its seams start 37.1 cm open, the fastest vertex reaches 7.3 m/s and the widest seam ends 3.4 mm; round the body shrunk 3 cm they start 31.7 cm open, shut (under 5 mm) at 0.10 s, reach 9.1 m/s, stand 3.7 mm at the end of a 1 s growth and 3.4 mm at the end; shrunk 6 cm, 30.6 cm open, shut at 0.15 s, 13.3 m/s, 3.9 and 3.5 mm. So a shrunk body alone does not give a gentle start: the shell still snaps shut in a tenth of a second from thirty centimetres, faster the deeper the shrink, and ends where it did; its seams start a few centimetres closer, not a few centimetres open, because the shoulder seams' opening is the two wraps' depths, set by the body's reach plus the arm-root clearance, and a shrink of a few centimetres takes only itself off each. What the growth does give is a body that pushes the cloth out without passing through it, which a start placed at the shrunk body's surface (a conformal start, not written) could use together with the capped stitch energy.
+- **Not done:** no agent or editor entry point yet; the comparison with the raised-arm dressing
+  belongs on `feature/made-to-measure`.
+- **Gating (observed, CPU):** full CPU suite 225 binaries, 1,744 passed, 0 failed, 6 ignored; the desktop binary's tests 495 passed, 0 failed, 2 ignored; clippy clean on both feature sets; rustfmt clean.
+
 ## v0.2.9 community fixes (`t3/v029-comunidad` from `89979c7`) — 18 December 2026
 
 No physics, solver or file-format change.

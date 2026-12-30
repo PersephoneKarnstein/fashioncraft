@@ -2062,6 +2062,40 @@ front waist lowered 1 cm at the centre (the skirt's waist would have to follow),
 lingerie, princess and empire adaptations, which the dress blocks will take up; of the
 skirt, the gored, pleated and panel skirts and the skirt block on a dress (`kind: dress`
 with `skirt: block` is refused for now).
+## A start round a shrunk body (29 December 2026, `#109`)
+
+Every garment starts on wraps placed clear of the body as it stands: a sleeved shell's is a
+half-ellipse deep enough to clear the arm roots, so its shoulder seams start tens of centimetres
+open and the closing from that far is what snaps the shell shut (`docs/stitch-energy.md`).
+Houdini Vellum's drape moves the body instead of the cloth: "Inflate Collisions" deflates the
+collision object and inflates it over time when the material has a hard time wrapping round it.
+`src/shrunk_start.rs` does the same, on the engine the animation recorder already has for a
+moving body:
+
+- **The shrunk body** (`shrunk_body`, `SHRINK_M` = 3 cm): every vertex of the avatar's surface
+  is drawn toward the point of its bones it is skinned to (`Rig::new`, the avatar's own weights:
+  an arm toward its own axis, the torso toward the spine) by the shrink, never nearer than
+  `LEAST_RADIUS_M` = 1.2 cm (fingers and wrists are thinner than the shrink). The joints are not
+  surface vertices and stay where they are, so the measured shoulders, arms and wrists are the
+  full body's. Measured, the shrunk mannequin's bust is about 2π × 3 cm = 19 cm smaller.
+- **Placement** (`compile`): the garment is measured on the full body (`Body::measure`: the
+  girths, heights and joints the rest geometry comes from) and placed round the shrunk one:
+  the start body (`start_body`) takes only the shrunk body's depth extent and profile, which
+  set where the wraps start, and `garment_spec::compile` sees the shrunk vertices, so the
+  torso wraps and the sleeves start at the shrunk body's reach plus the usual clearance.
+  Measured on the mannequin, the widest seam at the start as it stands against round the body shrunk 3 cm: blazer 47.5 → 42.0 cm, bomber 37.1 → 31.7, jumpsuit with long sleeves 36.9 → 34.0; the polo (53.0) and a dress with long sleeves (53.1) do not move, since a bodice starts on fixed planes (`bodice_z`), not at the body's reach. The gain is about twice the shrink at the most, because the torso wrap's half width is the shoulder joints' (unchanged) plus its clearance and only its depth follows the body.
+- **Growth** (`put_on`): the seams close on the shrunk body for at most the sewing time (less
+  once every seam is under `SHUT_M` = 5 mm), then the body is blended from shrunk to full on a
+  smooth curve over the growth time, in steps no vertex of it moves more than
+  `avatar_animation::BODY_STEP_M` = 1.5 mm in (the step shortened as the recorder shortens its
+  own, its iterations scaled down to `MIN_ITERATIONS`), the solver's obstacle refreshed before
+  each (`VbdSolver::set_obstacle`), so the body pushes the cloth out and never passes through
+  it; it ends on the full body exactly, and the solver goes on from there.
+- **Measured** (CPU, `tests/shrunk_start.rs`): the bomber on the mannequin, two seconds at 60 Hz: as it stands its seams start 37.1 cm open, the fastest vertex reaches 7.3 m/s and the widest seam ends 3.4 mm; round the body shrunk 3 cm they start 31.7 cm open, shut (under 5 mm) at 0.10 s, reach 9.1 m/s, stand 3.7 mm at the end of a 1 s growth and 3.4 mm at the end; shrunk 6 cm, 30.6 cm open, shut at 0.15 s, 13.3 m/s, 3.9 and 3.5 mm. So a shrunk body alone does not give a gentle start: the shell still snaps shut in a tenth of a second from thirty centimetres, faster the deeper the shrink, and ends where it did; its seams start a few centimetres closer, not a few centimetres open, because the shoulder seams' opening is the two wraps' depths, set by the body's reach plus the arm-root clearance, and a shrink of a few centimetres takes only itself off each. What the growth does give is a body that pushes the cloth out without passing through it, which a start placed at the shrunk body's surface (a conformal start, not written) could use together with the capped stitch energy.
+- **Not done:** the headless agent and the editor do not offer the shrunk start yet (the engine
+  function and its tests are the deliverable here); the made-to-measure blocks and the
+  raised-arm dressing live on `feature/made-to-measure`, where a shrunk arm may make the
+  raised-arm start of a two-piece sleeve unnecessary; that comparison waits there.
 
 ## Underwear and swimwear
 
