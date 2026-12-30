@@ -119,6 +119,17 @@ mannequin sewn quietly, the picture writer).
   cleanly and start clear. Found: side panels whose shoulder straps start over the arm's
   root let the arm out through the panel seam instead of the armhole (the owner spotted it
   in the picture); they start 4 cm nearer the centre, a layer deep.
+- The empire-line dress (29 December): `kind: empire_dress`, or `bodice: empire` on a dress
+  (`womenswear::empire`): the block's upper part (`womenswear::tops`, lifted out of the
+  bodice draft) cut off on Armstrong's empire line and fitted to the under-bust with darts,
+  a skirt hung from it with Aldrich's camisole flare, cut on the fold front and back and
+  zipped at the side (a centre-back seam opened 4 cm at the neck under the skirt's pull).
+  Measured on the mannequin: both hems within 0.6 cm, seams within 3.1 mm; the sweep accepts
+  the block's refusal of a figure with no room for the line. Along the way the neck was
+  measured (`womenswear::neck_base`: 37 cm at the base, which the engine's `neck_girth`
+  over-reads as 47 by reaching the jaw) and widening the block's neckline to it was tried
+  and undone: it moved the shoulder seams past the arms' roots and the arms came out through
+  them (the owner saw it in the picture).
 - Next in the womenswear sample: the skirt block's gored and pleated adaptations, the fitted trousers, the tailored jacket, the strapless foundation (Armstrong's
   contour guidelines and boning), the bias-cut dress, and the princess, empire and evening
   dresses.

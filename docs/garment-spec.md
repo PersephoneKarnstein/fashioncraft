@@ -1788,8 +1788,14 @@ books the owner supplied, with nothing of them copied:
   cm of tolerance on the front) was consulted for its underarm dart from the front length
   less the back length.
 - **Every length is the avatar's own.** The bust, the waist and the hip are the body's girths;
-  the neck width is the engine's neck point on the shoulder line (the avatar's neck girth is
-  taken low on the neck); the shoulder seam is the engine's neck point to its shoulder tip;
+  the neck width is the engine's neck point on the shoulder line, which on the mannequin
+  draws a neckline 38 cm round against a neck base of 37 (`neck_base`: the horizontal
+  section 2 cm under the shoulder line, where the neck meets the shoulders; the engine's
+  neck girth, taken 3 cm above the line, reads 47 there because the mannequin's sections
+  above the line reach the jaw). Widening the neck to the base and a centimetre was tried
+  and undone: it moved the shoulder seams out past the arms' roots, and the arms came out
+  through the shoulder seams of the sleeveless bodice while the princess dress's back neck
+  splayed at its zip. The shoulder seam is the engine's neck point to its shoulder tip;
   the back width is the distance between the shoulder joints less 2 cm (the joints sit inside
   the deltoids, where the sleeve seams run) and the chest 2 cm narrower, as Aldrich's chart
   has them; the scye depth follows the chart's rule by size (21 cm at a 88 cm bust, half a
@@ -2004,6 +2010,51 @@ seams drew the panels round, and each arm came out through the top of the panel 
 instead of the armhole, the seam's top 9 cm open (the owner saw it in the picture before
 the trace named it); inside the root, the armhole edge wraps round the arm as the
 one-piece block's does.
+
+### The empire-line dress
+
+`kind: empire_dress` (`empire`), or `bodice: empire` on a dress, builds the empire line on the
+block's frame (`womenswear::empire`), re-expressed from Armstrong's Classic Empire bodice and
+empire foundation (*Patternmaking for Fashion Design*, the contouring chapter and the torso
+foundations: the empire line squared from the centre front tangent to the 3 in. bust circle,
+¾ in. lower at the centre front, the midriff's height ¾ in. less at the side and 1¼ in. less
+at the centre back, the dart legs contoured under the bust, the lower section's darts
+widened at the line), Aldrich's high-waisted camisole dress (p. 110: the waist shaped 2 cm
+front and back under the bust, the skirt flared 7 cm at the dart openings, 6 at the side
+seams and 4 at the centre front and back) and Bray's brassiere-top petticoat (*More Dress
+Pattern Designing*, ch. VIII: the join well above the natural waist, the skirt flared by
+slashing to the dart point):
+
+- **The bodice** is the block's upper part (the shared `tops`: the neckline, shoulders, back
+  shoulder darts, armholes and the bust dart turned to the underarm) cut off on the empire
+  line, 7.6 cm under the bust point and dipping 2 cm at the centre front and at the side, 3
+  at the centre back, and fitted there to the body's under-bust girth and 2 cm of ease,
+  shared between front and back as the bust's widths are: the side seams take in a further
+  1.2 cm at the line (Armstrong's side ease), and the block's excess over the target goes
+  into a dart under each bust, pointing to 2 cm under the bust point, and under each shoulder
+  blade, 6 cm long, no dart wider than 5 cm.
+- **The skirt** hangs from the line: its top is the bodice's edge with the darts closed (a
+  length to the dart's line and a length from it, so the seam's two sides are exactly as
+  long), its sides flare 6 cm and the dart's line 7 at the hem, taken together at the side
+  seam, the centre back 4; the hem is widened when the skirt would be narrower than the hip
+  and its ease at the hip line or than the avatar's stance.
+- **Pieces:** an upper front and an upper back, a skirt front and a skirt back, all on the
+  fold (a seam at the centre back opened 4 cm at the neck under the skirt's pull), the centre
+  back's flare taken at the sides, closed by a zip drawn in the left side seam; the block's
+  neckline and armholes, and its one-piece sleeve when `straps` asks. Knee-length by default.
+
+![The empire dress draped on the mannequin, from her left front
+](images/womenswear/empire-dress-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly): the bodice
+is cut off 8 cm under the bust point and fitted there to 73 cm (the under-bust and 2 of ease)
+with darts 37 and 36 mm wide, the skirt flaring 23 cm at each side to the hem; the dress
+settles in 3.5 s with both hems within 0.6 cm of their drafted length and every seam within
+3.1 mm. The petite avatar compiles, is sewn cleanly and starts clear; of the six figures of
+the sweep, the one whose waist sits within a centimetre or two of its bust point is refused
+with that said, and the rest draft. Found drafting it: a seam at the centre back opened 4 cm
+at the neck under the skirt's pull (the backs are cut on the fold and the dress zips at the
+side), and the neck measurement described above.
 
 Not built: the easy fitting block, the two-piece sleeve, the neckline and dart variations
 (Aldrich's dart rotations about the bust point, Armstrong's dart-manipulation principle), the

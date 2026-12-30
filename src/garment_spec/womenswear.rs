@@ -61,6 +61,15 @@
 //! seams and closing again at the hip; the hem flared 3.5 cm at each edge of the panel
 //! seams, 5 at the side seams and 2 at the zipped centre back; the block's neckline, and
 //! its sleeve when asked.
+//!
+//! **The empire-line dress** (`kind: empire_dress`, or `bodice: empire` on a dress): the
+//! block's upper part cut off under the bust on Armstrong's empire line (a line squared
+//! from the centre front tangent to the bust's circle, dipping 2 cm at the centre front and
+//! at the side and 3 at the centre back) and fitted there to the body's under-bust girth
+//! with a dart under each bust and each shoulder blade and the side seams taken in, and a
+//! skirt hung from that seam flaring to the hem as Aldrich's high-waisted camisole dress
+//! does (7 cm at each dart's line, 6 at the side seams, 4 at the centre back), widened to
+//! clear the hip; the block's neckline and sleeve, zipped at the centre back.
 use super::{
     BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, LAYER_GAP, Neckline, Piece,
     SLEEVE_CLOTH_STEP, Seg, Sew, Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z,
@@ -96,8 +105,6 @@ const SIDE_DART_DOWN: f64 = 0.06;
 struct Measures {
     bust: f64,
     waist: f64,
-    /// The neck's girth, reported.
-    neck: f64,
     /// The shoulder seam's length, the neck point to the shoulder tip.
     shoulder: f64,
     back_width: f64,
@@ -165,7 +172,6 @@ fn measures(body: &Body, b: &Block) -> Result<Measures, String> {
     Ok(Measures {
         bust,
         waist: body.waist,
-        neck: body.neck_girth,
         shoulder: (b.shoulder - b.neck).max(0.08 * s),
         back_width,
         chest: back_width - 0.02 * s,
@@ -231,6 +237,61 @@ struct Frame {
     side_in: f64,
     front_dart: f64,
     hip_half: f64,
+    /// The back neck's width on the shoulder line: the front's is 5 mm less and the front
+    /// neck as deep as this.
+    neck_width: f64,
+}
+
+/// The neck's girth at its base, metres: the horizontal section of the neck 2 cm under the
+/// shoulder line (the mannequin's neck meets its shoulders there: 37 cm, against 34 at the
+/// line and 33 a centimetre over it, and 43 a centimetre lower, where the section takes in
+/// the tops of the shoulders; above the line the sections reach the jaw, so the engine's
+/// `neck_girth`, 3 cm above it, reads 47). Sampled a centimetre down when the first section
+/// is missing; between 30 and 45 cm on a 1.75 m body.
+fn neck_base(body: &Body) -> f64 {
+    let s = body.scale();
+    let at = |y: f64| {
+        crate::avatar_landmarks::sections(&body.surface, DVec3::new(0., y, 0.), DVec3::Y)
+            .into_iter()
+            .filter(|c| c.centre.x.abs() < 0.05 && c.length < 0.6)
+            .map(|c| c.length)
+            .fold(0., f64::max)
+    };
+    let girth = [0.02, 0.01]
+        .into_iter()
+        .map(|d| at(body.shoulder_y - d * s))
+        .find(|g| *g > 0.2)
+        .unwrap_or(0.37 * s);
+    girth.clamp(0.30 * s, 0.45 * s)
+}
+
+/// The length of a cubic (or straight) segment to `end`.
+fn seg_len(a: &Seg, end: DVec2) -> f64 {
+    let n = 64;
+    (0..n)
+        .map(|i| {
+            let (t0, t1) = (f64::from(i) / n as f64, f64::from(i + 1) / n as f64);
+            cubic(a, end, t0).distance(cubic(a, end, t1))
+        })
+        .sum()
+}
+
+/// The block's neckline round, back and front, for a back neck `nw` wide (the front's 5 mm
+/// narrower and as deep as the back is wide), metres.
+fn neckline_round(nw: f64) -> f64 {
+    let back = curved(
+        DVec2::new(0., BACK_NECK_RISE),
+        "neck",
+        DVec2::new(0.5 * nw, BACK_NECK_RISE),
+        DVec2::new(0.85 * nw, 0.4 * BACK_NECK_RISE),
+    );
+    let front = curved(
+        DVec2::new(0., nw),
+        "neck",
+        DVec2::new(0.55 * (nw - 0.005), nw),
+        DVec2::new(nw - 0.005, 0.45 * nw),
+    );
+    2. * (seg_len(&back, DVec2::new(nw, 0.)) + seg_len(&front, DVec2::new(nw - 0.005, 0.)))
 }
 
 fn frame(body: &Body, b: &Block) -> Result<Frame, String> {
@@ -251,6 +312,12 @@ fn frame(body: &Body, b: &Block) -> Result<Frame, String> {
     let reduction = (half - (m.waist / 2. + WAIST_EASE / 2.)).max(0.);
     let [back_dart, side_in, front_dart] = WAIST_SHARES.map(|k| k * reduction);
     let x_front_dart = x_front_scye / 2.;
+    // The neck: the book's fifth of the neck size less 2 mm is the engine's neck point on the
+    // shoulder line. The neckline it draws (38 cm round on the mannequin) measures more than
+    // the neck's base (37, `neck_base`); widened to the base and a centimetre it moved the
+    // shoulder seams out past the arms' roots, and the arms came out through the shoulder
+    // seams of the sleeveless bodice while the princess dress's back neck splayed at its zip.
+    let neck_width = b.neck;
     Ok(Frame {
         y_w,
         y_s,
@@ -267,61 +334,40 @@ fn frame(body: &Body, b: &Block) -> Result<Frame, String> {
         side_in,
         front_dart,
         hip_half: (body.hip + 0.05) / 4.,
+        neck_width,
         m,
     })
 }
 
-/// The close-fitting bodice block's front and back, sewn at the shoulders, the sides and
-/// their darts, in place of the engine's top block (`bodice_pieces`).
-pub(super) fn bodice(
-    d: &mut Draft,
-    spec: &GarmentSpec,
-    body: &Body,
-    b: &Block,
-    hem_y: Option<f64>,
-    vertices: Option<&[DVec3]>,
-) -> Result<(), String> {
-    if spec.straps == Straps::Strapless {
-        return strapless(d, spec, body, b);
-    }
-    if !matches!(
-        spec.straps,
-        Straps::Sleeveless | Straps::LongSleeves | Straps::ShortSleeves
-    ) {
-        return Err("The bodice block is sleeveless, sleeved or strapless (straps: sleeveless, short_sleeves, long_sleeves or strapless)".into());
-    }
-    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
-        return Err("The bodice block keeps its own neckline: leave neckline out".into());
-    }
-    let f = frame(body, b)?;
+/// The block's pieces above the waist: the back's right half from the neck round to the top
+/// of its side seam, bent where the front's bust dart leaves it, and the front's from the
+/// neck round the armhole and down its side to the dart, with the dart's legs.
+struct Tops {
+    back: Vec<Seg>,
+    front: Vec<Seg>,
+    back_scye: (Seg, DVec2),
+    front_scye: (Seg, DVec2),
+    /// Where the back's side seam bends and goes on down.
+    back_bend: DVec2,
+    /// Where the front's side seam goes on down from the bust dart.
+    side_dart: DVec2,
+}
+
+fn tops(f: &Frame, body: &Body) -> Tops {
     let Frame {
-        y_w,
         y_s,
-        half,
         w_back,
         w_front,
-        x_back_scye,
         x_front_scye,
-        x_back_dart,
-        x_front_dart,
+        x_back_scye,
         bust_point,
-        back_apex_y,
-        back_dart,
-        side_in,
-        front_dart,
-        hip_half,
         ..
-    } = f;
+    } = *f;
     let m = &f.m;
-    // The hem: the waist, or a top's hem below it (no waist darts then, the sides shaped).
-    let to_waist = hem_y.is_none_or(|h| h <= y_w + 0.03);
-    let hem = if to_waist { y_w } else { hem_y.unwrap_or(y_w) };
-    // The neck: the book's fifth of the neck size less 2 mm is the engine's neck point on the
-    // shoulder line (the avatar's neck girth is taken low on the neck, where the trapezius
-    // widens it); the front's is 5 mm narrower and the front neck as deep as the back is wide.
-    let nw_back = b.neck;
-    let nw_front = b.neck - 0.005;
-    let neck_depth = b.neck;
+    // The neck: the frame's width, the front's 5 mm narrower and as deep as the back is wide.
+    let nw_back = f.neck_width;
+    let nw_front = f.neck_width - 0.005;
+    let neck_depth = f.neck_width;
     // The back.
     let y10 = BACK_NECK_RISE + m.scye_depth / 5. - 0.007;
     let back_shoulder = m.shoulder + BACK_SHOULDER_DART.0;
@@ -379,17 +425,6 @@ pub(super) fn bodice(
         name: "side-right".into(),
         bend: None,
     });
-    lower_from(
-        &mut back,
-        DVec2::new(w_back, y_s + SIDE_DART_DOWN * body.scale()),
-        "side-right-2",
-        w_back,
-        y_w,
-        side_in,
-        hip_half + (w_back - half / 2.),
-        hem,
-        to_waist.then_some((x_back_dart, back_apex_y, back_dart)),
-    );
     // The front: its top line as much above the back's as the front is longer to the waist
     // over the bust (Aldrich's "front shoulder to waist" setting the centre front's top).
     let y_top = -(m.front_to_waist - m.nape_to_waist).clamp(0., 0.06);
@@ -438,7 +473,7 @@ pub(super) fn bodice(
         name: front_armhole.name,
         bend: front_armhole.bend.map(|[c1, c2]| [turned(c1), turned(c2)]),
     };
-    let mut front = vec![
+    let front = vec![
         curved(
             DVec2::new(0., y_top + neck_depth),
             "neck-right",
@@ -467,6 +502,78 @@ pub(super) fn bodice(
             bend: None,
         },
     ];
+    Tops {
+        back_bend: DVec2::new(w_back, y_s + SIDE_DART_DOWN * body.scale()),
+        back,
+        front,
+        back_scye,
+        front_scye,
+        side_dart,
+    }
+}
+
+/// The close-fitting bodice block's front and back, sewn at the shoulders, the sides and
+/// their darts, in place of the engine's top block (`bodice_pieces`).
+pub(super) fn bodice(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    b: &Block,
+    hem_y: Option<f64>,
+    vertices: Option<&[DVec3]>,
+) -> Result<(), String> {
+    if spec.straps == Straps::Strapless {
+        return strapless(d, spec, body, b);
+    }
+    if !matches!(
+        spec.straps,
+        Straps::Sleeveless | Straps::LongSleeves | Straps::ShortSleeves
+    ) {
+        return Err("The bodice block is sleeveless, sleeved or strapless (straps: sleeveless, short_sleeves, long_sleeves or strapless)".into());
+    }
+    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
+        return Err("The bodice block keeps its own neckline: leave neckline out".into());
+    }
+    let f = frame(body, b)?;
+    let Frame {
+        y_w,
+        y_s,
+        half,
+        w_back,
+        w_front,
+        x_back_dart,
+        x_front_dart,
+        bust_point,
+        back_apex_y,
+        back_dart,
+        side_in,
+        front_dart,
+        hip_half,
+        ..
+    } = f;
+    let m = &f.m;
+    // The hem: the waist, or a top's hem below it (no waist darts then, the sides shaped).
+    let to_waist = hem_y.is_none_or(|h| h <= y_w + 0.03);
+    let hem = if to_waist { y_w } else { hem_y.unwrap_or(y_w) };
+    let Tops {
+        mut back,
+        mut front,
+        back_scye,
+        front_scye,
+        back_bend,
+        side_dart,
+    } = tops(&f, body);
+    lower_from(
+        &mut back,
+        back_bend,
+        "side-right-2",
+        w_back,
+        y_w,
+        side_in,
+        hip_half + (w_back - half / 2.),
+        hem,
+        to_waist.then_some((x_back_dart, back_apex_y, back_dart)),
+    );
     lower_from(
         &mut front,
         side_dart,
@@ -622,8 +729,8 @@ pub(super) fn bodice(
     ));
     d.notes.push(format!(
         "Bodice block: bust {:.0} cm and {:.0} of ease, waist {:.0} and {:.0}, back width \
-         {:.1}, chest {:.1}, shoulder {:.1}, neck {:.1}, scye depth {:.1}, bust dart {:.1}, \
-         nape to waist {:.1}, front to waist {:.1}",
+         {:.1}, chest {:.1}, shoulder {:.1}, neck base {:.1} (the neckline {:.1} round), scye \
+         depth {:.1}, bust dart {:.1}, nape to waist {:.1}, front to waist {:.1}",
         m.bust * 100.,
         BUST_EASE * 100.,
         m.waist * 100.,
@@ -631,7 +738,8 @@ pub(super) fn bodice(
         m.back_width * 100.,
         m.chest * 100.,
         m.shoulder * 100.,
-        m.neck * 100.,
+        neck_base(body) * 100.,
+        neckline_round(f.neck_width) * 100.,
         m.scye_depth * 100.,
         m.dart * 100.,
         m.nape_to_waist * 100.,
@@ -1585,7 +1693,7 @@ pub(super) fn princess(
     }
     let [flare_p, flare_s, flare_cb] = PRINCESS_FLARE.map(|k| k * s);
     let hip_delta = f.hip_half - f.half / 2.;
-    let (nw_back, nw_front, neck_depth) = (b.neck, b.neck - 0.005, b.neck);
+    let (nw_back, nw_front, neck_depth) = (f.neck_width, f.neck_width - 0.005, f.neck_width);
     let dome = m.dart / 3.;
     // The block's front in its own frame, the bust dart at the neck point, and the shoulder
     // with that dart closed (turned about its point).
@@ -1896,6 +2004,333 @@ pub(super) fn princess(
         f.side_in * 100.,
         dome * 100.,
         y_hem * 100.
+    ));
+    Ok(())
+}
+
+/// The empire line: under the bust point by the bust's radius, metres on a 1.75 m body
+/// (Armstrong's 3 in. circle), and its dips at the centre front and the side (¾ in.) and at
+/// the centre back (1¼ in.).
+const EMPIRE_UNDER_BUST: f64 = 0.076;
+const EMPIRE_DIPS: [f64; 2] = [0.019, 0.032];
+/// The under-bust's ease, metres round, and the side seam taken in at the empire line
+/// (Armstrong's ½ in. side ease).
+const EMPIRE_UNDER_EASE: f64 = 0.02;
+const EMPIRE_SIDE_IN: f64 = 0.012;
+/// An under-bust dart is at most this wide, metres; the rest goes to the side seam.
+const EMPIRE_DART_MAX: f64 = 0.05;
+/// The empire skirt's flare at the hem, metres on a 1.75 m body: at each dart's line, at
+/// each edge of a side seam, at the centre back (Aldrich's camisole dress).
+const EMPIRE_FLARE: [f64; 3] = [0.07, 0.06, 0.04];
+
+/// The empire-line dress on the block's frame: the block's upper front and backs to the
+/// empire line, and skirts hung from it to `hem` (metres above the floor's origin).
+pub(super) fn empire(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    b: &Block,
+    hem: f64,
+    vertices: Option<&[DVec3]>,
+) -> Result<(), String> {
+    if !matches!(
+        spec.straps,
+        Straps::Sleeveless | Straps::LongSleeves | Straps::ShortSleeves
+    ) {
+        return Err("The empire dress is sleeveless or sleeved".into());
+    }
+    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
+        return Err("The empire dress keeps the block's neckline: leave neckline out".into());
+    }
+    let f = frame(body, b)?;
+    let s = body.scale();
+    let (y_w, y_s, bp) = (f.y_w, f.y_s, f.bust_point);
+    let [dip, dip_cb] = EMPIRE_DIPS.map(|k| k * s);
+    // The line is kept at least 2 cm above the waist on a short-waisted figure, and a figure
+    // whose waist is within a centimetre or two of its bust point has no room for one.
+    let y_e = (bp.y + EMPIRE_UNDER_BUST * s).min(y_w - 0.02 - dip_cb);
+    if y_e < bp.y + 0.01 {
+        return Err(format!(
+            "This avatar's waist is too close to its bust for an empire line ({:.0} cm under \
+             the bust point)",
+            (y_w - bp.y) * 100.
+        ));
+    }
+    let (y_cf, y_side, y_cb) = (y_e + dip, y_e + dip, y_e + dip_cb);
+    let y_hip = y_w + (body.waist_y - body.hip_y).max(0.10 * s);
+    let y_hem = y_w + (body.waist_y - hem);
+    if y_hem < y_hip + 0.05 {
+        return Err("The empire dress reaches at least 5 cm below the hip".into());
+    }
+    if hem < body.floor_y + 0.005 {
+        return Err("The dress would reach below the floor".into());
+    }
+    let t = tops(&f, body);
+    // The under-bust: the body's girth there and its ease, shared as the bust's widths are;
+    // the excess of the block's width at the line goes into a dart on each piece, the rest
+    // to the side seam.
+    let under = body.girth_at(body.shoulder_y - y_e) + EMPIRE_UNDER_EASE;
+    let t_e = ((y_e - y_s) / (y_w - y_s)).clamp(0., 1.);
+    let side_x = |w: f64| w - f.side_in * t_e - EMPIRE_SIDE_IN * s;
+    let targets = [
+        under / 2. * (f.w_front / f.half),
+        under / 2. * (f.w_back / f.half),
+    ];
+    let mut side_xs = [side_x(f.w_front), side_x(f.w_back)];
+    let mut darts = [0.; 2];
+    for k in 0..2 {
+        let excess = (side_xs[k] - targets[k]).max(0.);
+        darts[k] = excess.min(EMPIRE_DART_MAX);
+        side_xs[k] -= excess - darts[k];
+    }
+    let (x_p, x_b) = (f.x_front_dart, f.x_back_dart);
+    let [flare_d, flare_s, flare_cb] = EMPIRE_FLARE.map(|k| k * s);
+    // The upper front: the block's top, its side seam on to the line, the line with its dart.
+    let e_s = DVec2::new(side_xs[0], y_side);
+    let (fa, fb) = (
+        DVec2::new(x_p - darts[0] / 2., y_e),
+        DVec2::new(x_p + darts[0] / 2., y_e),
+    );
+    let mut front = t.front;
+    front.push(Seg {
+        at: t.side_dart,
+        name: "side-right-2".into(),
+        bend: None,
+    });
+    front.push(seg(e_s.x, e_s.y, "ub-right"));
+    if darts[0] > 0.004 {
+        front.push(seg(fb.x, fb.y, "ub-dart-right-a"));
+        front.push(seg(x_p, bp.y + DART_SHORT_OF_BUST, "ub-dart-right-b"));
+        front.push(seg(fa.x, fa.y, "ub-right-2"));
+    } else {
+        front.push(seg(x_p, y_e, "ub-right-2"));
+    }
+    let upper_front = symmetric(front, DVec2::new(0., y_cf));
+    // The upper back, on the fold (a seam at the centre back opened 4 cm at the neck under
+    // the skirt's pull): the block's back with the side seam on, the line level from the
+    // side to the dart and sloping down to the centre.
+    let e_sb = DVec2::new(side_xs[1], y_side);
+    let (ba, bb) = (
+        DVec2::new(x_b - darts[1] / 2., y_side),
+        DVec2::new(x_b + darts[1] / 2., y_side),
+    );
+    let mut back = t.back;
+    back.push(Seg {
+        at: t.back_bend,
+        name: "side-right-2".into(),
+        bend: None,
+    });
+    back.push(seg(e_sb.x, e_sb.y, "ub-right"));
+    if darts[1] > 0.004 {
+        back.push(seg(bb.x, bb.y, "ub-dart-right-a"));
+        back.push(seg(x_b, y_side - 0.06 * s, "ub-dart-right-b"));
+        back.push(seg(ba.x, ba.y, "ub-right-2"));
+    } else {
+        back.push(seg(x_b, y_side, "ub-right-2"));
+    }
+    let upper_back = symmetric(back, DVec2::new(0., y_cb));
+    // The skirts: their tops the line with the darts closed (the first length to the dart,
+    // the second from it), the sides flaring, the hem wide enough for the hip and the
+    // avatar's stance.
+    let p1 = fa;
+    let p2 = p1 + (e_s - fb);
+    let p1b = ba;
+    let p2b = p1b + (e_sb - bb);
+    // The flare at each side seam's edge: the side's, the dart's line's, and half the centre
+    // back's, since the backs are cut on the fold; the same on both pieces, so their side
+    // seams are exactly as long.
+    let mut flare = flare_s + flare_d + flare_cb / 2.;
+    let span = y_hem - y_side;
+    let at_hip = |x: f64, fl: f64| x + fl * (y_hip - y_side) / span;
+    let needed = (body.hip + 0.05) / 2.;
+    let have = at_hip(p2.x, flare) + at_hip(p2b.x, flare);
+    if have < needed {
+        flare += (needed - have) / 2. * span / (y_hip - y_side);
+    }
+    let legs = body.legs_quarter(hem);
+    let short = legs - (p2.x + flare).min(p2b.x + flare);
+    if short > 0. {
+        flare += short;
+        d.notes.push(format!(
+            "The hem was widened to {:.0} cm round to clear the avatar's stance",
+            (p2.x + p2b.x + 2. * flare) * 200.
+        ));
+    }
+    let skirt_front = symmetric(
+        vec![
+            seg(0., y_cf, "top-right"),
+            seg(p1.x, p1.y, "top-right-2"),
+            seg(p2.x, p2.y, "side-right"),
+            seg(p2.x + flare, y_hem, "hem-right"),
+        ],
+        DVec2::new(0., y_hem),
+    );
+    // The skirt back on the fold too, the centre back's flare taken at its sides.
+    let skirt_back = symmetric(
+        vec![
+            seg(0., y_cb, "top-right"),
+            seg(p1b.x, p1b.y, "top-right-2"),
+            seg(p2b.x, p2b.y, "side-right"),
+            seg(p2b.x + flare, y_hem, "hem-right"),
+        ],
+        DVec2::new(0., y_hem),
+    );
+    let (front_z, back_z) = bodice_z(body, spec);
+    let origin = |x: f64, z: f64| DVec3::new(x, body.shoulder_y, z);
+    d.pieces.push(Piece::new(
+        "upper-front",
+        "upper front",
+        upper_front,
+        origin(0., front_z),
+    ));
+    d.pieces.push(Piece::new(
+        "skirt-front",
+        "skirt front",
+        skirt_front,
+        origin(0., front_z + LAYER_GAP),
+    ));
+    d.pieces.push(Piece::new(
+        "upper-back",
+        "upper back",
+        upper_back,
+        origin(0., back_z),
+    ));
+    d.pieces.push(Piece::new(
+        "skirt-back",
+        "skirt back",
+        skirt_back,
+        origin(0., back_z - LAYER_GAP),
+    ));
+    let r = |p: &str, e: &str| (p.to_owned(), e.to_owned());
+    let fwd = |v: Vec<(String, String)>, forward: bool| -> Vec<(String, String)> {
+        if forward {
+            v
+        } else {
+            v.into_iter().rev().collect()
+        }
+    };
+    for side in ["right", "left"] {
+        let right = side == "right";
+        // Shoulders: the front's one length against the back's two round its dart.
+        d.sew(
+            &format!("shoulder-{side}"),
+            vec![r("upper-front", &format!("shoulder-{side}"))],
+            fwd(
+                vec![
+                    r("upper-back", &format!("shoulder-{side}")),
+                    r("upper-back", &format!("shoulder-{side}-2")),
+                ],
+                right,
+            ),
+            false,
+            false,
+        );
+        d.sew(
+            &format!("side-{side}"),
+            fwd(
+                vec![
+                    r("upper-front", &format!("side-{side}")),
+                    r("upper-front", &format!("side-{side}-2")),
+                ],
+                right,
+            ),
+            fwd(
+                vec![
+                    r("upper-back", &format!("side-{side}")),
+                    r("upper-back", &format!("side-{side}-2")),
+                ],
+                right,
+            ),
+            false,
+            false,
+        );
+        let dart = |d: &mut Draft, id: String, piece: &str, base: &str| {
+            let (a, b) = (format!("{base}-{side}-a"), format!("{base}-{side}-b"));
+            d.sews.push(Sew {
+                id,
+                a: vec![r(piece, if right { &a } else { &b })],
+                b: vec![r(piece, if right { &b } else { &a })],
+                reverse_b: true,
+                ease: false,
+            });
+        };
+        dart(
+            d,
+            format!("shoulder-dart-{side}"),
+            "upper-back",
+            "shoulder-dart",
+        );
+        dart(d, format!("bust-dart-{side}"), "upper-front", "bust-dart");
+        if darts[0] > 0.004 {
+            dart(d, format!("ub-dart-front-{side}"), "upper-front", "ub-dart");
+        }
+        if darts[1] > 0.004 {
+            dart(d, format!("ub-dart-back-{side}"), "upper-back", "ub-dart");
+        }
+        // The empire seams: the bodice's two lengths run side to centre in its outline, the
+        // skirt's centre to side.
+        for part in ["front", "back"] {
+            d.sew(
+                &format!("empire-{part}-{side}"),
+                fwd(
+                    vec![
+                        r(&format!("upper-{part}"), &format!("ub-{side}")),
+                        r(&format!("upper-{part}"), &format!("ub-{side}-2")),
+                    ],
+                    right,
+                ),
+                fwd(
+                    vec![
+                        r(&format!("skirt-{part}"), &format!("top-{side}")),
+                        r(&format!("skirt-{part}"), &format!("top-{side}-2")),
+                    ],
+                    right,
+                ),
+                true,
+                false,
+            );
+        }
+        d.sew(
+            &format!("skirt-side-{side}"),
+            vec![r("skirt-front", &format!("side-{side}"))],
+            vec![r("skirt-back", &format!("side-{side}"))],
+            false,
+            false,
+        );
+    }
+    // Closed by a zip in the left side seam, drawn on the front's edge.
+    d.zippers.push(r("upper-front", "side-left-2"));
+    d.zippers.push(r("skirt-front", "side-left"));
+    d.built.push("round neckline".into());
+    if spec.straps == Straps::Sleeveless {
+        d.built.push("sleeveless".into());
+    } else {
+        let hosts = |side: &str, front: bool| {
+            (
+                if front { "upper-front" } else { "upper-back" }.to_owned(),
+                format!("armhole-{side}"),
+            )
+        };
+        sleeves(
+            d,
+            spec,
+            body,
+            vertices,
+            &t.front_scye,
+            &t.back_scye,
+            y_s,
+            &hosts,
+        )?;
+    }
+    d.built.push(format!(
+        "empire-line dress on the bodice block: the bodice cut off {:.0} cm under the bust \
+         point and fitted there to {:.0} cm with darts {:.0} and {:.0} mm wide, the skirt hung \
+         from it flaring {:.0} cm at each side to the hem, zipped in the left side seam",
+        EMPIRE_UNDER_BUST * s * 100.,
+        under * 100.,
+        darts[0] * 1000.,
+        darts[1] * 1000.,
+        flare * 100.
     ));
     Ok(())
 }

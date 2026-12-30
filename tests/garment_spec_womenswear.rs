@@ -165,7 +165,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 7] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 8] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -246,6 +246,12 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 7] = [
         ],
         &[],
     ),
+    (
+        r#"{"kind":"empire_dress"}"#,
+        "the empire dress",
+        &["upper-front", "upper-back", "skirt-front", "skirt-back"],
+        &[],
+    ),
 ];
 
 /// A block's spec as JSON, with `more` folded in.
@@ -292,6 +298,26 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
             assert_eq!(ids.len(), pieces.len(), "{what}: {ids:?}");
             sewn_cleanly(t, &what, eased);
             starts_clear(t, &avatar.0, &what);
+            if std::env::var_os("WOMENSWEAR_NECK").is_some() {
+                let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+                for k in 0..=12 {
+                    let y = body.shoulder_y - 0.02 + 0.01 * f64::from(k);
+                    let g = fashioncraft::avatar_landmarks::sections(
+                        &avatar.0,
+                        DVec3::new(0., y, 0.),
+                        DVec3::Y,
+                    )
+                    .into_iter()
+                    .filter(|c| c.centre.x.abs() < 0.05 && c.length < 0.8)
+                    .map(|c| c.length)
+                    .fold(0., f64::max);
+                    eprintln!(
+                        "  {name}: {:+.0} cm from the shoulder line the neck is {:.1} cm round",
+                        (y - body.shoulder_y) * 100.,
+                        g * 100.
+                    );
+                }
+            }
             if std::env::var_os("WOMENSWEAR_DEBUG").is_some() {
                 for sm in &audit::report(t).unwrap().seams {
                     if sm.seam_id.starts_with("sleeve") || sm.seam_id.starts_with("shoulder") {
@@ -335,7 +361,21 @@ fn every_block_drafts_across_the_size_range() {
                 continue;
             }
             let what = format!("{called} on {name}");
-            let c = build(&block_spec(json, json!({})), &avatar);
+            // A figure whose waist sits within a centimetre or two of its bust point has
+            // no room for an empire line: the block says so, and the sweep goes on.
+            let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+            let c = match garment_spec::compile(
+                &spec(block_spec(json, json!({}))),
+                &body,
+                Some(&avatar.0.vertices),
+            ) {
+                Ok(c) => c,
+                Err(e) if e.contains("too close to its bust for an empire line") => {
+                    eprintln!("{what}: {e}");
+                    continue;
+                }
+                Err(e) => panic!("{what}: {e}"),
+            };
             sewn_cleanly(&c.template, &what, eased);
             starts_clear(&c.template, &avatar.0, &what);
             drafted += 1;
@@ -496,13 +536,21 @@ fn every_block_drapes_on_the_mannequin() {
             && garment.panels.iter().any(|p| p.id == "front")
             && c.summary.contains("princess-line dress");
         let foundation = !dress && garment.panels.iter().any(|p| p.id == "side-front-right");
+        let empire = garment.panels.iter().any(|p| p.id == "upper-front");
         // A skirt: its band's top at the waist, its hem 2 cm under the knee, as drafted.
         // Trousers: their band's top a body rise over the crotch, their hems at the ankle.
         // The foundation: its waist at the body's; where its top edge rests over the bust
         // point is reported (a strapless garment slides on the rigid mannequin until friction
         // holds it).
         // The princess dress: its hem 2 cm under the knee, as drafted.
-        let rests: Vec<(&str, f64)> = if dress {
+        // The empire dress: its hems as drafted.
+        let rests: Vec<(&str, f64)> = if empire {
+            let knee = body.leg[1].y + 0.02;
+            vec![
+                ("front hem", lowest("skirt-front") - knee),
+                ("back hem", lowest("skirt-back") - knee),
+            ]
+        } else if dress {
             let knee = body.leg[1].y + 0.02;
             vec![
                 ("front hem", lowest("front") - knee),
@@ -574,7 +622,11 @@ fn every_block_drapes_on_the_mannequin() {
             gap * 1000.
         );
         for (name, d) in rests {
-            let limit = if trousers || dress { 0.06 } else { 0.04 };
+            let limit = if trousers || dress || empire {
+                0.06
+            } else {
+                0.04
+            };
             assert!(
                 d.abs() < limit,
                 "{what}: the {name} rests {:.1} cm from where it was drafted",
