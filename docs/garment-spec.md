@@ -2115,6 +2115,66 @@ of the sweep compile, are sewn cleanly and start clear; the two skirt side front
 two side backs would meet at the centre on the apple figure's waist in one plane, so every
 skirt panel but the front has a layer of its own.
 
+### The bias-cut slip dress
+
+`kind: bias_dress` (`slip_dress`, `bias_cut_dress`, `bias_slip`), or `bodice: slip` on a
+dress, builds Armstrong's slip dress with a slinky skirt on the block's frame
+(`womenswear::slip`), re-expressed from *Patternmaking for Fashion Design*, "Patternmaking
+for bias-cut dresses" (Vionnet's bias: as it stretches in length its width decreases, the
+crossgrain hangs longer, the stretch does not return; the slip dress: a bra gathered under
+the bust over a princess bra lining, the princess bra top ¼ in. above the 3 in. bust arc
+and sloping lines to the centre back, a back strapless band with its darts closed and
+blended; the empire skirt on the true bias, drafted from the torso foundation by closing the
+waist darts, the darts' intake and an inch quartered at the hip and doubled at the hem, the
+side seam from the hip's outermost point through that mark, the hem parallel to the hip
+line; the bias allowed to stretch overnight with weights and the side seams and hem recut by
+the stretch; the bra-tops on the lengthwise grain, both skirts' bias running the same way),
+with Cloake's note that bias clings and falls softly and Erwin's that a narrow slip cut on
+the bias is unsatisfactory while a full evening dress cut so fits the hips snugly and flares
+below:
+
+- **The bra-top** is the block's frame over the bust: its edge 4.5 cm over the bust point at
+  the centre front and at the straps' roots (Armstrong's quarter inch over the bust arc),
+  the straps the engine's spaghetti straps, 2 cm wide, rooted over the bust points and sewn
+  at the shoulder line's middle front to back; the back a band 6 cm deep at the centre back
+  rising to the straps and the underarm. All the block's dart control closes under the bust,
+  as Armstrong's gathered bra has it: the side region of the front is turned about the bust
+  point by the bust dart's angle (8.3° on the mannequin), and the under-bust line is
+  fitted to the body's girth there with 2 cm of ease, as the empire line is, in a dart under
+  each bust and each shoulder blade up to 6 cm wide, the rest taken in at the side seams,
+  the same on both pieces so they stay congruent (on the mannequin darts 52 mm wide in front and 38 behind, the side seams taking in 2.1 cm, nothing left over). The under-bust seam
+  dips 2 cm at the centre front and at the sides and 3 at the centre back, as the empire's.
+- **The skirt**, front and back on the fold with their grain at 45°: its tops the under-bust
+  line with the darts closed, straight down to the hip, let out equally on both pieces to
+  the hip and 2 cm of ease, then straight to the hem by Armstrong's flare (the block's waist
+  darts and an inch, halved at each side seam edge: 7.4 cm on the mannequin, a 1.34 m hem), the hem
+  level, to mid-calf unless `length` says otherwise. The engine's cloth is orthotropic, so a
+  45° grain gives the skirt the bias's give along the body: it stretches under its own
+  weight as the book has it stretch overnight, and nothing is trimmed for it; the drape test
+  reports the drop.
+- **Zipped** in the left side seam through the bra-top and the skirt.
+- **Not modelled:** the gathered outer bra over the princess lining (one layer stands for
+  both, darted where hers gathers), the twist bodice, the all-in-one dress and the method
+  that measures the stretch first; the recut after the hang; a hem facing.
+
+![The bias-cut slip dress draped on the mannequin, from her left front
+](images/womenswear/bias-dress-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly):
+the bra-top's bust dart closes under the bust in a 52 mm dart (38 behind), the side seams
+take in 2.1 cm at the under-bust line, the skirt is let out 8.1 cm a side to the hip and
+flares 7.4 cm at each side seam edge to a 1.34 m hem. The dress settles in 3 s with both
+straps shut (every seam within 2.4 mm), its bra-top's edge 2.5 cm under the bust line at the
+centre front (drafted 4.5 cm over the frame's bust point) and its hems 3.4 (front) and 3.1
+cm (back) under mid-calf: the bias skirt stretching under its own weight, as Armstrong hangs
+it to do, and the dress hanging on its under-bust seam rather than its straps (straps 2 cm
+shorter at each end left it 1.3 cm lower). Found drafting it: a strap's two ends sewn with
+their ends crossed, or meeting on the shoulder's slope, locked 15 cm apart on one side with
+the strap caught under the shoulder; met 3 cm above the shoulder line and sewn straight, both
+shut in 0.3 s. The petite avatar compiles, is sewn cleanly and starts clear; of the six
+figures of the sweep, the one whose waist sits within a centimetre or two of its bust point
+is refused with that said, and the rest draft.
+
 ## A start round a shrunk body (29 December 2026, `#109`)
 
 Every garment starts on wraps placed clear of the body as it stands: a sleeved shell's is a

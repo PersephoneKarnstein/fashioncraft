@@ -180,7 +180,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 9] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 10] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -296,6 +296,12 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 9] = [
             "gown-back-right",
             "gown-back-left",
         ],
+    ),
+    (
+        r#"{"kind":"bias_dress"}"#,
+        "the bias-cut slip dress",
+        &["bra-front", "bra-back", "skirt-front", "skirt-back"],
+        &[],
     ),
 ];
 
@@ -415,7 +421,7 @@ fn every_block_drafts_across_the_size_range() {
                 Some(&avatar.0.vertices),
             ) {
                 Ok(c) => c,
-                Err(e) if e.contains("too close to its bust for an empire line") => {
+                Err(e) if e.contains("too close to its bust for a") => {
                     eprintln!("{what}: {e}");
                     continue;
                 }
@@ -469,12 +475,29 @@ fn drape(
                 })
                 .map(|s| {
                     let n = s.samples.len();
+                    // The middle sample's two ends, world cm: the terms with positive
+                    // weights are one side's, the negative the other's.
+                    let mid = &s.samples[n / 2].point;
+                    let side = |sign: f64| -> DVec3 {
+                        mid.terms
+                            .iter()
+                            .filter(|(_, w)| w.signum() == sign)
+                            .map(|(v, w)| state.x[*v] * w.abs())
+                            .sum()
+                    };
+                    let (pa, pb) = (side(1.), side(-1.));
                     format!(
-                        "{} {:.0}/{:.0}/{:.0}",
+                        "{} {:.0}/{:.0}/{:.0} [a ({:.0},{:.0},{:.0}) b ({:.0},{:.0},{:.0})]",
                         s.id,
                         s.samples[0].point.gap(&state.x).length() * 1000.,
                         s.samples[n / 2].point.gap(&state.x).length() * 1000.,
-                        s.samples[n - 1].point.gap(&state.x).length() * 1000.
+                        s.samples[n - 1].point.gap(&state.x).length() * 1000.,
+                        pa.x * 100.,
+                        pa.y * 100.,
+                        pa.z * 100.,
+                        pb.x * 100.,
+                        pb.y * 100.,
+                        pb.z * 100.
                     )
                 })
                 .collect();
@@ -562,6 +585,22 @@ fn every_block_drapes_on_the_mannequin() {
                 })
                 .unwrap_or(f64::NAN)
         };
+        // The highest point of a piece within 3 cm of the centre line: a top edge, not a strap.
+        let highest_centre = |piece: &str| -> f64 {
+            garment
+                .panels
+                .iter()
+                .find(|p| p.id == piece)
+                .map(|p| {
+                    p.vertices
+                        .clone()
+                        .map(|v| state.x[v])
+                        .filter(|x| x.x.abs() < 0.03)
+                        .map(|x| x.y)
+                        .fold(f64::NEG_INFINITY, f64::max)
+                })
+                .unwrap_or(f64::NAN)
+        };
         let highest = |piece: &str| -> f64 {
             garment
                 .panels
@@ -584,6 +623,7 @@ fn every_block_drapes_on_the_mannequin() {
             .panels
             .iter()
             .any(|p| p.id == "skirt-side-front-right");
+        let slip = garment.panels.iter().any(|p| p.id == "bra-front");
         let foundation =
             !dress && !gown && garment.panels.iter().any(|p| p.id == "side-front-right");
         let empire = garment.panels.iter().any(|p| p.id == "upper-front");
@@ -596,7 +636,20 @@ fn every_block_drapes_on_the_mannequin() {
         // The empire dress: its hems as drafted.
         // The evening gown: its hems 1.5 cm over the floor and the point of its lowered
         // waistline 6 cm under the waist, as drafted; where its top edge rests is reported.
-        let rests: Vec<(&str, f64)> = if gown {
+        // The bias slip: its hems at mid-calf as drafted (the bias stretches under its own
+        // weight: the drop is the measure); where its bra-top's edge rests is reported.
+        let rests: Vec<(&str, f64)> = if slip {
+            let midi = (body.leg[1].y + body.leg[2].y) / 2.;
+            let top = highest_centre("bra-front") - body.bust_y;
+            eprintln!(
+                "{what}: the bra-top's edge rests {:+.1} cm from the bust line at the centre front",
+                top * 100.
+            );
+            vec![
+                ("front hem", lowest("skirt-front") - midi),
+                ("back hem", lowest("skirt-back") - midi),
+            ]
+        } else if gown {
             let floor = body.floor_y + 0.015;
             let top = highest("front") - body.bust_y;
             eprintln!(
@@ -682,14 +735,14 @@ fn every_block_drapes_on_the_mannequin() {
         // The princess dress rests with the neck corner of one shoulder seam 2 cm open and the
         // zip's top 1 cm, where the back neck's two halves meet at the zip; the rest of its
         // seams are shut, and a 7 s drape changes nothing.
-        let seam_limit = if dress || gown { 0.025 } else { 0.015 };
+        let seam_limit = if dress || gown || slip { 0.025 } else { 0.015 };
         assert!(
             gap <= seam_limit,
             "{what}: {worst} is {:.1} mm open",
             gap * 1000.
         );
         for (name, d) in rests {
-            let limit = if trousers || dress || empire || gown {
+            let limit = if trousers || dress || empire || gown || slip {
                 0.06
             } else {
                 0.04

@@ -5163,6 +5163,7 @@ pub(super) fn chinese(text: &str) -> Option<&'static str> {
         "Princess dress" => "公主线连衣裙",
         "Empire dress" => "高腰连衣裙",
         "Evening gown" => "晚礼服",
+        "Bias slip dress" => "斜裁吊带裙",
         "+ Add layer" => "+ 添加缝合层",
         "Lay the pleats and close the window" => "设置褶裥并关闭窗口",
         _ => return None,

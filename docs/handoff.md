@@ -1,5 +1,28 @@
 # Repository handoff
 
+## Womenswear: the bias-cut slip dress (`feature/made-to-measure`) — 30 December 2026
+
+`kind: bias_dress` (`slip_dress`, `bias_cut_dress`, `bias_slip`), or `bodice: slip` on a
+dress: Armstrong's slip dress with a slinky skirt (*Patternmaking for Fashion Design*, the
+bias-cut chapter), in `womenswear::slip`: a bra-top with the engine's spaghetti straps (or
+strapless), every dart closed under the bust (the front's side region turned about the bust
+point by the bust dart's angle; `dart_for` solves each under-bust dart for the sewn length,
+the remainder over the 6 cm cap taken in at both side seams equally), over a skirt on the
+fold with its grain at 45°, let out to the hip and flaring by her quarter-and-double rule;
+zipped in the left side seam. On the Home card ("Bias slip dress"; Spanish, Chinese and
+Portuguese labels) and in the test's `BLOCKS`; the sweep tolerates the bra-top's refusal on
+a figure whose waist is within a centimetre or two of its bust point, as the empire's.
+Provenance, measurements and limits in
+[garment-spec.md](garment-spec.md#the-bias-cut-slip-dress).
+
+- Measured: on the mannequin the slip settles in 3 s with every seam within 2.4 mm, its bra-top's
+  edge 2.5 cm under the bust line and its hems 3.4 and 3.1 cm under mid-calf (the bias
+  stretching under its weight; the drape test allows 6 cm). Straps sewn crossed or meeting
+  on the shoulder's slope locked one side 15 cm open; met 3 cm above the line and sewn
+  straight they shut in 0.3 s. The test's trace now prints each strap seam's two ends.
+- Not done: the gathered bra over its lining (one darted layer), the twist bodice, the
+  all-in-one bias dress, the recut after the hang.
+
 ## Womenswear: the evening gown (`feature/made-to-measure`) — 29 December 2026
 
 `kind: evening_gown` (`ball_gown`, `gown`), or `bodice: gown` on a dress: Cloake's full skirt

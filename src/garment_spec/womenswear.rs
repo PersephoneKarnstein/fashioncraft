@@ -80,6 +80,17 @@
 //! times the bodice edge it is gathered onto, each seam edge flaring 8 cm to the hem (the
 //! book's amount for doubling a princess hem), to the floor; zipped at the centre back
 //! through both.
+//!
+//! **The bias-cut slip dress** (`kind: bias_dress`, or `bodice: slip` on a dress):
+//! Armstrong's slip dress with a slinky skirt (*Patternmaking for Fashion Design*,
+//! "Patternmaking for bias-cut dresses"): a bra-top whose darts all close under the bust,
+//! with spaghetti straps, over a skirt cut on the true bias and hung from the under-bust
+//! seam, drafted to the hip and flaring below it by her rule (the darts' intake and an inch,
+//! quartered at the hip and doubled at the hem). Here the bra-top is the block's frame over
+//! the bust with its side region turned about the bust point so the bust dart closes under
+//! the bust, the under-bust fitted to the body's girth as the empire line is, and the skirt
+//! panels carry a 45° grain, the engine's orthotropic cloth stretching on the bias as the
+//! book has it stretch overnight; nothing is trimmed for the stretch.
 use super::{
     BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, LAYER_GAP, Neckline, Piece,
     SLEEVE_CLOTH_STEP, Seg, Sew, Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z,
@@ -2668,6 +2679,458 @@ pub(super) fn empire(
         darts[0] * 1000.,
         darts[1] * 1000.,
         flare * 100.
+    ));
+    Ok(())
+}
+
+/// The bias-cut slip's bra-top: its top edge this far over the bust point at the centre front
+/// and at the straps' roots, metres on a 1.75 m body (Armstrong's princess bra top a quarter
+/// inch above the 3 in. bust arc).
+const SLIP_TOP: f64 = 0.045;
+/// The bra-top's side seam starts this far under the scye line, metres.
+const SLIP_SIDE_TOP: f64 = 0.01;
+/// The straps' width, metres (the engine's spaghetti straps).
+const SLIP_STRAP: f64 = 0.02;
+/// The back band's depth at the centre back, metres on a 1.75 m body.
+const SLIP_BAND_DEPTH: f64 = 0.06;
+/// How far above the shoulder line's middle the straps' ends meet, metres. The straps do
+/// not set where the dress rests (2 cm shorter at each end it rested 1.3 cm lower): it hangs
+/// on its under-bust seam.
+const SLIP_STRAP_RISE: f64 = 0.03;
+/// The skirt's ease at the hip, metres: the bias clings, Armstrong's slinky skirt is drafted
+/// to the hip and let out after the bias has stretched.
+const SLIP_HIP_EASE: f64 = 0.02;
+/// Added to the block's waist darts before they are quartered for the hem's flare
+/// (Armstrong's 1 in.), metres on a 1.75 m body.
+const SLIP_FLARE_EXTRA: f64 = 0.025;
+/// A bra-top's dart under the bust is at most this wide, metres.
+const SLIP_DART_MAX: f64 = 0.06;
+
+/// The width `d` of a dart centred on `x` at `y` between the edge's ends `a` and `b` that
+/// leaves the sewn edge as long as `target`: the two lengths from each end to the dart leg
+/// on its side.
+fn dart_for(a: DVec2, b: DVec2, x: f64, y: f64, target: f64) -> f64 {
+    let sewn = |d: f64| dart_sewn(a, b, x, y, d);
+    if sewn(0.) <= target {
+        return 0.;
+    }
+    let (mut lo, mut hi) = (0., SLIP_DART_MAX);
+    if sewn(hi) > target {
+        return hi;
+    }
+    for _ in 0..40 {
+        let mid = (lo + hi) / 2.;
+        if sewn(mid) > target {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (lo + hi) / 2.
+}
+
+/// The sewn length of an edge from `a` to `b` with a dart `d` wide centred on `x` at `y`:
+/// each end to the dart leg on its side.
+fn dart_sewn(a: DVec2, b: DVec2, x: f64, y: f64, d: f64) -> f64 {
+    let toward = |p: DVec2| DVec2::new(x + (d / 2.).copysign(p.x - x), y);
+    a.distance(toward(a)) + toward(b).distance(b)
+}
+
+/// The bias-cut slip dress on the block's frame: a bra-top with spaghetti straps, its bust
+/// dart closed under the bust, over a skirt cut on the true bias hung from the under-bust
+/// seam, flaring from the hip to `hem` (metres above the floor's origin); zipped in the left
+/// side seam.
+pub(super) fn slip(
+    d: &mut Draft,
+    spec: &GarmentSpec,
+    body: &Body,
+    b: &Block,
+    hem: f64,
+) -> Result<(), String> {
+    let strapless = match spec.straps {
+        Straps::Spaghetti => false,
+        Straps::Strapless => true,
+        _ => {
+            return Err(
+                "The bias slip has spaghetti straps or none (straps: spaghetti or strapless)"
+                    .into(),
+            );
+        }
+    };
+    if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
+        return Err("The bias slip keeps its bra-top's edge: leave neckline out".into());
+    }
+    let f = frame(body, b)?;
+    let s = body.scale();
+    let (y_w, y_s, bp) = (f.y_w, f.y_s, f.bust_point);
+    let [dip, dip_cb] = EMPIRE_DIPS.map(|k| k * s);
+    let y_e = (bp.y + EMPIRE_UNDER_BUST * s).min(y_w - 0.02 - dip_cb);
+    if y_e < bp.y + 0.01 {
+        return Err(format!(
+            "This avatar's waist is too close to its bust for a bra-top ({:.0} cm under the \
+             bust point)",
+            (y_w - bp.y) * 100.
+        ));
+    }
+    let (y_cf, y_side, y_cb) = (y_e + dip, y_e + dip, y_e + dip_cb);
+    let y_hip = y_w + (body.waist_y - body.hip_y).max(0.10 * s);
+    let y_hem = y_w + (body.waist_y - hem);
+    if y_hem < y_hip + 0.05 {
+        return Err("The slip reaches at least 5 cm below the hip".into());
+    }
+    if hem < body.floor_y + 0.005 {
+        return Err("The slip would reach below the floor".into());
+    }
+    let t = tops(&f, body);
+    // The under-bust: the body's girth there and its ease, shared as the bust's widths are.
+    let under = body.girth_at(body.shoulder_y - y_e) + EMPIRE_UNDER_EASE;
+    let t_e = ((y_e - y_s) / (y_w - y_s)).clamp(0., 1.);
+    let mut side_in = f.side_in * t_e + EMPIRE_SIDE_IN * s;
+    let targets = [
+        under / 2. * (f.w_front / f.half),
+        under / 2. * (f.w_back / f.half),
+    ];
+    let (x_p, x_b) = (f.x_front_dart, f.x_back_dart);
+    let w = SLIP_STRAP;
+    let at = |p: DVec2, name: &str| Seg {
+        at: p,
+        name: name.into(),
+        bend: None,
+    };
+    // The front: the straps' roots over the bust point, the shoulder line's middle; the
+    // side region turned outward about the bust point by the block's bust dart, which so
+    // closes under the bust (Armstrong: every dart but the one under the bust closed).
+    let top_f = bp.y - SLIP_TOP * s;
+    let neck_f = t
+        .front
+        .iter()
+        .find(|g| g.name == "shoulder-right")
+        .unwrap()
+        .at;
+    let tip_f = {
+        let m = &f.m;
+        let y_top = neck_f.y;
+        DVec2::new(
+            neck_f.x
+                + (m.shoulder * m.shoulder - (0.015 - y_top).powi(2))
+                    .max(0.)
+                    .sqrt(),
+            0.015,
+        )
+    };
+    // The straps' ends meet above the shoulder's slope, not on it: on it, a strap end pulled
+    // across from the far side of the body caught under the shoulder and rested 15 cm short.
+    let shoulder_at = |neck: DVec2, tip: DVec2| {
+        let x = (neck.x + tip.x) / 2.;
+        DVec2::new(x, neck.y + (tip.y - neck.y) * 0.5 - SLIP_STRAP_RISE)
+    };
+    let st_f = shoulder_at(neck_f, tip_f);
+    let dart_point = bp - DVec2::new(0., DART_SHORT_OF_BUST);
+    let theta = f.m.dart / neck_f.distance(dart_point);
+    let turn = glam::DMat2::from_angle(-theta);
+    let turned = |p: DVec2| bp + turn * (p - bp);
+    let cf_e = DVec2::new(0., y_cf);
+    let cb_e = DVec2::new(0., y_cb);
+    // What a dart as wide as the cap leaves over the target on each piece is taken in at
+    // the side seams, the same on both so they stay congruent, and the darts solved again.
+    let over = |side_in: f64| {
+        let e_s = turned(DVec2::new(f.w_front - side_in, y_side));
+        let e_sb = DVec2::new(f.w_back - side_in, y_side);
+        let sewn = |a: DVec2, b: DVec2, x: f64, y: f64| dart_sewn(a, b, x, y, SLIP_DART_MAX);
+        (sewn(e_s, cf_e, x_p, y_e) - targets[0]).max(sewn(e_sb, cb_e, x_b, y_side) - targets[1])
+    };
+    let extra_in = over(side_in).max(0.);
+    side_in += extra_in;
+    let side_top_f = turned(DVec2::new(
+        f.w_front - STRAPLESS_TOP_IN,
+        y_s + SLIP_SIDE_TOP,
+    ));
+    let e_s = turned(DVec2::new(f.w_front - side_in, y_side));
+    let d_f = dart_for(e_s, cf_e, x_p, y_e, targets[0]);
+    let (fa, fb) = (
+        DVec2::new(x_p - d_f / 2., y_e),
+        DVec2::new(x_p + d_f / 2., y_e),
+    );
+    let mut front = vec![curved(
+        DVec2::new(0., top_f),
+        "top-right",
+        DVec2::new(0.4 * (x_p - w / 2.), top_f),
+        DVec2::new(0.7 * (x_p - w / 2.), top_f),
+    )];
+    if strapless {
+        front.push(at(DVec2::new(x_p, top_f), "top-right-2"));
+    } else {
+        front.push(at(DVec2::new(x_p - w / 2., top_f), "strap-right-inner"));
+        front.push(at(DVec2::new(st_f.x - w / 2., st_f.y), "shoulder-right"));
+        front.push(at(DVec2::new(st_f.x + w / 2., st_f.y), "strap-right-outer"));
+        front.push(at(DVec2::new(x_p + w / 2., top_f), "underarm-right"));
+    }
+    front.push(at(side_top_f, "side-right"));
+    front.push(at(e_s, "ub-right"));
+    if d_f > 0.004 {
+        front.push(at(fb, "ub-dart-right-a"));
+        front.push(at(dart_point, "ub-dart-right-b"));
+        front.push(at(fa, "ub-right-2"));
+    } else {
+        front.push(at(DVec2::new(x_p, y_e), "ub-right-2"));
+    }
+    let bra_front = symmetric(front, cf_e);
+    // The back: a band, its top rising from the centre back to the straps' roots and the
+    // underarm, a dart under each shoulder blade.
+    let neck_b = t
+        .back
+        .iter()
+        .find(|g| g.name == "shoulder-right")
+        .unwrap()
+        .at;
+    let tip_b = {
+        let m = &f.m;
+        let y10 = BACK_NECK_RISE + m.scye_depth / 5. - 0.007;
+        let back_shoulder = m.shoulder + BACK_SHOULDER_DART.0;
+        DVec2::new(
+            neck_b.x + (back_shoulder * back_shoulder - y10 * y10).max(0.).sqrt(),
+            y10,
+        )
+    };
+    let st_b = shoulder_at(neck_b, tip_b);
+    let root_b = DVec2::new(st_b.x - 0.01, y_s - 0.01);
+    let top_cb = y_cb - SLIP_BAND_DEPTH * s;
+    let side_top_b = DVec2::new(f.w_back - STRAPLESS_TOP_IN, y_s + SLIP_SIDE_TOP);
+    let e_sb = DVec2::new(f.w_back - side_in, y_side);
+    let d_b = dart_for(e_sb, cb_e, x_b, y_side, targets[1]);
+    let (ba, bb) = (
+        DVec2::new(x_b - d_b / 2., y_side),
+        DVec2::new(x_b + d_b / 2., y_side),
+    );
+    let mut back = Vec::new();
+    if strapless {
+        back.push(curved(
+            DVec2::new(0., top_cb),
+            "top-right",
+            DVec2::new(0.5 * side_top_b.x, top_cb),
+            DVec2::new(
+                0.8 * side_top_b.x,
+                side_top_b.y + 0.3 * (top_cb - side_top_b.y),
+            ),
+        ));
+    } else {
+        let inner = DVec2::new(root_b.x - w / 2., root_b.y);
+        back.push(curved(
+            DVec2::new(0., top_cb),
+            "top-right",
+            DVec2::new(0.5 * inner.x, top_cb),
+            DVec2::new(0.8 * inner.x, inner.y + 0.3 * (top_cb - inner.y)),
+        ));
+        back.push(at(inner, "strap-right-inner"));
+        back.push(at(DVec2::new(st_b.x - w / 2., st_b.y), "shoulder-right"));
+        back.push(at(DVec2::new(st_b.x + w / 2., st_b.y), "strap-right-outer"));
+        back.push(at(
+            DVec2::new(root_b.x + w / 2., root_b.y),
+            "underarm-right",
+        ));
+    }
+    back.push(at(side_top_b, "side-right"));
+    back.push(at(e_sb, "ub-right"));
+    if d_b > 0.004 {
+        back.push(at(bb, "ub-dart-right-a"));
+        back.push(at(DVec2::new(x_b, y_side - 0.06 * s), "ub-dart-right-b"));
+        back.push(at(ba, "ub-right-2"));
+    } else {
+        back.push(at(DVec2::new(x_b, y_side), "ub-right-2"));
+    }
+    let bra_back = symmetric(back, cb_e);
+    // The skirts, on the true bias: their tops the under-bust line with the darts closed,
+    // straight down to the hip, let out to it equally on both pieces, then straight to the
+    // hem, flaring by Armstrong's rule (the darts' intake and an inch, quartered at the hip
+    // and doubled at the hem).
+    // The skirts' tops: the first length to the dart, the second as long as the bra's
+    // from the dart to the side, ending on the under-bust line's side level on both pieces
+    // (the front's turned side ends a little above it), so the side seams are congruent.
+    let p1 = fa;
+    let second = |p1: DVec2, len: f64| {
+        DVec2::new(
+            p1.x + (len * len - (y_side - p1.y).powi(2)).max(0.).sqrt(),
+            y_side,
+        )
+    };
+    let p2 = second(p1, e_s.distance(fb));
+    let p1b = ba;
+    let p2b = second(p1b, e_sb.distance(bb));
+    let hip_half = (body.hip + SLIP_HIP_EASE) / 2.;
+    let let_out = ((hip_half - (p2.x + p2b.x)) / 2.).max(0.);
+    let hip_f = DVec2::new(p2.x + let_out, y_hip);
+    let hip_b = DVec2::new(p2b.x + let_out, y_hip);
+    let intake = f.front_dart + f.back_dart + SLIP_FLARE_EXTRA * s;
+    let mut flare = intake / 2.;
+    let legs = body.legs_quarter(hem);
+    let short = legs - (hip_f.x + flare).min(hip_b.x + flare);
+    if short > 0. {
+        flare += short;
+        d.notes.push(format!(
+            "The hem was widened to {:.0} cm round to clear the avatar's stance",
+            (hip_f.x + hip_b.x + 2. * flare) * 200.
+        ));
+    }
+    let skirt = |top: DVec2, p1: DVec2, p2: DVec2, hip: DVec2| {
+        symmetric(
+            vec![
+                at(top, "top-right"),
+                at(p1, "top-right-2"),
+                at(p2, "side-right"),
+                at(hip, "side-right-2"),
+                at(DVec2::new(hip.x + flare, y_hem), "hem-right"),
+            ],
+            DVec2::new(0., y_hem),
+        )
+    };
+    let skirt_front = skirt(cf_e, p1, p2, hip_f);
+    let skirt_back = skirt(cb_e, p1b, p2b, hip_b);
+    let (front_z, back_z) = bodice_z(body, spec);
+    let origin = |x: f64, z: f64| DVec3::new(x, body.shoulder_y, z);
+    d.pieces.push(Piece::new(
+        "bra-front",
+        "bra-top front",
+        bra_front,
+        origin(0., front_z),
+    ));
+    let mut sk = Piece::new(
+        "skirt-front",
+        "skirt front",
+        skirt_front,
+        origin(0., front_z + LAYER_GAP),
+    );
+    sk.grain = 45.;
+    d.pieces.push(sk);
+    d.pieces.push(Piece::new(
+        "bra-back",
+        "bra-top back",
+        bra_back,
+        origin(0., back_z),
+    ));
+    let mut sk = Piece::new(
+        "skirt-back",
+        "skirt back",
+        skirt_back,
+        origin(0., back_z - LAYER_GAP),
+    );
+    sk.grain = 45.;
+    d.pieces.push(sk);
+    let r = |p: &str, e: &str| (p.to_owned(), e.to_owned());
+    let fwd = |v: Vec<(String, String)>, forward: bool| -> Vec<(String, String)> {
+        if forward {
+            v
+        } else {
+            v.into_iter().rev().collect()
+        }
+    };
+    for side in ["right", "left"] {
+        let right = side == "right";
+        if !strapless {
+            // The straps' ends meet as the block's shoulders do, not crossed: sewn crossed,
+            // the left strap locked 15 cm open.
+            d.sew(
+                &format!("shoulder-{side}"),
+                vec![r("bra-front", &format!("shoulder-{side}"))],
+                vec![r("bra-back", &format!("shoulder-{side}"))],
+                false,
+                false,
+            );
+        }
+        d.sew(
+            &format!("side-{side}"),
+            vec![r("bra-front", &format!("side-{side}"))],
+            vec![r("bra-back", &format!("side-{side}"))],
+            false,
+            false,
+        );
+        let dart = |d: &mut Draft, id: String, piece: &str| {
+            let (a, b) = (format!("ub-dart-{side}-a"), format!("ub-dart-{side}-b"));
+            d.sews.push(Sew {
+                id,
+                a: vec![r(piece, if right { &a } else { &b })],
+                b: vec![r(piece, if right { &b } else { &a })],
+                reverse_b: true,
+                ease: false,
+            });
+        };
+        if d_f > 0.004 {
+            dart(d, format!("ub-dart-front-{side}"), "bra-front");
+        }
+        if d_b > 0.004 {
+            dart(d, format!("ub-dart-back-{side}"), "bra-back");
+        }
+        for part in ["front", "back"] {
+            d.sew(
+                &format!("empire-{part}-{side}"),
+                fwd(
+                    vec![
+                        r(&format!("bra-{part}"), &format!("ub-{side}")),
+                        r(&format!("bra-{part}"), &format!("ub-{side}-2")),
+                    ],
+                    right,
+                ),
+                fwd(
+                    vec![
+                        r(&format!("skirt-{part}"), &format!("top-{side}")),
+                        r(&format!("skirt-{part}"), &format!("top-{side}-2")),
+                    ],
+                    right,
+                ),
+                true,
+                false,
+            );
+        }
+        d.sew(
+            &format!("skirt-side-{side}"),
+            fwd(
+                vec![
+                    r("skirt-front", &format!("side-{side}")),
+                    r("skirt-front", &format!("side-{side}-2")),
+                ],
+                right,
+            ),
+            fwd(
+                vec![
+                    r("skirt-back", &format!("side-{side}")),
+                    r("skirt-back", &format!("side-{side}-2")),
+                ],
+                right,
+            ),
+            false,
+            false,
+        );
+    }
+    d.zippers.push(r("bra-front", "side-left"));
+    d.zippers.push(r("skirt-front", "side-left"));
+    d.built.push(
+        if strapless {
+            "strapless"
+        } else {
+            "spaghetti straps"
+        }
+        .into(),
+    );
+    d.built.push(format!(
+        "bias-cut slip dress on the bodice block: a bra-top {:.1} cm over the bust point with \
+         its bust dart closed under the bust ({:.0} mm wide, {:.0} behind), a skirt cut on the \
+         true bias hung from the under-bust seam at {:.0} cm, let out {:.1} cm a side to the \
+         hip and flaring {:.1} cm at each side seam edge to a {:.2} m hem, zipped in the left \
+         side seam",
+        SLIP_TOP * s * 100.,
+        d_f * 1000.,
+        d_b * 1000.,
+        under * 100.,
+        let_out * 100.,
+        flare * 100.,
+        (hip_f.x + hip_b.x + 2. * flare) * 2.
+    ));
+    d.notes.push(format!(
+        "Bias slip: the side region turned {:.1}° about the bust point to close the bust dart \
+         under the bust; the side seams take in {:.1} cm at the under-bust line ({:.1} of it \
+         what the darts could not); the skirts' grain at 45°",
+        theta.to_degrees(),
+        side_in * 100.,
+        extra_in * 100.
     ));
     Ok(())
 }
