@@ -67,6 +67,7 @@ pub(super) const MEASURED: &[(&str, &[(&str, &str)])] = &[
             ("Empire dress", "empire_dress"),
             ("Evening gown", "evening_gown"),
             ("Bias slip dress", "bias_dress"),
+            ("Tailored jacket", "tailored_jacket"),
         ],
     ),
     (
@@ -773,6 +774,7 @@ pub(super) fn spanish(text: &str) -> Option<&'static str> {
         "Empire dress" => "Vestido de corte imperio",
         "Evening gown" => "Vestido de noche",
         "Bias slip dress" => "Vestido lencero al bies",
+        "Tailored jacket" => "Chaqueta sastre",
         "Menswear" => "Hombre",
         "Lingerie" => "Lencería",
         "Underwear and swimwear" => "Ropa interior y baño",

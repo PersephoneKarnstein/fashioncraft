@@ -34,10 +34,10 @@
 //! avatar's vertices when given), sleeves and cuffs wrapped round the arms or, for raglan
 //! sleeves, flat beside them.
 use super::{
-    BACK_Z, Block, Body, Collar, Cuffs, Draft, DraftTrim, FRONT_Z, FrontOpening, GarmentSpec,
-    HemBand, Kind, LAYER_GAP, LapelStyle, Length, Neckline, Piece, Pocket, Pockets, Seg,
-    SleeveStyle, Straps, WRIST_GAP, add_sleeves, curved, lengthen_top, mirror_path, seg, style,
-    symmetric, top_right,
+    BACK_Z, Block, Bodice, Body, Collar, Cuffs, Draft, DraftTrim, FRONT_Z, FrontOpening,
+    GarmentSpec, HemBand, Kind, LAYER_GAP, LapelStyle, Length, Neckline, Piece, Pocket, Pockets,
+    Seg, SleeveStyle, Straps, WRIST_GAP, add_sleeves, curved, lengthen_top, mirror_path, seg,
+    style, symmetric, top_right,
 };
 use crate::garment::{
     domain::InternalLine,
@@ -246,7 +246,12 @@ pub(super) fn draft(
         ));
     }
     let mut ignored: Vec<&str> = Vec::new();
-    if spec.bodice.is_some() || spec.ruching.is_some() {
+    // `bodice: block` on a jacket asks for the women's tailored cut (`womens_cut`).
+    if spec
+        .bodice
+        .is_some_and(|b| !(b == Bodice::Block && spec.kind == Kind::Jacket))
+        || spec.ruching.is_some()
+    {
         ignored.push("bodice");
     }
     if spec.leg_cut.is_some() {
@@ -981,6 +986,126 @@ pub(super) fn shell(
     }))
 }
 
+/// How deep a jacket's armhole is under its shoulder tip: deep enough for its sleeve's tube
+/// to reach the underarm from the tip.
+fn armhole_for(chest: f64, shoulder: f64, sleeve_width: f64, sleeves: bool) -> f64 {
+    let mut armhole = (4. * chest * 0.22).max(0.17);
+    if sleeves {
+        let reach = (chest - shoulder).abs();
+        armhole = armhole.max(
+            ((sleeve_width / 2. + 0.03).powi(2) - reach * reach)
+                .max(0.)
+                .sqrt(),
+        );
+    }
+    armhole
+}
+
+/// The women's tailored jacket's side seams are shaped in this much at the waist, each edge,
+/// metres on a 1.75 m body (Aldrich's standard shaping for a fitted tailored jacket: 1.5 to
+/// 2 cm at each side seam edge, with a back seam and darts the engine's shell does not cut).
+const WOMENS_WAIST_IN: f64 = 0.025;
+/// The women's tailored jacket's lapel, as a share of the men's suit's: a slim lapel.
+const WOMENS_LAPEL: f64 = 0.8;
+/// Aldrich's shoulder ease on the women's tailored jacket block, metres: the shoulder seam
+/// ends at the measured shoulder point and this, with no extension and no pad.
+const WOMENS_SHOULDER_EASE: f64 = 0.005;
+
+/// Whether a jacket is cut to the women's tailored block (`bodice: block` on a jacket,
+/// `kind: tailored_jacket`): the shoulder at the measured point, the side seams shaped at
+/// the waist, a slim lapel, after Aldrich's tailored jacket block for women.
+pub(super) fn womens_cut(spec: &GarmentSpec) -> bool {
+    spec.kind == Kind::Jacket && spec.bodice == Some(Bodice::Block)
+}
+
+/// Shapes the shell's side seams in at the waist by `take_in` at each edge: a waist point on
+/// each front and the back, the side seams sewn as two lengths. After the waistcoat's
+/// shaping, before the fronts are tailored.
+fn shape_waist(d: &mut Draft, b: &Block, body: &Body, take_in: f64) -> Result<(), String> {
+    let s = body.scale();
+    let (fr, fl, bk) = ("bodice-front-right", "bodice-front-left", "bodice-back");
+    let front = d.piece(fr).clone();
+    let o = &front.outline;
+    let find = |name: &str| {
+        o.iter()
+            .position(|sg| sg.name == name)
+            .ok_or_else(|| format!("A shaped jacket is cut from a shell with a {name}"))
+    };
+    let (i_side, i_hem) = (find("side-right")?, find("hem-right")?);
+    if i_hem != i_side + 1 {
+        return Err("A shaped jacket's side runs straight from the underarm to the hem".into());
+    }
+    let under = o[i_side].at;
+    let corner = o[i_hem].at;
+    let waist_y = b.waist_y.max(under.y + 0.08 * s).min(corner.y - 0.06 * s);
+    if waist_y < under.y + 0.06 * s {
+        return Err("This avatar's underarm is too close to its hip for a shaped jacket".into());
+    }
+    let shaped_at = |under: DVec2, corner: DVec2| {
+        let t = ((waist_y - under.y) / (corner.y - under.y)).clamp(0., 1.);
+        DVec2::new(under.x + (corner.x - under.x) * t - take_in, waist_y)
+    };
+    let waist = shaped_at(under, corner);
+    let mut right: Vec<Seg> = o.clone();
+    right.insert(i_hem, seg(waist.x, waist.y, "side-right-2"));
+    let left = mirror_path(&right, right[0].at);
+    for (id, outline) in [(fr, &right), (fl, &left)] {
+        let piece = d
+            .pieces
+            .iter_mut()
+            .find(|p| p.id == id)
+            .expect("the shell's fronts");
+        piece.outline = outline.clone();
+    }
+    {
+        let back = d
+            .pieces
+            .iter_mut()
+            .find(|p| p.id == bk)
+            .expect("the shell's back");
+        let o = back.outline.clone();
+        let mut shaped: Vec<Seg> = Vec::with_capacity(o.len() + 2);
+        for (i, sg) in o.iter().enumerate() {
+            let next = o[(i + 1) % o.len()].at;
+            if sg.name == "side-right" {
+                let w = shaped_at(sg.at, next);
+                shaped.push(sg.clone());
+                shaped.push(seg(w.x, w.y, "side-right-2"));
+            } else if sg.name == "side-left" {
+                // The left side runs up from the hem corner to the underarm, and is shaped
+                // inward toward the centre, the other way.
+                let mut w = shaped_at(next, sg.at);
+                w.x += 2. * take_in;
+                shaped.push(Seg {
+                    name: "side-left-2".into(),
+                    ..sg.clone()
+                });
+                shaped.push(seg(w.x, w.y, "side-left"));
+            } else {
+                shaped.push(sg.clone());
+            }
+        }
+        back.outline = shaped;
+    }
+    d.sews
+        .retain(|sw| sw.id != "side-right" && sw.id != "side-left");
+    sew_flat(
+        d,
+        "side-right",
+        vec![r(fr, "side-right"), r(fr, "side-right-2")],
+        vec![r(bk, "side-right"), r(bk, "side-right-2")],
+        false,
+    );
+    sew_flat(
+        d,
+        "side-left",
+        vec![r(fl, "side-left-2"), r(fl, "side-left")],
+        vec![r(bk, "side-left-2"), r(bk, "side-left")],
+        false,
+    );
+    Ok(())
+}
+
 /// A jacket's block: a jacket's ease at the bust and hip, no waist shaping, an armhole deep
 /// enough for its sleeve.
 pub(super) fn block(body: &Body, ease: f64, sleeves: bool) -> (Block, f64) {
@@ -993,15 +1118,7 @@ pub(super) fn block(body: &Body, ease: f64, sleeves: bool) -> (Block, f64) {
     // solver's order decided in the first tenth of a second) and the other sleeve's underarm
     // stayed 8 to 9 cm open round the arm.
     let sleeve_width = 0.34 * s + 0.06;
-    let mut armhole = (4. * chest * 0.22).max(0.17);
-    if sleeves {
-        let reach = (chest - shoulder).abs();
-        armhole = armhole.max(
-            ((sleeve_width / 2. + 0.03).powi(2) - reach * reach)
-                .max(0.)
-                .sqrt(),
-        );
-    }
+    let armhole = armhole_for(chest, shoulder, sleeve_width, sleeves);
     (
         Block {
             neck,
@@ -1938,6 +2055,14 @@ fn jacket(
         0.14
     };
     let (mut b, sleeve_width) = block(body, ease, has_sleeves);
+    let womens = womens_cut(spec);
+    if womens {
+        // Aldrich's tailored jacket block for women: the shoulder seam to the measured
+        // shoulder point and 0.5 cm, no extension and no pad; the armhole deepened for the
+        // sleeve from there.
+        b.shoulder = (body.shoulders / 2. + WOMENS_SHOULDER_EASE * s).max(b.neck + 0.055 * s);
+        b.underarm = 0.04 + armhole_for(b.chest, b.shoulder, sleeve_width, has_sleeves);
+    }
     if o.opening == FrontOpening::SingleBreasted
         && spec.lapel.unwrap_or_default() == LapelStyle::Notched
         && body.hip > body.bust
@@ -2044,6 +2169,9 @@ fn jacket(
             o.opening
         },
     )?;
+    if womens && !vest {
+        shape_waist(d, &b, body, WOMENS_WAIST_IN * s)?;
+    }
     let tailoring = if vest {
         Some(waistcoat_fronts(
             d,
@@ -2062,6 +2190,7 @@ fn jacket(
             spec.lapel.unwrap_or_default(),
             &torso,
             spec.fabric.as_deref(),
+            if womens { WOMENS_LAPEL } else { 1. },
         )?)
     } else {
         if spec.lapel.is_some() {
@@ -2070,6 +2199,28 @@ fn jacket(
         }
         None
     };
+    if tailored && !vest {
+        // The numbers a tailored jacket is compared by, the men's cut and the women's alike.
+        let waist_round = 4. * (b.chest - if womens { WOMENS_WAIST_IN * s } else { 0. });
+        d.notes.push(format!(
+            "Tailored jacket: shoulders {:.1} cm point to point (the body's {:.1}), {:.0} cm of \
+             ease round the bust, the waist {:.0} cm round over the body's {:.0}, the hem {:.0} \
+             cm round, the lapel {:.1} cm wide{}",
+            2. * b.shoulder * 100.,
+            body.shoulders * 100.,
+            (4. * b.chest - body.bust) * 100.,
+            waist_round * 100.,
+            body.waist * 100.,
+            4. * hem_x * 100.,
+            0.08 * s * if womens { WOMENS_LAPEL } else { 1. } * 100.,
+            if womens {
+                "; the women's tailored cut: no shoulder extension or pad, the side seams \
+                 shaped at the waist, a slim lapel"
+            } else {
+                ""
+            }
+        ));
+    }
     d.built.push(format!(
         "{} {}, {:.0} cm from the shoulder, {}",
         match length {
@@ -2391,6 +2542,7 @@ pub(super) fn world_points(d: &Draft, id: &str, step: f64) -> Vec<DVec3> {
 /// and round the rim of each button): one column on the centre line, or two (the over front's
 /// buttonholes to the under front's buttons on the wearer's right, the over front's buttons to
 /// buttonholes in the under front's extension on the wearer's left).
+#[allow(clippy::too_many_arguments)]
 fn tailor_fronts(
     d: &mut Draft,
     body: &Body,
@@ -2399,6 +2551,7 @@ fn tailor_fronts(
     lapel: LapelStyle,
     torso: &TorsoWrap,
     fabric: Option<&str>,
+    lapel_scale: f64,
 ) -> Result<Tailoring, String> {
     let s = body.scale();
     let ext = if double {
@@ -2452,14 +2605,15 @@ fn tailor_fronts(
     // peaked lapels to 7.4 cm lateral width and 4.0 cm gorge width (matching notched lapels'
     // collar reach while rising 5 cm higher toward the shoulder) so the peak stays clear of the
     // front armhole seam on narrow-shouldered builds.
+    // `lapel_scale` narrows the lapel (the women's tailored cut's slim lapel).
     let ((ap, cp), (aq, cq)) = match lapel {
         LapelStyle::Notched => (
-            (l - 0.045 * s, (0.08 + extra) * s),
-            (l - 0.01 * s, (0.04 + extra) * s),
+            (l - 0.045 * s, (0.08 + extra) * s * lapel_scale),
+            (l - 0.01 * s, (0.04 + extra) * s * lapel_scale),
         ),
         LapelStyle::Peaked => (
-            (l + 0.005 * s, (0.074 + extra) * s),
-            (l - 0.018 * s, (0.04 + extra) * s),
+            (l + 0.005 * s, (0.074 + extra) * s * lapel_scale),
+            (l - 0.018 * s, (0.04 + extra) * s * lapel_scale),
         ),
     };
     let (p, q) = (at(ap, cp), at(aq, cq));

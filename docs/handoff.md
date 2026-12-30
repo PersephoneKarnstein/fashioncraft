@@ -1,5 +1,30 @@
 # Repository handoff
 
+## Womenswear: the tailored jacket (`feature/made-to-measure`) — 30 December 2026
+
+`kind: tailored_jacket` (`womens_suit_jacket`, `womens_suit`), or `bodice: block` on a
+jacket: the suit jacket's machinery on the women's tailored block (`outerwear::womens_cut`),
+after Aldrich's tailored jacket blocks, cut to a modern line: the shoulder at the measured
+point and 0.5 cm with no extension or pad (the men's block extends 2 cm a side), the side
+seams shaped in 2.5 cm at each edge at the waist (`shape_waist`, the waistcoat's shaping
+generalised: a waist point on the fronts and the back, the side seams sewn as two lengths),
+a lapel four fifths of the men's (`tailor_fronts` takes a lapel scale), hip length. Every
+tailored jacket's notes now carry its comparison numbers (shoulders, bust ease, waist, hem,
+lapel) for the owner's later regression against the men's cut on a mannequin reshaped toward
+the male proportions. The womenswear test builds every block through `dressing::compile` and
+drapes a dressed one with `dressing::run`, open first and buttoned after 2 s, as the menswear
+test does. On the Home card ("Tailored jacket"; Spanish, Chinese and Portuguese labels).
+Provenance, measurements and limits in
+[garment-spec.md](garment-spec.md#the-tailored-jacket).
+
+- Measured: on the mannequin the jacket is dressed in 1.8 s with every seam within 1.1 mm and rests,
+  buttoned, within 2 cm of its drafted hems with every seam within 1.2 mm; shoulders 36.2
+  cm over the body's 35.2 (the men's block: 39.2), the waist 90 cm over 70, the lapel 6.4
+  cm. The compile test checks a dressed block's start against the body as it is dressed
+  (`dressed.start`), not as it stands.
+- Not done: the bust dart, the back seam and panel line, the front dart, a pad, lining and
+  facings; the reshape regression waits on the alterations work.
+
 ## Womenswear: the bias-cut slip dress (`feature/made-to-measure`) — 30 December 2026
 
 `kind: bias_dress` (`slip_dress`, `bias_cut_dress`, `bias_slip`), or `bodice: slip` on a

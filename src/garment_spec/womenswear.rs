@@ -91,6 +91,11 @@
 //! the bust, the under-bust fitted to the body's girth as the empire line is, and the skirt
 //! panels carry a 45° grain, the engine's orthotropic cloth stretching on the bias as the
 //! book has it stretch overnight; nothing is trimmed for the stretch.
+//!
+//! **The tailored jacket** (`kind: tailored_jacket`, or `bodice: block` on a jacket) lives
+//! in `outerwear.rs` (`womens_cut`, `shape_waist`): the suit jacket's machinery on Aldrich's
+//! tailored jacket block, the shoulder at the measured point with no extension or pad, the
+//! side seams shaped at the waist, a slim lapel, hip length.
 use super::{
     BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, LAYER_GAP, Neckline, Piece,
     SLEEVE_CLOTH_STEP, Seg, Sew, Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z,

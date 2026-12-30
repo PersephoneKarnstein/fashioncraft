@@ -7,7 +7,9 @@
 use fashioncraft::{
     agent_check, agent_ops,
     avatar::{MeshCollider, SurfaceMesh, diagnostics::check_vbd_initialization},
+    avatar_rig::{Pose, Rig},
     avatar_shape::{BodyMeasurements, measure, reshape},
+    dressing::{self, Dressed},
     garment::{CompiledGarment, GarmentTemplate, arrangement::load_sidecar, seam::audit},
     garment_spec::{self, Body, GarmentSpec},
     model::State,
@@ -74,11 +76,24 @@ fn spec(v: Value) -> GarmentSpec {
     serde_json::from_value(v).unwrap()
 }
 
-fn build(v: &Value, avatar: &Avatar) -> garment_spec::Compiled {
-    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
-    garment_spec::compile(&spec(v.clone()), &body, Some(&avatar.0.vertices))
-        .unwrap_or_else(|e| panic!("{v}: {e}"))
+/// A block compiled for the avatar, with how it is put on: a jacket with a two-piece
+/// sleeve is dressed with the arms raised (`dressing::compile`), the rest start on the body
+/// as it stands.
+fn build(v: &Value, avatar: &Avatar) -> Dressed {
+    let rig = Rig::new(&avatar.1, &avatar.0).ok();
+    dressing::compile(
+        &spec(v.clone()),
+        &avatar.0,
+        &avatar.1,
+        rig.as_ref(),
+        &Pose::default(),
+    )
+    .unwrap_or_else(|e| panic!("{v}: {e}"))
 }
+
+/// A buttoned garment put on with the body moving is dressed open and buttoned this many
+/// seconds in, as the menswear test does.
+const BUTTON_AFTER: f64 = 2.0;
 
 /// The sewing audit is valid and every seam but those in `eased` joins equal lengths along
 /// every span.
@@ -180,7 +195,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 10] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 11] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -303,6 +318,30 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 10] = [
         &["bra-front", "bra-back", "skirt-front", "skirt-back"],
         &[],
     ),
+    (
+        r#"{"kind":"tailored_jacket"}"#,
+        "the tailored jacket",
+        &[
+            "bodice-front-right",
+            "bodice-front-left",
+            "bodice-back",
+            "lapel-right",
+            "lapel-left",
+            "collar-upper",
+            "sleeve-top-right",
+            "sleeve-top-left",
+            "sleeve-under-right",
+            "sleeve-under-left",
+            "welt-right",
+            "welt-left",
+        ],
+        &[
+            "sleeve-right-front",
+            "sleeve-right-back",
+            "sleeve-left-front",
+            "sleeve-left-back",
+        ],
+    ),
 ];
 
 /// A block's spec as JSON, with `more` folded in.
@@ -340,7 +379,8 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
                 continue;
             }
             let what = format!("{called} on {name}");
-            let c = build(&block_spec(json, json!({})), &avatar);
+            let dressed = build(&block_spec(json, json!({})), &avatar);
+            let c = &dressed.built;
             let t = &c.template;
             let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
             for piece in pieces {
@@ -348,7 +388,8 @@ fn every_block_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
             }
             assert_eq!(ids.len(), pieces.len(), "{what}: {ids:?}");
             sewn_cleanly(t, &what, eased);
-            starts_clear(t, &avatar.0, &what);
+            // A dressed block starts round the body as it is dressed, the arms raised.
+            starts_clear(t, &dressed.start, &what);
             if std::env::var_os("WOMENSWEAR_NECK").is_some() {
                 let body = Body::measure(&avatar.0, &avatar.1).unwrap();
                 for k in 0..=12 {
@@ -441,21 +482,79 @@ fn drape(
     avatar: &Avatar,
     seconds: f64,
     what: &str,
+    dressed: &Dressed,
 ) -> (Arc<CompiledGarment>, State) {
     let garment = Arc::new(t.compile().unwrap());
-    let surface = Arc::new(avatar.0.clone());
-    let mut state = garment.initial_state.clone();
-    let mut solver = VbdSolver::new(garment.clone(), Some(&surface), &state)
+    // Put on with the body moving (a jacket with a two-piece sleeve), a buttoned garment is
+    // dressed open and buttoned after `BUTTON_AFTER`; the rest start on the body as it
+    // stands and are sewn quietly.
+    let mut open_t = t.clone();
+    open_t.tacks.retain(|k| {
+        !k.id
+            .starts_with(fashioncraft::garment::template::FASTEN_PREFIX)
+    });
+    let fastened = dressed.dressing.is_some() && open_t.tacks.len() < t.tacks.len();
+    let put_on = if fastened {
+        Arc::new(open_t.compile().unwrap())
+    } else {
+        garment.clone()
+    };
+    let (surface, mut state) = match &dressed.dressing {
+        Some(dressing) => {
+            let rig = Rig::new(&avatar.1, &avatar.0).unwrap();
+            let settings = VbdSettings {
+                dt: 1. / 120.,
+                iterations: 24,
+                ..Default::default()
+            };
+            let (state, body) = dressing::run(
+                t,
+                put_on.clone(),
+                rig,
+                &avatar.0,
+                dressing,
+                garment.initial_state.clone(),
+                &settings,
+                |state| state.time < seconds,
+            )
+            .unwrap_or_else(|e| panic!("{what}: dressing: {}", whose(&garment, &e)));
+            eprintln!(
+                "{what}: dressed in {:.1} s, the widest seam {:.1} mm open",
+                state.time,
+                garment
+                    .seams
+                    .iter()
+                    .filter(|s| !s.id.starts_with("tack:fasten"))
+                    .map(|s| s.max_gap(&state.x))
+                    .fold(0., f64::max)
+                    * 1000.
+            );
+            (Arc::new(body), state)
+        }
+        None => (Arc::new(avatar.0.clone()), garment.initial_state.clone()),
+    };
+    let mut solver = VbdSolver::new(put_on.clone(), Some(&surface), &state)
         .unwrap_or_else(|e| panic!("{what}: {}", whose(&garment, &e)));
+    let mut buttoned = !fastened;
     let settings = VbdSettings {
         dt: 1. / 120.,
         iterations: 24,
         friction: 0.3,
         ..Default::default()
     };
-    let mut sewing = fashioncraft::sewing::Sewing::start(garment.clone(), &state.x, state.time);
+    let mut sewing = if dressed.dressing.is_none() {
+        fashioncraft::sewing::Sewing::start(garment.clone(), &state.x, state.time)
+    } else {
+        None
+    };
     let mut steps = 0;
     while state.time < seconds {
+        if !buttoned && state.time >= BUTTON_AFTER {
+            // Buttoned: the garment with its fastening tacks, on the same cloth.
+            solver = VbdSolver::new(garment.clone(), Some(&surface), &state)
+                .unwrap_or_else(|e| panic!("{what}: buttoning: {}", whose(&garment, &e)));
+            buttoned = true;
+        }
         match sewing.as_mut() {
             Some(s) => {
                 s.step(&mut solver, &mut state, &settings).unwrap();
@@ -508,7 +607,7 @@ fn drape(
                 ends.join("; ")
             );
         }
-        if steps % 30 == 0 && state.time >= 1. {
+        if steps % 30 == 0 && state.time >= 1. && buttoned {
             let (sum, max) = state.v.iter().fold((0., 0f64), |(s, m), v| {
                 (s + v.length_squared(), m.max(v.length()))
             });
@@ -540,12 +639,14 @@ fn every_block_drapes_on_the_mannequin() {
             continue;
         }
         let what = format!("{called} on the mannequin");
-        let c = build(&block_spec(json, json!({})), &avatar);
+        let dressed = build(&block_spec(json, json!({})), &avatar);
+        let c = &dressed.built;
         let t = &c.template;
-        let (garment, state) = drape(t, &avatar, seconds, &what);
+        let (garment, state) = drape(t, &avatar, seconds, &what, &dressed);
         let (gap, worst) = garment
             .seams
             .iter()
+            .filter(|s| !s.id.starts_with("tack:"))
             .map(|s| (s.max_gap(&state.x), s.id.as_str()))
             .fold((0., ""), |m, g| if g.0 > m.0 { g } else { m });
         let open: Vec<String> = garment
@@ -624,6 +725,7 @@ fn every_block_drapes_on_the_mannequin() {
             .iter()
             .any(|p| p.id == "skirt-side-front-right");
         let slip = garment.panels.iter().any(|p| p.id == "bra-front");
+        let jacket = garment.panels.iter().any(|p| p.id == "lapel-right");
         let foundation =
             !dress && !gown && garment.panels.iter().any(|p| p.id == "side-front-right");
         let empire = garment.panels.iter().any(|p| p.id == "upper-front");
@@ -638,7 +740,15 @@ fn every_block_drapes_on_the_mannequin() {
         // waistline 6 cm under the waist, as drafted; where its top edge rests is reported.
         // The bias slip: its hems at mid-calf as drafted (the bias stretches under its own
         // weight: the drop is the measure); where its bra-top's edge rests is reported.
-        let rests: Vec<(&str, f64)> = if slip {
+        // The tailored jacket: its hems 3 cm under the hip line, as drafted.
+        let rests: Vec<(&str, f64)> = if jacket {
+            let drafted = body.hip_y - 0.03 * body.scale();
+            vec![
+                ("back hem", lowest("bodice-back") - drafted),
+                ("right front hem", lowest("bodice-front-right") - drafted),
+                ("left front hem", lowest("bodice-front-left") - drafted),
+            ]
+        } else if slip {
             let midi = (body.leg[1].y + body.leg[2].y) / 2.;
             let top = highest_centre("bra-front") - body.bust_y;
             eprintln!(
@@ -742,7 +852,7 @@ fn every_block_drapes_on_the_mannequin() {
             gap * 1000.
         );
         for (name, d) in rests {
-            let limit = if trousers || dress || empire || gown || slip {
+            let limit = if trousers || dress || empire || gown || slip || jacket {
                 0.06
             } else {
                 0.04
@@ -781,17 +891,18 @@ fn write_every_block() {
             continue;
         }
         let what = format!("{called} on the mannequin");
-        let c = build(
+        let dressed = build(
             &block_spec(json, json!({"color_rgb": [120, 40, 30]})),
             &avatar,
         );
+        let c = &dressed.built;
         let stem = word.replace('_', "-");
         let svg = fashioncraft::garment::export::pattern_svg(&c.template);
         std::fs::File::create(dir.join(format!("{stem}.svg")))
             .unwrap()
             .write_all(svg.as_bytes())
             .unwrap();
-        let (garment, state) = drape(&c.template, &avatar, seconds, &what);
+        let (garment, state) = drape(&c.template, &avatar, seconds, &what, &dressed);
         let mut tris = Vec::new();
         for tri in &avatar.0.triangles {
             tris.push(raster::Tri {

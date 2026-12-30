@@ -2175,6 +2175,60 @@ shut in 0.3 s. The petite avatar compiles, is sewn cleanly and starts clear; of 
 figures of the sweep, the one whose waist sits within a centimetre or two of its bust point
 is refused with that said, and the rest draft.
 
+### The tailored jacket
+
+`kind: tailored_jacket` (`womens_suit_jacket`, `womens_suit`), or `bodice: block` on a
+jacket, cuts the suit jacket's machinery (`outerwear.rs`: the tailored shell with 14 cm of
+ease, the fronts cut over with notched lapels rolling from the top button, the upper collar,
+welt pockets and the two-piece sleeve put on with the arms raised, `docs/sewing.md`) to the
+women's tailored block (`outerwear::womens_cut`, `shape_waist`), re-expressed from Aldrich's
+tailored jacket blocks (*Metric Pattern Cutting for Women's Wear*, "The tailored jacket
+blocks": the close-fitting block on the scye depth and 3 cm, half the bust and 8, half the
+back width and 1, the shoulder and 1.5 including 0.5 of ease, the 7 cm dart, no allowance for
+shoulder pads; her standard waist shaping, 1.5 cm at the back seam, 1.5 to 2 at each side
+seam edge and darts; her close-fitting tailored jacket with its back seam, panel line, side
+seam moved 2.5 cm back and reefer collar) and Armstrong's jacket foundation (the torso
+foundation enlarged, room for a quarter-inch pad), with Cloake's dressmaker jacket (the dress
+block widened half a centimetre at the seams and the shoulder lengthened 0.5 cm) read beside
+them. Cut to a modern line rather than the books' defaults where they date it:
+
+- **The shoulder** ends at the measured shoulder point and Aldrich's 0.5 cm of ease
+  (`WOMENS_SHOULDER_EASE`), with no extension and no pad: the men's suit jacket's block
+  carries 2 cm of extension each side. The armhole is deepened from there for the sleeve as
+  the men's is (`armhole_for`).
+- **The waist** is shaped in 2.5 cm at each side seam edge (`WOMENS_WAIST_IN`, Aldrich's
+  side-seam share rounded up for the back seam and darts the engine's shell does not cut): a
+  waist point on each front and on the back, the side seams sewn as two lengths, as the
+  waistcoat's are; 10 cm less round at the waist than at the bust.
+- **The lapel** is four fifths of the men's (6.4 cm, `WOMENS_LAPEL`); the fronts lapped as
+  the suit's, two buttons, welt pockets.
+- **Hip length**, 3 cm under the hip line, against the suit's seat length; the hem let out
+  for a figure whose hip is wider than its bust, as the single-breasted suit's is.
+- **The numbers a tailored jacket is compared by** are in every tailored jacket's notes, the
+  men's cut and the women's alike: the shoulders point to point against the body's, the ease
+  round the bust, the waist round against the body's, the hem round, the lapel's width. The
+  owner's regression for the alterations work, the mannequin reshaped toward the male
+  proportions and the women's jacket compared with the men's, is a comparison of these.
+- **Not modelled:** the bust dart (the shell carries none: the fronts hang from the
+  shoulders with the jacket's ease over the bust, as the men's do), the back seam, the panel
+  line, the front dart, a shoulder pad, the lining and facings, the sleeve's elbow curve and
+  vents, as on the men's suit.
+
+![The tailored jacket draped on the mannequin, from her left front
+](images/womenswear/tailored-jacket-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, put on with the arms
+raised and buttoned after 2 s): the shoulders 36.2 cm point to point against the body's 35.2 (the men's block would cut
+39.2), 14 cm of ease round the bust, the waist 90 cm round over the body's 70, the hem 122
+cm round, the lapel 6.4 cm wide. Put on with the arms raised it is dressed in 1.8 s with
+every seam within 1.1 mm; buttoned at 2 s and settled at 4 s it rests with its back hem 1.9
+cm and its front hems 0.8 and 1.9 cm up from where it was drafted, every seam within 1.2 mm
+(the collar's attachment the widest), the sleeves on the arms and the fronts hanging
+straight, with the midriff fold of the shell's first-tenth snap that the men's suit shows.
+The petite avatar (shoulders 33.9 over 33.0, the waist 89 over 67, the lapel 5.9) and the
+six figures of the sweep compile, are sewn cleanly and start clear; the sleeve caps are
+sewn with ease, as the engine's set-in sleeves are, and listed so in the test.
+
 ## A start round a shrunk body (29 December 2026, `#109`)
 
 Every garment starts on wraps placed clear of the body as it stands: a sleeved shell's is a
