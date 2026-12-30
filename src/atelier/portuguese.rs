@@ -5608,6 +5608,7 @@ pub(super) fn portuguese(text: &str) -> Option<&'static str> {
         "Strapless foundation" => "Corpete tomara que caia",
         "Princess dress" => "Vestido princesa",
         "Empire dress" => "Vestido império",
+        "Evening gown" => "Vestido de noite",
         _ => return None,
     })
 }

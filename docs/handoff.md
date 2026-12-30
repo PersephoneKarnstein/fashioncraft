@@ -1,5 +1,30 @@
 # Repository handoff
 
+## Womenswear: the evening gown (`feature/made-to-measure`) — 29 December 2026
+
+`kind: evening_gown` (`ball_gown`, `gown`), or `bodice: gown` on a dress: Cloake's full skirt
+on a strapless panel-line bodice with a lowered, shaped waistline (*Cutting and Draping
+Party and Eveningwear*, 1998), in `womenswear::gown`. The foundation's cut is factored into
+`strapless_cut`, `place_strapless` and `sew_strapless`, shared by the foundation (its output
+unchanged) and the gown; lowered, every seam carries a second edge below the waist and the
+line's extra girth is shared among the six seam edges of a half. The skirt is seven panels
+gathered at 1.6 onto the bodice's lower edges (`ease: true`, the eight `gown-*` seams),
+flaring 8 cm at each seam edge, to the floor; the back's four skirt panels and the side
+fronts each take a layer of their own since at 1.6 times the body they overlap in one plane.
+On the Home card ("Evening gown"; Spanish, Chinese and Portuguese labels) and in the test's
+`BLOCKS`. Provenance, measurements and limits in
+[garment-spec.md](garment-spec.md#the-evening-gown).
+
+- Measured: on the mannequin the gown settles in 4 s with its hems 3.7 (front) and 1.8 cm (back)
+  under the drafted 1.5 cm over the floor, the point of its waistline 3.4 cm low and its top
+  edge 4 cm over the bust line (drafted at 6), every seam within 11 mm; the skirt's weight
+  drags it down until the hips hold it, and a higher start does not change where it rests.
+  The drape test holds its hems and its waistline's point within 6 cm, its seams within
+  25 mm. Compiles, sews cleanly and starts clear on both avatars and the six figures.
+- Not done: Cloake's fishtail skirt and godets, her draped bodices and the stretch evening
+  dress; a train; a petticoat under the skirt. Cloake's text is read from the owner's copy
+  and re-expressed; nothing of it is in the repository.
+
 ## Home card: "From measurements" (`feature/made-to-measure`) — 27 December 2026
 
 The Home card (`src/atelier/home.rs`) now begins with three rows: **New empty project**, **From

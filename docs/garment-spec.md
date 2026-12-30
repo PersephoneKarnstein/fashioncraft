@@ -2062,6 +2062,59 @@ front waist lowered 1 cm at the centre (the skirt's waist would have to follow),
 lingerie, princess and empire adaptations, which the dress blocks will take up; of the
 skirt, the gored, pleated and panel skirts and the skirt block on a dress (`kind: dress`
 with `skirt: block` is refused for now).
+### The evening gown
+
+`kind: evening_gown` (`ball_gown`, `gown`), or `bodice: gown` on a dress, builds the
+eveningwear classic on the strapless foundation (`womenswear::gown`), re-expressed from Dawn
+Cloake's full skirt on a bodice (*Cutting and Draping Party and Eveningwear*, Batsford 1998,
+"Full skirt on bodice": a strapless dress with a lowered, shaped waistline and a fully
+gathered skirt, cut to any length from a ballerina mini to full length, on the dress block
+with the fully contoured strapless panel-line bodice; the lowered waistline drawn on, the
+princess flare lines drawn on the skirt, the skirt panels traced off separately and slashed
+and spread to double their width from the upper edge to the hem), with her princess-line rule
+for a hem (8 cm each side of the side and panel seams doubles a 96 cm hem) and her strapless
+chart (the no-armhole strapless block, very snug, boned on or near the main seams):
+
+- **The bodice** is the foundation's seven panels (`strapless_cut`, shared with the
+  foundation, whose output is unchanged) run on below the waist to a lowered line: 6 cm
+  under the waist at the centre front, where it comes to a point, 4.5 at the front panel
+  seams, 3.5 at the side seams and 3 at the back panel seams and the centre back, on a
+  1.75 m body. The body is wider there than at the waist: its girth at the line's mean
+  depth with 2 cm of ease, less the foundation's waist, is shared equally among the six
+  seam edges of each half (15 mm each on the mannequin, whose line is 85.3 cm round), the zipped centre back
+  staying straight. Every seam carries a second edge below the waist, congruent with its
+  partner's. The panels are interfaced as the foundation's are.
+- **The skirt** is seven panels matching the bodice's, each top the bodice edge under it
+  stretched across 1.6 times (the engine's fullness for a skirt gathered onto a bodice, in
+  place of Cloake's doubling: hers is cut for the fabric and the gathers, and 1.6 is what the
+  engine's eased seams have carried on the generic gathered dress), gathered onto it in an
+  eased seam; each seam edge flares 8 cm to the hem, Cloake's amount, so the hem is 1.6
+  times the lowered line and fourteen flares round, 2.48 m on the mannequin, the skirt's tops 1.36 m; to the
+  floor, 1.5 cm over it, unless `length` says otherwise. The skirt's seams continue the
+  bodice's: the panel seams, the side seams and the centre back, zipped through both.
+  Every skirt panel takes a layer of its own behind its neighbour, since at 1.6 times the
+  body they would overlap in one plane.
+- **Not modelled:** Cloake's boning and stays (the interfacing stands for them, as in the
+  foundation); her lowered waistline drawn by eye on the stand is five numbers here; the
+  hem is plain, with no facing and no train; the slashed-and-spread panel of the book is a
+  straight-sided panel here, its fullness taken by the seam's gathers; no petticoat.
+
+![The evening gown draped on the mannequin, from her left front
+](images/womenswear/evening-gown-on-the-mannequin-three_quarter_left.png)
+
+Measured on the mannequin (`tests/garment_spec_womenswear.rs`, CPU, sewn quietly):
+the lowered line is 85.3 cm round, 15 mm let out at each of its six seam edges a side; the
+skirt's tops 1.36 m round, gathered 1.6 times onto it, the hem 2.48 m. The gown settles in
+4 s with its front hem 3.7 cm and its back hem 1.8 cm under the drafted 1.5 cm over the
+floor, the point of its waistline 3.4 cm under the drafted 6 cm below the waist and its top
+edge 4.0 cm over the bust line at the centre front (drafted at 6): the skirt's weight drags
+the foundation down the body until the hips hold it, and starting it 2 cm higher again
+leaves it where it was with the top edge a centimetre lower. Every seam is within 11 mm, the
+widest the back panel seams, as the foundation's are. The petite avatar and the six figures
+of the sweep compile, are sewn cleanly and start clear; the two skirt side fronts and the
+two side backs would meet at the centre on the apple figure's waist in one plane, so every
+skirt panel but the front has a layer of its own.
+
 ## A start round a shrunk body (29 December 2026, `#109`)
 
 Every garment starts on wraps placed clear of the body as it stands: a sleeved shell's is a
@@ -2305,6 +2358,7 @@ below were read for ideas; no code or data was copied from any of them.
 | Mandy Barrington, *Stays and Corsets: Historical Patterns Translated for the Modern Body* (Focal Press, 2016) and *Stays and Corsets Volume 2* (Routledge, 2019) | All rights reserved (books, not code) | For the corset: the drafting *method* (gores measured against girths taken in, laid out as wedges from the centre back to the centre front, edges equalised by transferred measurements, the back laced and the front closed by a busk) and the 1860 block's proportions, read as shares of the girth; re-expressed in original code. No text, table, figure or photograph reproduced. |
 | Pamela Powell, *Lingerie Design: A Complete Course* (Laurence King, 2016) | All rights reserved (a book, not code) | For the bra (`lingerie.rs`): the drafting *method* (the band and cup sized from the underbust and the bust, the wire chosen by them, the lower cup drawn from the wire's circle and spread by the breast's width increase, the band built round the circle with a bridge, the quarter bust and quarter underbust to the side seam and the centre back, the back's top curving down to the hooks), re-expressed in original code from the avatar's measurements; its size and wire tables are not reproduced, the wire's diameter is the trade's rule of thumb. No text, table, figure or photograph reproduced. |
 | Winifred Aldrich, *Metric Pattern Cutting for Menswear* (5th ed., Wiley, 2011); Sven Jungclaus, *Modern Men's Tailoring* (2019); Clarence Poulin, *Tailoring Suits, the Professional Way* (1953) | All rights reserved (books, not code) | For the menswear blocks (`outerwear::waistcoat_fronts`, more to come): the drafting *method* of each block read together across the three (the waistcoat: a sleeveless, collarless body shaped at the waist, the opening half the front length from the nape, the fronts lapped an inch and buttoned 2 in apart, pointed at the hem, welt pockets at the chest and waist), re-expressed in original code from the avatar's measurements. Their size charts, formulas by chest scale and figures are not reproduced. |
+| Dawn Cloake, *Cutting and Draping Party and Eveningwear* (Batsford, 1998; Pavilion, 2016) | All rights reserved (a book, not code) | For the evening gown (`womenswear::gown`): the construction *principle* of her full skirt on a bodice (a strapless panel-line bodice run on to a lowered, shaped waistline, the skirt panels traced off and spread) and her flare rule for a princess hem; the geometry is drafted here from the avatar's measurements, and none of her text, tables or diagrams is copied. |
 
 The drafting itself (blocks with ease, darts from the bust–waist difference, slash and spread for
 a cowl, ease-gathered seams for ruching) is textbook pattern making.

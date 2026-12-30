@@ -55,7 +55,7 @@
   Antigravity with your own login, an API key, or a local model, including parametric garment
   compilation (`garment_spec`) across dresses, tops, polos/shirts, outerwear, trousers, jumpsuits,
   bodysuits, capes, underwear/swimwear, lingerie (underwired bras, the brief family, teddies, girdles, a
-  waspie), menswear (a waistcoat, classic and pleated trousers, the classic shirt, a suit jacket with two-piece sleeves put on with the arms raised, its double-breasted cut and an overcoat), womenswear (the close-fitting bodice block with its one-piece sleeve, the tailored skirt block and its A-line, the tailored trouser block, a strapless foundation, the princess-line and empire-line dresses) and historical stays and corsets (twenty-three blocks from 1598 to 1915 and Powell's S-bends,
+  waspie), menswear (a waistcoat, classic and pleated trousers, the classic shirt, a suit jacket with two-piece sleeves put on with the arms raised, its double-breasted cut and an overcoat), womenswear (the close-fitting bodice block with its one-piece sleeve, the tailored skirt block and its A-line, the tailored trouser block, a strapless foundation, the princess-line and empire-line dresses and the evening gown) and historical stays and corsets (twenty-three blocks from 1598 to 1915 and Powell's S-bends,
   `kind: corset`, laced at the back through eyelets: [lacing](docs/lacing.md)), plus **Body comfort (X-ray)** (`Alt+8`) checks. Every
   step it takes can be undone.
 - **Free and open.** MIT-licensed, on Windows, macOS and Linux, in English, Spanish, Brazilian

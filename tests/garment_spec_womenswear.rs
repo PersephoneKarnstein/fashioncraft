@@ -149,13 +149,28 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
                     (f64::INFINITY, DVec3::ZERO),
                     |w, c| if c.0 < w.0 { c } else { w },
                 );
+            let (lo, hi) = p
+                .triangles
+                .clone()
+                .flat_map(|f| garment.mesh.triangles[f].vertices)
+                .map(|i| garment.initial_state.x[i])
+                .fold((DVec3::INFINITY, DVec3::NEG_INFINITY), |(lo, hi), x| {
+                    (lo.min(x), hi.max(x))
+                });
             eprintln!(
-                "  {what}: {} starts {:.1} mm off the avatar at x {:.1} y {:.1} z {:.1} cm",
+                "  {what}: {} starts {:.1} mm off the avatar at x {:.1} y {:.1} z {:.1} cm; \
+                 spans x {:.1}..{:.1} y {:.1}..{:.1} z {:.1}..{:.1} cm",
                 p.id,
                 d * 1000.,
                 at.x * 100.,
                 at.y * 100.,
-                at.z * 100.
+                at.z * 100.,
+                lo.x * 100.,
+                hi.x * 100.,
+                lo.y * 100.,
+                hi.y * 100.,
+                lo.z * 100.,
+                hi.z * 100.
             );
         }
     }
@@ -165,7 +180,7 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 
 /// The blocks: each as a spec, what it is called, the pieces it is cut in, and its seams sewn
 /// with ease (a sleeve's head onto its armhole).
-const BLOCKS: [(&str, &str, &[&str], &[&str]); 8] = [
+const BLOCKS: [(&str, &str, &[&str], &[&str]); 9] = [
     (
         r#"{"kind":"bodice"}"#,
         "the basic bodice",
@@ -251,6 +266,36 @@ const BLOCKS: [(&str, &str, &[&str], &[&str]); 8] = [
         "the empire dress",
         &["upper-front", "upper-back", "skirt-front", "skirt-back"],
         &[],
+    ),
+    (
+        r#"{"kind":"evening_gown"}"#,
+        "the evening gown",
+        &[
+            "front",
+            "side-front-right",
+            "side-front-left",
+            "side-back-right",
+            "side-back-left",
+            "back-right",
+            "back-left",
+            "skirt-front",
+            "skirt-side-front-right",
+            "skirt-side-front-left",
+            "skirt-side-back-right",
+            "skirt-side-back-left",
+            "skirt-back-right",
+            "skirt-back-left",
+        ],
+        &[
+            "gown-front-right",
+            "gown-front-left",
+            "gown-side-front-right",
+            "gown-side-front-left",
+            "gown-side-back-right",
+            "gown-side-back-left",
+            "gown-back-right",
+            "gown-back-left",
+        ],
     ),
 ];
 
@@ -535,7 +580,12 @@ fn every_block_drapes_on_the_mannequin() {
         let dress = garment.panels.iter().any(|p| p.id == "side-front-right")
             && garment.panels.iter().any(|p| p.id == "front")
             && c.summary.contains("princess-line dress");
-        let foundation = !dress && garment.panels.iter().any(|p| p.id == "side-front-right");
+        let gown = garment
+            .panels
+            .iter()
+            .any(|p| p.id == "skirt-side-front-right");
+        let foundation =
+            !dress && !gown && garment.panels.iter().any(|p| p.id == "side-front-right");
         let empire = garment.panels.iter().any(|p| p.id == "upper-front");
         // A skirt: its band's top at the waist, its hem 2 cm under the knee, as drafted.
         // Trousers: their band's top a body rise over the crotch, their hems at the ankle.
@@ -544,7 +594,24 @@ fn every_block_drapes_on_the_mannequin() {
         // holds it).
         // The princess dress: its hem 2 cm under the knee, as drafted.
         // The empire dress: its hems as drafted.
-        let rests: Vec<(&str, f64)> = if empire {
+        // The evening gown: its hems 1.5 cm over the floor and the point of its lowered
+        // waistline 6 cm under the waist, as drafted; where its top edge rests is reported.
+        let rests: Vec<(&str, f64)> = if gown {
+            let floor = body.floor_y + 0.015;
+            let top = highest("front") - body.bust_y;
+            eprintln!(
+                "{what}: the top edge rests {:+.1} cm from the bust line at the centre front",
+                top * 100.
+            );
+            vec![
+                ("front hem", lowest("skirt-front") - floor),
+                ("back hem", lowest("skirt-back-right") - floor),
+                (
+                    "waistline's point",
+                    lowest("front") - (body.waist_y - 0.06 * body.scale()),
+                ),
+            ]
+        } else if empire {
             let knee = body.leg[1].y + 0.02;
             vec![
                 ("front hem", lowest("skirt-front") - knee),
@@ -615,14 +682,14 @@ fn every_block_drapes_on_the_mannequin() {
         // The princess dress rests with the neck corner of one shoulder seam 2 cm open and the
         // zip's top 1 cm, where the back neck's two halves meet at the zip; the rest of its
         // seams are shut, and a 7 s drape changes nothing.
-        let seam_limit = if dress { 0.025 } else { 0.015 };
+        let seam_limit = if dress || gown { 0.025 } else { 0.015 };
         assert!(
             gap <= seam_limit,
             "{what}: {worst} is {:.1} mm open",
             gap * 1000.
         );
         for (name, d) in rests {
-            let limit = if trousers || dress || empire {
+            let limit = if trousers || dress || empire || gown {
                 0.06
             } else {
                 0.04
