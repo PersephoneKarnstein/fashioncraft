@@ -2097,6 +2097,36 @@ moving body:
   raised-arm dressing live on `feature/made-to-measure`, where a shrunk arm may make the
   raised-arm start of a two-piece sleeve unnecessary; that comparison waits there.
 
+### Paired with the dressing (29 December 2026)
+
+The shrunk start was folded into the made-to-measure branch to be tried with the raised-arm
+dressing (`docs/sewing.md`, `src/dressing.rs`), on the suit jacket (a two-piece sleeve, put
+on with the arms raised) and the double-breasted suit with set-in sleeves (whose right sleeve
+twists at the standing start and is held as a known fault) and with two-piece sleeves (which
+the plain dressing throws about). Three pairings, measured on the slim man
+(`tests/garment_spec_menswear.rs`, `MENSWEAR_SHRUNK=3`, `MENSWEAR_SHRUNK_CAP=1`,
+`MENSWEAR_SHRUNK_STAND=3`; `dressing::compile_shrunk`, `run_shrunk`,
+`compile_shrunk_standing`, `run_shrunk_standing`):
+
+| pairing | suit jacket, two-piece | double-breasted, set-in | double-breasted, two-piece |
+|---|---|---|---|
+| arms raised, shrunk 3 cm, sewn quietly on the still body, then grown back while the arms come down | every seam within 2.2 mm, but the jacket rests 26 cm up the body | every seam within 3.8 mm, the twisted sleeve shut, the jacket 27 cm up | a face degenerated during the growth; stopped |
+| arms raised, shrunk 3 cm, the seams under the dressing's 6 N cap while the body grows and the arms come down | rests 11 to 18 cm up, the welt 26 mm open, the cloth at 9.5 m/s | thrown about: 32 cm open, the solver's separation lost | the same, the cloth at 45 m/s |
+| standing, shrunk 3 cm, sewn quietly on the still body, then grown back | the two-piece sleeves cannot start clear of the arms | the sleeve 80 mm open after the growth, the front caught in the body | the sleeves cannot start clear |
+
+Against the branch's own starts: the suit jacket dressed plainly rests within 6 cm with its
+seams at 2.8 mm; the double-breasted suit sewn quietly as it stands rests within 5 cm with
+every seam shut but the twisted sleeve. What the pairing shows: the shell's start opens only
+a centimetre less round the shrunk body (418 mm against 430), since the torso wrap's half
+width is the shoulder joints' and only its depth follows the body; a sleeve's tube starts as
+open as ever, since its wrap radius has a floor of 7.5 cm; sewing with the arms raised and
+still closes everything, the twisted sleeve included, and hoists the jacket to where it sits
+with the arms up, which the growth and the lowering do not bring down; and a body growing
+under capped seams while the arms move is worse than either alone. The shrunk start stays
+as the engine function it is, with its tests; the known fault stays held; the start that
+would close the double-breasted suit's sleeve without the hoist is the capped stitch energy
+of #107 on a sleeve started round a shrunk arm with a smaller wrap floor, not tried here.
+
 ## Underwear and swimwear
 
 `kind: underwear` (or one of its words, see the style table above) builds boxer briefs, briefs,

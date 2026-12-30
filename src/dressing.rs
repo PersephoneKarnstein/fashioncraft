@@ -16,12 +16,16 @@
 //! the same as when it is put on the body as it stands.
 use crate::{
     avatar::{MeshCollider, SurfaceMesh, diagnostics::check_vbd_initialization},
-    avatar_animation::{self, AvatarAnimation, PoseKey, Recorder},
+    avatar_animation::{
+        self, AvatarAnimation, BODY_STEP_M, MIN_ITERATIONS, MIN_STEP_S, PoseKey, Recorder,
+    },
     avatar_rig::{Pose, Rig},
     garment::{CompiledGarment, GarmentTemplate, sdf_arrange},
     garment_spec::{self, Body, Compiled, GarmentSpec},
     model::State,
-    vbd::VbdSettings,
+    sewing::Sewing,
+    shrunk_start::{SHUT_M, shrunk_with_rig, start_body},
+    vbd::{VbdSettings, VbdSolver},
 };
 use glam::DVec3;
 use std::{collections::BTreeMap, sync::Arc};
@@ -156,8 +160,324 @@ pub struct Dressed {
     pub built: Compiled,
     /// How the body moves while it is put on; `None` when it starts on the body as it stands.
     pub dressing: Option<Dressing>,
-    /// The body's surface the garment starts round: the raised pose, or `target`'s.
+    /// The body's surface the garment starts round: the raised pose, or `target`'s, or that
+    /// pose shrunk toward its bones (`shrunk`).
     pub start: SurfaceMesh,
+    /// When the garment starts round the raised body shrunk toward its bones
+    /// (`compile_shrunk`): the raised body at its full size, and the shrink, metres.
+    pub shrunk: Option<(SurfaceMesh, f64)>,
+}
+
+/// What a shrunk dressing did.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ShrunkDressing {
+    /// The widest seam at the start, metres.
+    pub open_at_start_m: f64,
+    /// Seconds of sewing on the still, shrunk body before it moved, and whether every seam
+    /// was under [`SHUT_M`] by then.
+    pub sewn_s: f64,
+    pub shut: bool,
+    /// The fastest any vertex moved, metres per second, over the sewing and the motion.
+    pub peak_speed_m_s: f64,
+    /// The widest seam when the body was full and at rest, metres.
+    pub open_at_end_m: f64,
+}
+
+/// [`compile`] for a garment put on with the arms raised to `degrees` round the body
+/// shrunk toward its bones by `shrink_m` (`crate::shrunk_start`, #109): measured on the
+/// body at rest, placed round the raised, shrunk body, so a sleeve's tube starts nearly
+/// closed round a shrunk arm and the shell a few centimetres off the torso.
+pub fn compile_shrunk(
+    spec: &GarmentSpec,
+    rest: &SurfaceMesh,
+    joints: &BTreeMap<String, DVec3>,
+    rig: &Rig,
+    target: &Pose,
+    degrees: f64,
+    shrink_m: f64,
+) -> Result<Dressed, String> {
+    let body = Body::measure(rest, joints)?;
+    let dressing = Dressing::arms_raised(rig, target, degrees)?;
+    let raised = rig.posed(rest, &dressing.raised);
+    let bones = rig.posed_bones(&dressing.raised);
+    let small = shrunk_with_rig(&raised, rig, &bones, shrink_m)?;
+    let (arms, wrists) = arm_joints(rig, &dressing.raised)?;
+    let start = start_body(&body.with_arms(arms, wrists), &small, joints)?;
+    let built = garment_spec::compile(spec, &start, Some(&small.vertices))?;
+    Ok(Dressed {
+        built,
+        dressing: Some(dressing),
+        start: small,
+        shrunk: Some((raised, shrink_m)),
+    })
+}
+
+/// [`compile`] for a garment placed round the body as it stands, shrunk toward its bones by
+/// `shrink_m` (`crate::shrunk_start::compile`), without raising the arms: a two-piece
+/// sleeve's under sleeve may start clear beside a shrunk arm where it cannot beside the
+/// full one.
+pub fn compile_shrunk_standing(
+    spec: &GarmentSpec,
+    rest: &SurfaceMesh,
+    joints: &BTreeMap<String, DVec3>,
+    shrink_m: f64,
+) -> Result<Dressed, String> {
+    let (built, start) = crate::shrunk_start::compile(spec, rest, joints, shrink_m)?;
+    Ok(Dressed {
+        built,
+        dressing: None,
+        start: start.shrunk,
+        shrunk: Some((start.full, shrink_m)),
+    })
+}
+
+/// Puts a garment compiled by [`compile_shrunk_standing`] on: sewn quietly on the still,
+/// shrunk body, then on until every seam is shut or twice the quiet time has passed, then
+/// the body grown back over `grow_s` seconds with nothing else moving
+/// (`crate::shrunk_start::put_on`). Returns the cloth on the full body and the figures.
+pub fn run_shrunk_standing(
+    garment: Arc<CompiledGarment>,
+    dressed: &Dressed,
+    mut state: State,
+    settings: &VbdSettings,
+    grow_s: f64,
+    mut progress: impl FnMut(&State) -> bool,
+) -> Result<(State, ShrunkDressing), String> {
+    let Some((full, shrink_m)) = &dressed.shrunk else {
+        return Err(
+            "run_shrunk_standing takes a garment compiled by compile_shrunk_standing".into(),
+        );
+    };
+    let mut report = ShrunkDressing {
+        open_at_start_m: garment.max_seam_gap(&state.x),
+        ..Default::default()
+    };
+    let mut solver = VbdSolver::new(garment.clone(), Some(&dressed.start), &state)?;
+    let begun = state.time;
+    let mut sewing = Sewing::start(garment.clone(), &state.x, state.time);
+    let most = 2. * crate::sewing::SEWING_S;
+    loop {
+        let shut = garment.max_seam_gap(&state.x) < SHUT_M;
+        let quiet = sewing
+            .as_ref()
+            .is_some_and(|s| !s.done(state.time, &state.x));
+        if (shut && !quiet) || state.time - begun >= most - 1e-9 {
+            report.shut = shut;
+            break;
+        }
+        match sewing.as_mut() {
+            Some(s) => s.step(&mut solver, &mut state, settings)?,
+            None => solver.step(&mut state, settings, None)?,
+        };
+        let speed = state.v.iter().map(|v| v.length()).fold(0., f64::max);
+        report.peak_speed_m_s = report.peak_speed_m_s.max(speed);
+        if !progress(&state) {
+            report.sewn_s = state.time - begun;
+            return Ok((state, report));
+        }
+    }
+    report.sewn_s = state.time - begun;
+    let start = crate::shrunk_start::ShrunkStart {
+        shrunk: dressed.start.clone(),
+        full: full.clone(),
+        shrink_m: *shrink_m,
+    };
+    let (_, growth) =
+        crate::shrunk_start::put_on(garment, &start, &mut state, settings, 0., grow_s, progress)?;
+    report.peak_speed_m_s = report.peak_speed_m_s.max(growth.peak_speed_m_s);
+    report.open_at_end_m = growth.open_at_end_m;
+    Ok((state, report))
+}
+
+/// Puts a garment compiled by [`compile_shrunk`] on: `state` is its start round the raised,
+/// shrunk body. The seams close quietly on the still body (`crate::sewing`) and the sleeves'
+/// tubes shut round the shrunk arms; then the body grows to its full size and the arms come
+/// down together, in steps no vertex of the body moves more than [`BODY_STEP_M`] in, the
+/// solver's obstacle refreshed before each, so the body pushes the cloth out and never
+/// passes through it. Returns the cloth and the body at rest, as [`run`] does, with the
+/// figures.
+#[allow(clippy::too_many_arguments)]
+pub fn run_shrunk(
+    template: &GarmentTemplate,
+    garment: Arc<CompiledGarment>,
+    rig: &Rig,
+    rest: &SurfaceMesh,
+    dressed: &Dressed,
+    mut state: State,
+    settings: &VbdSettings,
+    sew_still: bool,
+    mut progress: impl FnMut(&State) -> bool,
+) -> Result<(State, SurfaceMesh, ShrunkDressing), String> {
+    let (dressing, (_, shrink_m)) = match (&dressed.dressing, &dressed.shrunk) {
+        (Some(d), Some(s)) => (d, s),
+        _ => return Err("run_shrunk takes a garment compiled by compile_shrunk".into()),
+    };
+    let shrink_m = *shrink_m;
+    let mut report = ShrunkDressing {
+        open_at_start_m: garment.max_seam_gap(&state.x),
+        ..Default::default()
+    };
+    let fastest = |state: &State, report: &mut ShrunkDressing| {
+        let speed = state.v.iter().map(|v| v.length()).fold(0., f64::max);
+        report.peak_speed_m_s = report.peak_speed_m_s.max(speed);
+    };
+    // The sewing on the still, shrunk body (`sew_still`): quietly, then on until every seam
+    // is shut or twice the quiet time has passed. Otherwise the seams pull under the
+    // dressing's cap while the body moves, as `run` has them.
+    let mut solver = VbdSolver::new(garment.clone(), Some(&dressed.start), &state)?;
+    let begun = state.time;
+    let mut sewing = if sew_still {
+        Sewing::start(garment.clone(), &state.x, state.time)
+    } else {
+        None
+    };
+    let most = if sew_still {
+        2. * crate::sewing::SEWING_S
+    } else {
+        0.
+    };
+    let base: Vec<f64> = garment.seams.iter().map(|s| s.stiffness).collect();
+    let mut capped = if sew_still {
+        vec![false; garment.seams.len()]
+    } else {
+        crate::sewing::open_seams(&garment, &state.x)
+    };
+    let mut last_scales: Option<Vec<f64>> = None;
+    loop {
+        let shut = garment.max_seam_gap(&state.x) < SHUT_M;
+        let quiet = sewing
+            .as_ref()
+            .is_some_and(|s| !s.done(state.time, &state.x));
+        if (shut && !quiet) || state.time - begun >= most - 1e-9 {
+            report.shut = shut;
+            break;
+        }
+        match sewing.as_mut() {
+            Some(s) => s.step(&mut solver, &mut state, settings)?,
+            None => solver.step(&mut state, settings, None)?,
+        };
+        fastest(&state, &mut report);
+        if !progress(&state) {
+            report.sewn_s = state.time - begun;
+            return Ok((state, dressed.start.clone(), report));
+        }
+    }
+    report.sewn_s = state.time - begun;
+    // The body grows and the arms come down together, over the dressing's lowering time.
+    let animation = dressing.animation();
+    let lower_s = dressing.lower_s;
+    let moved_begun = state.time;
+    let smooth = |u: f64| u * u * (3. - 2. * u);
+    let body_at = |u: f64| -> Result<SurfaceMesh, String> {
+        let u = u.clamp(0., 1.);
+        let pose = animation.pose_at(dressing.hold_s + u * lower_s);
+        let full = rig.posed(rest, &pose);
+        let bones = rig.posed_bones(&pose);
+        let small = shrunk_with_rig(&full, rig, &bones, shrink_m)?;
+        let g = smooth(u);
+        Ok(SurfaceMesh {
+            vertices: small
+                .vertices
+                .iter()
+                .zip(&full.vertices)
+                .map(|(a, b)| a.lerp(*b, g))
+                .collect(),
+            triangles: full.triangles,
+        })
+    };
+    let mut body = dressed.start.clone();
+    while state.time - moved_begun < lower_s - 1e-9 {
+        let now = state.time - moved_begun;
+        let mut dt = settings.dt.min(lower_s - now);
+        let mut next = body_at((now + dt) / lower_s)?;
+        for _ in 0..8 {
+            let moved = body
+                .vertices
+                .iter()
+                .zip(&next.vertices)
+                .map(|(a, b)| a.distance(*b))
+                .fold(0., f64::max);
+            if moved <= BODY_STEP_M || dt <= MIN_STEP_S {
+                break;
+            }
+            dt = (dt * 0.9 * BODY_STEP_M / moved).max(MIN_STEP_S);
+            next = body_at((now + dt) / lower_s)?;
+        }
+        solver.set_obstacle(&state.x, &next)?;
+        if capped.iter().any(|&b| b) {
+            let scales: Vec<f64> = garment
+                .seams
+                .iter()
+                .zip(capped.iter_mut())
+                .enumerate()
+                .map(|(i, (seam, on))| {
+                    if !*on {
+                        return 1.;
+                    }
+                    let gap = seam.max_gap(&state.x);
+                    if gap < CAP_RELEASE_M {
+                        *on = false;
+                        return 1.;
+                    }
+                    (PULL_CAP_N / (base[i] * seam.measure() * gap)).min(1.)
+                })
+                .collect();
+            let changed = last_scales.as_ref().is_none_or(|last| {
+                scales
+                    .iter()
+                    .zip(last)
+                    .any(|(n, l)| (n - l).abs() > 0.1 * l.max(1e-9) || (*n >= 1.) != (*l >= 1.))
+            });
+            if changed {
+                let scaled = if scales.iter().all(|s| *s >= 1.) {
+                    garment.clone()
+                } else {
+                    let mut g = (*garment).clone();
+                    for (seam, (scale, b)) in g.seams.iter_mut().zip(scales.iter().zip(&base)) {
+                        seam.stiffness = (b * scale).max(1.);
+                    }
+                    Arc::new(g)
+                };
+                solver.set_garment(scaled)?;
+                last_scales = Some(scales);
+            }
+        }
+        let step = VbdSettings {
+            dt,
+            iterations: ((settings.iterations as f64 * dt / settings.dt).ceil() as usize)
+                .clamp(MIN_ITERATIONS, settings.iterations),
+            ..settings.clone()
+        };
+        solver.step(&mut state, &step, None)?;
+        fastest(&state, &mut report);
+        body = next;
+        if !progress(&state) {
+            break;
+        }
+    }
+    // The body is full and at rest, exactly; the cloth separated from it where a moving
+    // limb caught it, as after the plain dressing.
+    let body = rig.posed(rest, &dressing.target);
+    solver.set_obstacle(&state.x, &body)?;
+    report.open_at_end_m = garment.max_seam_gap(&state.x);
+    let collider = MeshCollider::new(Arc::new(body.clone()), 1.)?;
+    if let Err(e) = check_vbd_initialization(garment.clone(), &body, &state) {
+        eprintln!("shrunk dressing: {e}");
+        let outcome = sdf_arrange::separate_for_ogc(
+            template,
+            &garment,
+            &mut state,
+            Some(&collider),
+            &[],
+            sdf_arrange::ArrangeOptions::from_contact_radius(settings.contact.radius),
+        )?;
+        if !outcome.cleared {
+            return Err(
+                "The dressed garment ends caught in the body and cannot be separated".into(),
+            );
+        }
+    }
+    Ok((state, body, report))
 }
 
 /// Compiles `spec` for the avatar whose surface at rest is `rest` with the joints `joints`,
@@ -183,6 +503,7 @@ pub fn compile(
                 built,
                 dressing: Some(dressing),
                 start,
+                shrunk: None,
             })
         }
         (Some(_), None) => Err(format!(
@@ -199,6 +520,7 @@ pub fn compile(
                 built,
                 dressing: None,
                 start,
+                shrunk: None,
             })
         }
     }

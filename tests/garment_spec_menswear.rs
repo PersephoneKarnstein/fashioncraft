@@ -11,7 +11,7 @@ use fashioncraft::{
     avatar_maker::{MacroBody, MacroTargets},
     avatar_rig::{Pose, Rig},
     avatar_shape::{BodyMeasurements, measure, reshape},
-    dressing::{self, Dressed, Dressing},
+    dressing::{self, Dressed},
     garment::{
         CompiledGarment, GarmentTemplate, arrangement::load_sidecar, seam::audit, trims::TrimKind,
     },
@@ -169,16 +169,44 @@ fn spec(v: Value) -> GarmentSpec {
 
 /// The block `v` compiled for `avatar` as it stands, with how it is put on: a suit jacket
 /// with the arms raised, the rest on the body as it is.
+/// `MENSWEAR_SHRUNK` (centimetres) puts every block on with the arms raised round the body
+/// shrunk toward its bones by that much (`dressing::compile_shrunk`), the blocks that are
+/// dressed anyway at their own angle and the rest at 60°: the pairing experiment of #109.
+fn shrunk_cm() -> Option<f64> {
+    std::env::var("MENSWEAR_SHRUNK")
+        .ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .filter(|cm| *cm > 0.)
+}
+
 fn build(v: &Value, avatar: &Avatar) -> Dressed {
     let rig = Rig::new(&avatar.1, &avatar.0).ok();
-    dressing::compile(
-        &spec(v.clone()),
-        &avatar.0,
-        &avatar.1,
-        rig.as_ref(),
-        &Pose::default(),
-    )
-    .unwrap_or_else(|e| panic!("{v}: {e}"))
+    let s = spec(v.clone());
+    // `MENSWEAR_SHRUNK_STAND` (centimetres): placed round the shrunk body as it stands, no
+    // arms raised, sewn still and grown back.
+    if let Some(cm) = std::env::var("MENSWEAR_SHRUNK_STAND")
+        .ok()
+        .and_then(|c| c.parse::<f64>().ok())
+        .filter(|cm| *cm > 0.)
+    {
+        return dressing::compile_shrunk_standing(&s, &avatar.0, &avatar.1, cm / 100.)
+            .unwrap_or_else(|e| panic!("{v}: {e}"));
+    }
+    if let (Some(cm), Some(rig)) = (shrunk_cm(), rig.as_ref()) {
+        let degrees = fashioncraft::garment_spec::dressing_degrees(&s).unwrap_or(60.);
+        return dressing::compile_shrunk(
+            &s,
+            &avatar.0,
+            &avatar.1,
+            rig,
+            &Pose::default(),
+            degrees,
+            cm / 100.,
+        )
+        .unwrap_or_else(|e| panic!("{v}: {e}"));
+    }
+    dressing::compile(&s, &avatar.0, &avatar.1, rig.as_ref(), &Pose::default())
+        .unwrap_or_else(|e| panic!("{v}: {e}"))
 }
 
 /// The seams a block eases on purpose: the pleated trousers' fronts into their waistband.
@@ -748,8 +776,10 @@ fn drape(
     seconds: f64,
     what: &str,
     open_first: bool,
-    dressing: Option<&Dressing>,
+    dressed: &Dressed,
 ) -> (Arc<CompiledGarment>, State) {
+    let dressing = dressed.dressing.as_ref();
+    let standing_shrunk = dressing.is_none() && dressed.shrunk.is_some();
     let garment = Arc::new(t.compile().unwrap());
     let trace_on = std::env::var_os("MENSWEAR_TRACE").is_some();
     // `MENSWEAR_TRACE_STEP` is the trace's interval, seconds (0.1).
@@ -786,28 +816,57 @@ fn drape(
             if trace_on {
                 trace(&garment, what, &garment.initial_state);
             }
-            let (state, body) = dressing::run(
-                t,
-                if fastened {
-                    open.clone()
-                } else {
-                    garment.clone()
-                },
-                rig,
-                &avatar.0,
-                dressing,
-                garment.initial_state.clone(),
-                &settings,
-                |state| {
-                    if trace_on && state.time >= next_trace {
-                        next_trace += trace_step;
-                        trace(&garment, what, state);
-                    }
-                    // `MENSWEAR_SECONDS` shorter than the dressing stops in it (pictures of it).
-                    state.time < seconds
-                },
-            )
-            .unwrap_or_else(|e| panic!("{what}: dressing: {}", whose(&garment, &e)));
+            let put_on = if fastened {
+                open.clone()
+            } else {
+                garment.clone()
+            };
+            let mut progress = |state: &State| {
+                if trace_on && state.time >= next_trace {
+                    next_trace += trace_step;
+                    trace(&garment, what, state);
+                }
+                // `MENSWEAR_SECONDS` shorter than the dressing stops in it (pictures of it).
+                state.time < seconds
+            };
+            let (state, body) = if dressed.shrunk.is_some() {
+                let (state, body, report) = dressing::run_shrunk(
+                    t,
+                    put_on,
+                    &rig,
+                    &avatar.0,
+                    dressed,
+                    garment.initial_state.clone(),
+                    &settings,
+                    // `MENSWEAR_SHRUNK_CAP` skips the still sewing: the seams pull under the
+                    // dressing's cap while the shrunk body grows and the arms come down.
+                    std::env::var_os("MENSWEAR_SHRUNK_CAP").is_none(),
+                    &mut progress,
+                )
+                .unwrap_or_else(|e| panic!("{what}: shrunk dressing: {}", whose(&garment, &e)));
+                eprintln!(
+                    "{what}: shrunk dressing: seams {:.1} mm open at the start, sewn still for \
+                     {:.2} s ({}), the fastest cloth {:.1} m/s, {:.1} mm open with the body full",
+                    report.open_at_start_m * 1000.,
+                    report.sewn_s,
+                    if report.shut { "shut" } else { "not shut" },
+                    report.peak_speed_m_s,
+                    report.open_at_end_m * 1000.
+                );
+                (state, body)
+            } else {
+                dressing::run(
+                    t,
+                    put_on,
+                    rig,
+                    &avatar.0,
+                    dressing,
+                    garment.initial_state.clone(),
+                    &settings,
+                    &mut progress,
+                )
+                .unwrap_or_else(|e| panic!("{what}: dressing: {}", whose(&garment, &e)))
+            };
             eprintln!(
                 "{what}: dressed in {:.1} s, the widest seam {:.1} mm open",
                 state.time,
@@ -820,6 +879,42 @@ fn drape(
                     * 1000.
             );
             (Arc::new(body), Some(state))
+        }
+        None if standing_shrunk => {
+            let settings = VbdSettings {
+                dt: 1. / 120.,
+                iterations: 24,
+                ..Default::default()
+            };
+            let (state, report) = dressing::run_shrunk_standing(
+                if fastened {
+                    open.clone()
+                } else {
+                    garment.clone()
+                },
+                dressed,
+                garment.initial_state.clone(),
+                &settings,
+                1.,
+                |state| {
+                    if trace_on && state.time >= next_trace {
+                        next_trace += trace_step;
+                        trace(&garment, what, state);
+                    }
+                    state.time < seconds
+                },
+            )
+            .unwrap_or_else(|e| panic!("{what}: shrunk standing: {}", whose(&garment, &e)));
+            eprintln!(
+                "{what}: shrunk standing start: seams {:.1} mm open at the start, sewn still for \
+                 {:.2} s ({}), the fastest cloth {:.1} m/s, {:.1} mm open with the body full",
+                report.open_at_start_m * 1000.,
+                report.sewn_s,
+                if report.shut { "shut" } else { "not shut" },
+                report.peak_speed_m_s,
+                report.open_at_end_m * 1000.
+            );
+            (Arc::new(avatar.0.clone()), Some(state))
         }
         None => (Arc::new(avatar.0.clone()), None),
     };
@@ -940,14 +1035,7 @@ fn every_block_drapes_on_the_slim_man() {
                 eprintln!("  {what}: {} at {:?}", p.id, p.placement.translation);
             }
         }
-        let (garment, state) = drape(
-            &t,
-            &avatar,
-            seconds,
-            what,
-            open_first(block),
-            dressed.dressing.as_ref(),
-        );
+        let (garment, state) = drape(&t, &avatar, seconds, what, open_first(block), &dressed);
         // The seams, and the buttons' tacks apart: fastened after the garment hangs, they
         // close to within a couple of centimetres over the chest.
         // The double-breasted suit's right sleeve: its tube snaps shut round the arm in the
@@ -957,7 +1045,9 @@ fn every_block_drapes_on_the_slim_man() {
         // centimetre away, closes. Every other start tried left the suit worse
         // (`docs/sewing.md`); the known fault is held here until a start near the body
         // (issue #109) or the scye (#106) changes it, and the test says so when it closes.
-        let known_open = (block == "double_breasted_suit").then_some("sleeve-right");
+        // Put on round a shrunk body (`MENSWEAR_SHRUNK`), the fault is measured, not held.
+        let known_open =
+            (block == "double_breasted_suit" && shrunk_cm().is_none()).then_some("sleeve-right");
         // The shell's right side seam under that sleeve rested 22 mm open with it before
         // the sleeves were set in last; it closes now, and keeps its allowance.
         let is_known =
@@ -1182,7 +1272,7 @@ fn write_every_block() {
             seconds,
             what,
             open_first(block),
-            dressed.dressing.as_ref(),
+            &dressed,
         );
         let mut tris = Vec::new();
         // A picture taken while the body is still raised for the dressing draws it raised.
