@@ -510,6 +510,16 @@ fn tops(f: &Frame, body: &Body) -> Tops {
         seg(side_dart.x, side_dart.y, "bust-dart-right-a"),
     ];
     alter_front(&mut pre, f, p20.x, p30, side_top);
+    // A fuller bust (`fitting`, Vogue's large-cup slash down the front through the bust
+    // point): the side moved out by half the amount from the armhole down, the armhole's
+    // lower half going with it, so the sleeve is drafted to the armhole as altered.
+    fitting::spread_from(
+        &mut pre,
+        2,
+        DVec2::new(f.fit.bust_fullness / 2., 0.),
+        |_| true,
+    );
+    let side_dart = pre[3].at;
     let (front_armhole, side_top) = (pre[1].clone(), pre[2].at);
     let front_scye = (front_armhole.clone(), side_top);
     let front_armhole = Seg {
@@ -683,7 +693,8 @@ pub(super) fn bodice(
             back: true,
             bust: true,
             sleeve: sleeved,
-            waist: false,
+            fullness: true,
+            ..Applies::default()
         },
     );
     let f = frame(body, b, fit)?;
@@ -737,6 +748,27 @@ pub(super) fn bodice(
         hem,
         to_waist.then_some((x_front_dart, bust_point.y + DART_SHORT_OF_BUST, front_dart)),
     );
+    // A fuller bust, the rest of the slash (Vogue, Aldrich 18, Zieman's deeper dart): below
+    // the bust dart the front drops by half the amount, the dart deepened by it and the
+    // centre front lengthened with it (the back is not touched: the front's hem hangs that
+    // much lower at the side), and the part beyond the bust point keeps the width the side
+    // took above; both darts, deepened, are redrawn to their length on their bisectors (Vogue
+    // re-draws them deeper and changes their length).
+    let front_hem = hem + fit.bust_fullness / 2.;
+    if fit.bust_fullness.abs() > 1e-9 {
+        let after = front
+            .iter()
+            .position(|s| s.name == "bust-dart-right-b")
+            .map_or(front.len(), |i| i + 1);
+        let waist_darts = fitting::darts(&front);
+        let half = fit.bust_fullness / 2.;
+        fitting::spread_from(&mut front, after, DVec2::new(0., half), |_| true);
+        // The side below the dart already took the width with the dart's legs above.
+        fitting::spread_from(&mut front, after + 1, DVec2::new(half, 0.), |p| {
+            p.x > bust_point.x + 1e-6
+        });
+        fitting::true_darts(&mut front, &waist_darts);
+    }
     let back_darted = back.iter().any(|s| s.name == "dart-right-a");
     let front_darted = front.iter().any(|s| s.name == "dart-right-a");
     let (front_z, back_z) = bodice_z(body, spec);
@@ -745,7 +777,7 @@ pub(super) fn bodice(
     d.pieces.push(Piece::new(
         "bodice-front",
         "bodice front",
-        symmetric(front, centre_end),
+        symmetric(front, DVec2::new(0., front_hem)),
         origin(front_z),
     ));
     d.pieces.push(Piece::new(
@@ -1420,10 +1452,17 @@ pub(super) fn skirt(
     fitting::open_centre(&mut back, 1e-4, true, back_side_w, fit.seat - fit.sway_back);
     fitting::true_darts(&mut front, &front_darts);
     fitting::true_darts(&mut back, &back_darts);
+    // Fuller thighs (Aldrich 21): the side seams out from the hip point to the full amount
+    // at the thigh line and so to the hem, a quarter at each of the four edges.
+    let y_thigh = body.waist_y - body.crotch_y + 0.03 * s;
+    for half in [&mut front, &mut back] {
+        fitting::thigh(half, 0., hip_depth, y_thigh, None, fit.thigh / 4.);
+    }
     fit.note(
         d,
         Applies {
             waist: true,
+            thigh: true,
             ..Applies::default()
         },
     );
@@ -1445,7 +1484,15 @@ pub(super) fn skirt(
         origin(BACK_Z),
     ));
     let r = |p: &str, e: &str| (p.to_owned(), e.to_owned());
-    for edge in ["hip-right", "side-right", "hip-left", "side-left"] {
+    // The side seams, edge by edge (a thigh point adds `side-right-thigh`).
+    let side_edges: Vec<String> = d
+        .piece("skirt-front")
+        .outline
+        .iter()
+        .map(|sg| sg.name.clone())
+        .filter(|n| n.starts_with("hip-") || n.starts_with("side-"))
+        .collect();
+    for edge in &side_edges {
         d.sew(
             &format!("skirt-{edge}"),
             vec![r("skirt-front", edge)],
@@ -1900,7 +1947,7 @@ fn strapless(d: &mut Draft, spec: &GarmentSpec, body: &Body, b: &Block) -> Resul
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The strapless foundation keeps its own top edge: leave neckline out".into());
     }
-    let fit = fitting::resolve(spec, body)?;
+    let fit = fitting::resolve(spec, body)?.with_fullness(false);
     fit.note(
         d,
         Applies {
@@ -1950,7 +1997,7 @@ pub(super) fn gown(
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The evening gown keeps the foundation's top edge: leave neckline out".into());
     }
-    let fit = fitting::resolve(spec, body)?;
+    let fit = fitting::resolve(spec, body)?.with_fullness(false);
     fit.note(
         d,
         Applies {
@@ -2195,7 +2242,9 @@ pub(super) fn princess(
         return Err("The princess dress keeps the block's neckline: leave neckline out".into());
     }
     let sleeved = matches!(spec.straps, Straps::LongSleeves | Straps::ShortSleeves);
-    let fit = fitting::resolve(spec, body)?.sleeved(sleeved);
+    let fit = fitting::resolve(spec, body)?
+        .with_fullness(false)
+        .sleeved(sleeved);
     fit.note(
         d,
         Applies {
@@ -2569,7 +2618,9 @@ pub(super) fn empire(
         return Err("The empire dress keeps the block's neckline: leave neckline out".into());
     }
     let sleeved = matches!(spec.straps, Straps::LongSleeves | Straps::ShortSleeves);
-    let fit = fitting::resolve(spec, body)?.sleeved(sleeved);
+    let fit = fitting::resolve(spec, body)?
+        .with_fullness(false)
+        .sleeved(sleeved);
     fit.note(
         d,
         Applies {
@@ -2577,7 +2628,7 @@ pub(super) fn empire(
             back: true,
             bust: true,
             sleeve: sleeved,
-            waist: false,
+            ..Applies::default()
         },
     );
     let f = frame(body, b, fit)?;
@@ -2951,7 +3002,9 @@ pub(super) fn slip(
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The bias slip keeps its bra-top's edge: leave neckline out".into());
     }
-    let fit = fitting::resolve(spec, body)?.sleeved(false);
+    let fit = fitting::resolve(spec, body)?
+        .with_fullness(false)
+        .sleeved(false);
     fit.note(
         d,
         Applies {

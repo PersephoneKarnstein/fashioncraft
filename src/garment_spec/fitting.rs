@@ -32,7 +32,15 @@
 //! up to 1.3 cm by the seam, 2.5 by a slash; the seam brought forward up to 1 cm; the rounded
 //! back opened 5 to 7.5 cm at most; the back waist lowered up to 2 cm for a swayback, more
 //! meaning a flat seat; the upper arm widened up to 7.5 cm); and *The Tailoring Book* (DK),
-//! the square, sloping, broad and narrow shoulder and sway back alterations.
+//! the square, sloping, broad and narrow shoulder and sway back alterations; for the fuller
+//! bust, Vogue's large-cup slash (through the bust darts and down the front through the
+//! apex, the darts deepened), Zieman's deeper dart with the centre front lengthened by the
+//! same (half an inch a cup size), Aldrich 18 (the vertical and horizontal slash enlarging
+//! the bust and waist darts) and The Tailoring Book's quarter inch a cup size over a B; for
+//! the thigh, The Perfect Fit's full thighs (the amount over the thigh with 5 cm of ease
+//! divided by four between the side seams and inseams, blended from above the hip to the
+//! hem and into the crotch seam, up to 2 to 2.5 cm a side), Zieman's quarter at each of the
+//! four seam edges, and Aldrich 21 (the skirt's side seam from the thigh to the hem).
 use super::{Body, Draft, GarmentSpec, Seg};
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
@@ -59,6 +67,12 @@ pub struct Alterations {
     pub abdomen_cm: Option<f64>,
     /// A fuller seat: length added at the centre back waist of skirts and trousers.
     pub seat_cm: Option<f64>,
+    /// A fuller bust (2.5 cm a cup size): the bodice front widened at the bust and lengthened
+    /// over it, the darts deepened.
+    pub bust_fullness_cm: Option<f64>,
+    /// Fuller thighs: width round the thigh line of trousers and skirts, a quarter at each
+    /// seam edge.
+    pub thigh_cm: Option<f64>,
 }
 
 /// `alterations: "figure"` measures them from the avatar.
@@ -78,7 +92,7 @@ pub enum AlterationsSpec {
 
 /// The books' limits for each alteration, metres: beyond them the figure needs another
 /// remedy (a different size, a flat-seat alteration, shoulder pads), and the spec is refused.
-const LIMITS: [(&str, f64, f64); 8] = [
+const LIMITS: [(&str, f64, f64); 10] = [
     ("shoulder_slope_cm", -0.025, 0.025),
     ("forward_shoulders_cm", -0.015, 0.015),
     ("round_back_cm", -0.02, 0.05),
@@ -87,6 +101,8 @@ const LIMITS: [(&str, f64, f64); 8] = [
     ("sway_back_cm", -0.02, 0.03),
     ("abdomen_cm", -0.025, 0.025),
     ("seat_cm", -0.025, 0.025),
+    ("bust_fullness_cm", -0.025, 0.05),
+    ("thigh_cm", -0.03, 0.05),
 ];
 
 /// The alterations resolved for a body, metres, in the sign of [`Alterations`].
@@ -100,6 +116,8 @@ pub struct Fitted {
     pub sway_back: f64,
     pub abdomen: f64,
     pub seat: f64,
+    pub bust_fullness: f64,
+    pub thigh: f64,
     /// Measured from the figure rather than given.
     pub from_figure: bool,
     /// The spec asked for alterations at all (a note says what was done, even nothing).
@@ -114,10 +132,14 @@ pub struct Applies {
     pub bust: bool,
     pub sleeve: bool,
     pub waist: bool,
+    /// The fuller bust: the bodice block's front.
+    pub fullness: bool,
+    /// The thigh: trousers and skirts.
+    pub thigh: bool,
 }
 
 impl Fitted {
-    fn fields(&self) -> [f64; 8] {
+    fn fields(&self) -> [f64; 10] {
         [
             self.shoulder_slope,
             self.forward_shoulders,
@@ -127,6 +149,8 @@ impl Fitted {
             self.sway_back,
             self.abdomen,
             self.seat,
+            self.bust_fullness,
+            self.thigh,
         ]
     }
 
@@ -198,6 +222,20 @@ impl Fitted {
             "the centre back waist raised for the seat",
             "the centre back waist lowered for the seat",
         );
+        say(
+            &mut parts,
+            applies.fullness,
+            self.bust_fullness,
+            "the front widened and lengthened over the bust",
+            "the front narrowed and shortened over the bust",
+        );
+        say(
+            &mut parts,
+            applies.thigh,
+            self.thigh,
+            "the thighs widened",
+            "the thighs narrowed",
+        );
         if !self.asked {
             return None;
         }
@@ -227,6 +265,15 @@ impl Fitted {
         }
     }
 
+    /// With the fuller bust's alteration only on the block that takes it (the bodice block;
+    /// the dresses on its frame draw their own fronts).
+    pub(super) fn with_fullness(self, on: bool) -> Self {
+        Self {
+            bust_fullness: if on { self.bust_fullness } else { 0. },
+            ..self
+        }
+    }
+
     /// With the sleeve's alteration only when the block has sleeves.
     pub(super) fn sleeved(self, sleeves: bool) -> Self {
         Self {
@@ -252,8 +299,10 @@ pub fn resolve(spec: &GarmentSpec, body: &Body) -> Result<Fitted, String> {
                 a.sway_back_cm,
                 a.abdomen_cm,
                 a.seat_cm,
+                a.bust_fullness_cm,
+                a.thigh_cm,
             ];
-            let mut m = [0f64; 8];
+            let mut m = [0f64; 10];
             for (i, (v, (name, lo, hi))) in given.iter().zip(LIMITS).enumerate() {
                 let v = v.unwrap_or(0.) / 100.;
                 if !v.is_finite() || v < lo || v > hi {
@@ -274,6 +323,8 @@ pub fn resolve(spec: &GarmentSpec, body: &Body) -> Result<Fitted, String> {
                 sway_back: m[5],
                 abdomen: m[6],
                 seat: m[7],
+                bust_fullness: m[8],
+                thigh: m[9],
                 from_figure: false,
                 asked: true,
             })
@@ -307,6 +358,11 @@ pub struct Figure {
     pub upper_arm: f64,
     /// The shoulder line to the bust level, metres.
     pub bust_drop: f64,
+    /// How much longer the front of the torso's section at the bust level is than the back
+    /// of it, split at the section's mid-depth, metres: the bust carried in front.
+    pub bust_front_excess: f64,
+    /// Round the fullest part of the thigh, metres.
+    pub thigh: f64,
 }
 
 /// The standard figure: the mannequin at 1.75 m as it stands (its arms raised in the A-pose
@@ -323,15 +379,94 @@ pub const STANDARD: Figure = Figure {
     seat_length: 0.0189,
     upper_arm: 0.2714,
     bust_drop: 0.2135,
+    bust_front_excess: -0.0106,
+    thigh: 0.5848,
 };
 
 /// The standard figure's bust, metres (the mannequin's).
 pub const STANDARD_BUST: f64 = 0.859;
 
+/// The standard figure's hip, metres (the mannequin's).
+pub const STANDARD_HIP: f64 = 1.0211;
+
 /// The standard upper arm for a bust, metres: the standard figure's, a centimetre more a
 /// size of 4 cm of bust (Aldrich's size chart's rate).
 pub fn standard_upper_arm(bust: f64) -> f64 {
     STANDARD.upper_arm + 0.25 * (bust - STANDARD_BUST)
+}
+
+/// The standard figure's front-over-back excess at the bust level for a bust, metres: in
+/// proportion to the bust.
+pub fn standard_bust_front_excess(bust: f64) -> f64 {
+    STANDARD.bust_front_excess * bust / STANDARD_BUST
+}
+
+/// The standard thigh for a hip, metres: in proportion to the hip.
+pub fn standard_thigh(hip: f64) -> f64 {
+    STANDARD.thigh * hip / STANDARD_HIP
+}
+
+/// The torso's section at height `y` within `half` of the centre line (the arms left out),
+/// as (the length of its front, the length of its back), split at the section's mid-depth:
+/// every triangle cut exactly.
+fn front_and_back_at(body: &Body, y: f64, half: f64) -> Option<(f64, f64)> {
+    let v = &body.surface.vertices;
+    let mut cuts: Vec<(DVec3, DVec3)> = Vec::new();
+    for &[ia, ib, ic] in &body.surface.triangles {
+        let mut ends = Vec::with_capacity(2);
+        for (p, q) in [(v[ia], v[ib]), (v[ib], v[ic]), (v[ic], v[ia])] {
+            if (p.y - y) * (q.y - y) < 0. {
+                ends.push(p.lerp(q, (y - p.y) / (q.y - p.y)));
+            }
+        }
+        if ends.len() == 2 && ends[0].x.abs() < half && ends[1].x.abs() < half {
+            cuts.push((ends[0], ends[1]));
+        }
+    }
+    if cuts.is_empty() {
+        return None;
+    }
+    let (lo, hi) = cuts
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (p, q)| {
+            (lo.min(p.z).min(q.z), hi.max(p.z).max(q.z))
+        });
+    let mid = (lo + hi) / 2.;
+    let (mut front, mut back) = (0., 0.);
+    for (p, q) in cuts {
+        let len = p.distance(q);
+        if (p.z + q.z) / 2. > mid {
+            front += len;
+        } else {
+            back += len;
+        }
+    }
+    Some((front, back))
+}
+
+/// Round the fullest part of the +x thigh: the longest horizontal section of the leg in the
+/// 12 cm under the crotch, the section nearest the leg's axis at each height.
+fn thigh_girth(body: &Body, s: f64) -> Option<f64> {
+    let [hip, knee, _] = body.leg;
+    let mut best: Option<f64> = None;
+    for k in 1..=6 {
+        let y = body.crotch_y - 0.02 * s * k as f64;
+        let t = ((hip.y - y) / (hip.y - knee.y)).clamp(0., 1.);
+        let axis = DVec3::new(hip.x + (knee.x - hip.x) * t, y, 0.);
+        let near = crate::avatar_landmarks::sections(&body.surface, axis, DVec3::Y)
+            .into_iter()
+            .filter(|c| c.centre.x > 0.01 && (c.centre.x - axis.x).abs() < 0.10 * s)
+            .filter(|c| c.length < 1.2 * s)
+            .min_by(|a, b| {
+                (a.centre.x - axis.x)
+                    .abs()
+                    .total_cmp(&(b.centre.x - axis.x).abs())
+            });
+        if let Some(c) = near {
+            best = Some(best.map_or(c.length, |b| b.max(c.length)));
+        }
+    }
+    best
 }
 
 /// The torso's reach behind and in front (min and max z) where the horizontal plane at `y`
@@ -473,6 +608,12 @@ impl Figure {
         };
         let abdomen_length = need(over(&front), "abdomen")?;
         let seat_length = need(over(&back), "seat")?;
+        // The bust carried in front: the section at the bust level, the arms left out, split
+        // at its mid-depth.
+        let (bust_front, bust_back) =
+            front_and_back_at(body, body.bust_y, body.shoulders / 2. + 0.03 * s)
+                .ok_or("The figure could not be read: no surface at the bust level")?;
+        let thigh = need(thigh_girth(body, s), "thigh")?;
         Ok(Self {
             shoulder_slope_deg,
             shoulder_length,
@@ -483,6 +624,8 @@ impl Figure {
             seat_length,
             upper_arm: body.upper_arm_girth,
             bust_drop: body.shoulder_y - body.bust_y,
+            bust_front_excess: bust_front - bust_back,
+            thigh,
         })
     }
 
@@ -506,6 +649,13 @@ impl Figure {
             sway_back: within(self.waist_hollow - STANDARD.waist_hollow * s, 5),
             abdomen: within(self.abdomen_length - STANDARD.abdomen_length * s, 6),
             seat: within(self.seat_length - STANDARD.seat_length * s, 7),
+            // Half the extra front-over-back difference is the front's own excess over
+            // the standard's at this bust.
+            bust_fullness: within(
+                (self.bust_front_excess - standard_bust_front_excess(body.bust)) / 2.,
+                8,
+            ),
+            thigh: within(self.thigh - standard_thigh(body.hip), 9),
             from_figure: true,
             asked: true,
         }
@@ -556,24 +706,126 @@ impl Figure {
                 "bust level {:.1} cm below the shoulder line",
                 cm(self.bust_drop)
             ),
+            format!(
+                "front {:.1} cm longer than the back round the bust level (the standard {:.1} \
+                 for the bust)",
+                cm(self.bust_front_excess),
+                cm(standard_bust_front_excess(body.bust))
+            ),
+            format!(
+                "thigh {:.1} cm round (the standard {:.1} for the hip)",
+                cm(self.thigh),
+                cm(standard_thigh(body.hip))
+            ),
         ]
     }
 }
 
-/// Moves the points of `outline` by `factor(p) * by` (y down), a cubic's control points by
-/// the mean of its ends' factors so the curve goes with them.
-fn move_by(outline: &mut [Seg], by: DVec2, factor: impl Fn(DVec2) -> f64) {
+/// Moves each point of `outline` by `delta(index, point)` (y down), a cubic's control
+/// points by the mean of its ends' moves so the curve goes with them.
+fn move_each(outline: &mut [Seg], delta: impl Fn(usize, DVec2) -> DVec2) {
     let n = outline.len();
-    let f: Vec<f64> = outline.iter().map(|sg| factor(sg.at)).collect();
+    let d: Vec<DVec2> = outline
+        .iter()
+        .enumerate()
+        .map(|(i, sg)| delta(i, sg.at))
+        .collect();
     for i in 0..n {
-        let next = f[(i + 1) % n];
-        let m = 0.5 * (f[i] + next);
+        let m = 0.5 * (d[i] + d[(i + 1) % n]);
         if let Some(b) = outline[i].bend.as_mut() {
-            b[0] += by * m;
-            b[1] += by * m;
+            b[0] += m;
+            b[1] += m;
         }
-        outline[i].at += by * f[i];
+        outline[i].at += d[i];
     }
+}
+
+/// Moves the points of `outline` by `factor(p) * by`.
+fn move_by(outline: &mut [Seg], by: DVec2, factor: impl Fn(DVec2) -> f64) {
+    move_each(outline, |_, p| by * factor(p));
+}
+
+/// Moves the points from index `from` on that `keep` by `by`, the rest not at all: a
+/// slash across the outline between `from - 1` and `from`, spread by `by` (the cubic that
+/// crosses it goes half way). Vogue's large-cup slash and Aldrich 18 on the bodice front:
+/// across through the bust dart and down through the bust point.
+pub(super) fn spread_from(
+    outline: &mut [Seg],
+    from: usize,
+    by: DVec2,
+    keep: impl Fn(DVec2) -> bool,
+) {
+    if by.length() < 1e-9 {
+        return;
+    }
+    move_each(outline, |i, p| {
+        if i >= from && keep(p) {
+            by
+        } else {
+            DVec2::ZERO
+        }
+    });
+}
+
+/// Widens a leg or skirt panel round the thigh line `y_full` by `per_edge` at each seam
+/// edge: the points beyond `x_split` move out, the points short of it move in (the inseam,
+/// or nothing on a skirt half whose centre is the split), the full amount at the thigh line
+/// tapering to nothing at `zero_above` (the hip line) and, when given, at `zero_below` (the
+/// hem; a skirt keeps the amount to its hem). A seam that has no point on the thigh line
+/// gets one, named after the edge it splits with `-thigh`, so the seam bends there as
+/// Aldrich 21 draws it (waist through the thigh point to the knee) rather than sliding the
+/// whole leg. The Perfect Fit's full thighs, Zieman's quarter at each edge.
+pub(super) fn thigh(
+    outline: &mut Vec<Seg>,
+    x_split: f64,
+    zero_above: f64,
+    y_full: f64,
+    zero_below: Option<f64>,
+    per_edge: f64,
+) {
+    if per_edge.abs() < 1e-9 {
+        return;
+    }
+    // A point on the thigh line of every straight seam that crosses it clear of the split.
+    let mut i = 0;
+    while i + 1 < outline.len() {
+        let (a, b) = (outline[i].at, outline[i + 1].at);
+        let same_side = (a.x - x_split) * (b.x - x_split) > 0.;
+        let crosses = (a.y - y_full) * (b.y - y_full) < 0.;
+        let clear = (a.y - y_full).abs() > 0.005 && (b.y - y_full).abs() > 0.005;
+        if outline[i].bend.is_none() && same_side && crosses && clear {
+            let at = a.lerp(b, (y_full - a.y) / (b.y - a.y));
+            let name = format!("{}-thigh", outline[i].name);
+            outline.insert(
+                i + 1,
+                Seg {
+                    at,
+                    name,
+                    bend: None,
+                },
+            );
+            i += 1;
+        }
+        i += 1;
+    }
+    move_each(outline, |_, p| {
+        let side = if (p.x - x_split).abs() < 1e-6 {
+            0.
+        } else {
+            (p.x - x_split).signum()
+        };
+        let f = if p.y <= zero_above {
+            0.
+        } else if p.y <= y_full {
+            (p.y - zero_above) / (y_full - zero_above).max(1e-6)
+        } else {
+            match zero_below {
+                Some(zb) => ((zb - p.y) / (zb - y_full).max(1e-6)).clamp(0., 1.),
+                None => 1.,
+            }
+        };
+        DVec2::new(side * per_edge * f, 0.)
+    });
 }
 
 /// The shoulder tip moved down by `by` (negative: up) with the shoulder line tapering to

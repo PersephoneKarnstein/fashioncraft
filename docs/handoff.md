@@ -30,10 +30,13 @@ geometric operations on the drafted outlines before sewing (the shoulder pivot, 
 overlap at the centre tapering to the side, the underarm lowered; darts redrawn on their
 bisector, the back shoulder trued through its dart), by the books' amounts in centimetres
 (`shoulder_slope_cm`, `forward_shoulders_cm`, `round_back_cm`, `bust_height_cm`,
-`upper_arm_cm`, `sway_back_cm`, `abdomen_cm`, `seat_cm`, each within the books' limits) or
-measured from the avatar with `alterations: "figure"` (`fitting::Figure`: shoulder slope,
-shoulders forward, the back at the blades and the waist, the front and back over the abdomen
-and seat, the upper arm, the bust level) against the standard figure, the mannequin as it
+`upper_arm_cm`, `sway_back_cm`, `abdomen_cm`, `seat_cm`, `bust_fullness_cm` (Vogue's
+large-cup slash on the bodice block's front, 2.5 cm a cup), `thigh_cm` (a quarter at each leg
+or skirt seam edge on the thigh line, the outseam given a point to bend at), each within the
+books' limits) or measured from the avatar with `alterations: "figure"` (`fitting::Figure`:
+shoulder slope, shoulders forward, the back at the blades and the waist, the front and back
+over the abdomen and seat, the upper arm, the bust level, the front's excess over the back
+round the bust level, the thigh for the hip) against the standard figure, the mannequin as it
 stands (`fitting::STANDARD`, pinned by a test). Wired into the bodice block and its dresses,
 the one-piece sleeve, the skirt block, both trouser drafts and the shells of jackets, coats
 and jumpsuits; blocks that take none say so. The notes say what was altered. Built to merge
@@ -53,9 +56,16 @@ refit by girths lacks. Provenance, the measurements and the limits in
   sample: the skirt and the tailored jacket rest as the unaltered ones do within a centimetre; the
   sleeved bodice's front waist rests 4.4 cm high (the test's 4 cm allowance, failed by 4 mm: the
   sample alters the standard figure's own fit).
-- Not done: thigh, hip-shape and neckline alterations, the uneven figure, pads, the large-bust
-  slash; the older top block, lingerie, corsets, polos and shirts take none; `figure` reads the
-  body in its pose.
+- The bust-fullness and thigh alterations were added on 30 December 2026 at the owner's
+  request (the figure reads the made man's rounder chest as 1.3 cm of fullness: the measure is
+  the front's share of the girth, not the breast; the made woman reads 2.2). Draped with the
+  sample now including them: the fitted trousers rest their hems 2.4 cm high with every seam
+  closed to 5.8 mm (a first version listed the left leg's four-edge seam chains as the
+  right's and sewed it twisted: chains go in travel order), the skirt within a centimetre,
+  the sleeved bodice's front waist 4.6 cm high (the 4 cm allowance failed by 6 mm).
+- Not done: hip-shape and neckline alterations, the uneven figure, pads, the fuller bust on
+  the dresses drawn on the frame, the thigh on the skirt adaptations' flare; the older top
+  block, lingerie, corsets, polos and shirts take none; `figure` reads the body in its pose.
 
 ## Womenswear: the tailored jacket (`feature/made-to-measure`) — 30 December 2026
 

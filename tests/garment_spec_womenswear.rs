@@ -977,8 +977,8 @@ fn the_mannequin_is_the_standard_figure() {
             eprintln!("  y {:.3}: back {:?} front {:?}", y, k, f);
         }
         eprintln!(
-            "  waist_y {:.3} hip_y {:.3} shoulder_y {:.3} bust_y {:.3} bust {:.3}",
-            body.waist_y, body.hip_y, body.shoulder_y, body.bust_y, body.bust
+            "  waist_y {:.3} hip_y {:.3} shoulder_y {:.3} bust_y {:.3} bust {:.4} hip {:.4}",
+            body.waist_y, body.hip_y, body.shoulder_y, body.bust_y, body.bust, body.hip
         );
     }
     let fit = figure.alterations(&body);
@@ -991,6 +991,8 @@ fn the_mannequin_is_the_standard_figure() {
         ("sway_back", fit.sway_back),
         ("abdomen", fit.abdomen),
         ("seat", fit.seat),
+        ("bust_fullness", fit.bust_fullness),
+        ("thigh", fit.thigh),
     ] {
         assert!(
             v.abs() < 0.002,
@@ -1027,7 +1029,7 @@ fn the_mannequin_is_the_standard_figure() {
 
 /// A sample of the fitting alterations at the books' usual amounts: sloping shoulders,
 /// shoulders set forward, a rounded back, a higher bust point, a fuller upper arm, a swayed
-/// back, a fuller abdomen and seat.
+/// back, a fuller abdomen and seat, a bust a cup fuller, fuller thighs.
 fn altered() -> Value {
     json!({
         "shoulder_slope_cm": -1.5,
@@ -1037,8 +1039,38 @@ fn altered() -> Value {
         "upper_arm_cm": 3.0,
         "sway_back_cm": 1.5,
         "abdomen_cm": 1.5,
-        "seat_cm": 1.5
+        "seat_cm": 1.5,
+        "bust_fullness_cm": 2.5,
+        "thigh_cm": 3.0
     })
+}
+
+/// How wide a template piece is across the height where a named edge starts, metres: the
+/// piece's outline cut by that horizontal line, its extreme crossings apart.
+fn width_at(t: &GarmentTemplate, id: &str, edge: &str) -> f64 {
+    let p = t
+        .panels
+        .iter()
+        .find(|p| p.id == id)
+        .unwrap_or_else(|| panic!("no piece {id}"));
+    let poly = p.polygon.as_ref().expect("a polygon piece");
+    let i = poly
+        .edges
+        .iter()
+        .position(|e| e == edge)
+        .unwrap_or_else(|| panic!("{id} has no edge {edge}: {:?}", poly.edges));
+    let y = poly.points[i].y;
+    let n = poly.points.len();
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for k in 0..n {
+        let (a, b) = (poly.points[k], poly.points[(k + 1) % n]);
+        if (a.y - y) * (b.y - y) <= 0. && (a.y - b.y).abs() > 1e-12 {
+            let x = a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y);
+            lo = lo.min(x);
+            hi = hi.max(x);
+        }
+    }
+    hi - lo
 }
 
 /// The distance between where two named edges of a template piece start, metres: a
@@ -1089,6 +1121,7 @@ fn every_block_takes_the_alterations() {
         )
         .unwrap_or_else(|e| panic!("{what}: {e}"));
         let mut eased: Vec<&str> = eased.to_vec();
+        // A shell's shoulders over the opened back.
         eased.extend(["shoulder-right", "shoulder-left"]);
         sewn_cleanly(&c.template, &what, &eased);
         starts_clear(&c.template, &avatar.0, &what);
@@ -1143,6 +1176,12 @@ fn every_block_takes_the_alterations() {
                 0.,
                 "the skirt back's centre length (seat and sway back cancel)",
             );
+            // The thigh's 3 cm, a quarter at each side edge, kept to the hem.
+            near(
+                grew("skirt-front", "hem-right", "hem-left"),
+                0.0075,
+                "the skirt front's half hem for the thigh",
+            );
         }
         if ids.contains(&"front-right") && json.contains("trousers") {
             near(
@@ -1150,12 +1189,44 @@ fn every_block_takes_the_alterations() {
                 0.015,
                 "the trouser front's centre length",
             );
+            // The thigh's 3 cm: a quarter at the fork and a quarter at the outseam on the
+            // crotch line, where the piece is measured.
+            let (w0, w1) = (
+                width_at(&plain.template, "front-right", "crotch"),
+                width_at(&c.template, "front-right", "crotch"),
+            );
+            near(
+                w1 - w0,
+                0.015,
+                "the trouser front's width on the crotch line",
+            );
+            assert!(
+                c.template
+                    .panels
+                    .iter()
+                    .find(|p| p.id == "front-right")
+                    .and_then(|p| p.polygon.as_ref())
+                    .is_some_and(|poly| poly.edges.iter().any(|e| e.ends_with("-thigh"))),
+                "{what}: the altered front has no thigh point"
+            );
         }
         if json.contains(r#""kind":"bodice""#) {
             near(
                 grew("bodice-back", "neck-right", "waist-centre-left"),
                 0.02,
                 "the back's centre length over the rounded back",
+            );
+            // The bust's 2.5 cm: half as length down the centre front, half as width beyond
+            // the bust point at the waist.
+            near(
+                grew("bodice-front", "neck-right", "waist-centre-left"),
+                0.0125,
+                "the front's centre length over the fuller bust",
+            );
+            near(
+                grew("bodice-front", "waist-right", "waist-centre-left"),
+                0.0125,
+                "the front's half waist for the fuller bust",
             );
         }
         if json.contains("tailored_jacket") {

@@ -164,12 +164,16 @@ fn legs(
             w4,
             if back { fit.seat - sway } else { fit.abdomen },
         );
+        // Fuller thighs (The Perfect Fit, Zieman): a quarter of the amount at each seam
+        // edge on the crotch line, blended from the hip to the hem and into the crotch.
+        fitting::thigh(&mut o, crease, y_hip, y_cr, Some(y_hem), fit.thigh / 4.);
         o
     };
     fit.note(
         d,
         Applies {
             waist: true,
+            thigh: true,
             ..Applies::default()
         },
     );
@@ -199,9 +203,16 @@ fn legs(
             DVec3::new(-dx, origin_y, zz),
         ));
     }
+    // The outseams and inseams edge by edge (a thigh point adds one; the back's lines are
+    // the front's moved over, so the widened seams stay exactly as long).
+    let seam_edges: Vec<String> = outline(false)
+        .iter()
+        .map(|sg| sg.name.clone())
+        .filter(|n| n.starts_with("outseam") || n.starts_with("inseam"))
+        .collect();
     for side in ["right", "left"] {
         let (f, b) = (format!("front-{side}"), format!("back-{side}"));
-        for edge in ["outseam-upper", "outseam-lower", "inseam"] {
+        for edge in &seam_edges {
             sew_pair(d, &format!("{edge}-{side}"), &f, &b, edge, edge);
         }
     }
@@ -513,6 +524,18 @@ fn classic_legs(
     let knee_extra = if womens { 0.013 } else { 0.015 } * s;
     let kf = hf + knee_extra;
     let kb = hb + knee_extra;
+    // Fuller thighs (`fitting`, The Perfect Fit and Zieman): a quarter of the amount at each
+    // outseam and inseam on the crotch line, blended to the hem and into the crotch seam, the
+    // outseam given a point on the line to bend at (Aldrich 21: waist through the thigh point
+    // to the knee). Drawn into the draft, so the back's hip point and fork are solved on the
+    // widened lines and its seams stay exactly as long as the front's.
+    let fit = fitting::resolve(spec, body)?;
+    let q = if short { 0. } else { fit.thigh / 4. };
+    if short && fit.thigh.abs() > 1e-9 {
+        d.notes
+            .push("The thigh alteration needs trousers below the knee: left out".into());
+    }
+    let t_knee = ((y_leg - y_knee) / (y_leg - y_cr)).clamp(0., 1.);
     // The front. The waist is the trouser waist exactly: the waistband is cut to it (Poulin's
     // belt), and on a rigid body it slides down until the body is as wide as it.
     let w4 = waist / 4.;
@@ -525,11 +548,17 @@ fn classic_legs(
     let front_dart = womens.then_some((BLOCK_FRONT_DART.0 * s, BLOCK_FRONT_DART.1 * s));
     let fw = DVec2::new(cf_top.x + w4 + pleats + front_dart.map_or(0., |d| d.0), top);
     let fh = DVec2::new(side_f, y_hip);
-    let fk_out = DVec2::new(crease + kf, y_knee);
-    let fk_in = DVec2::new(crease - kf, y_knee);
+    let fk_out = DVec2::new(crease + kf + q * t_knee, y_knee);
+    let fk_in = DVec2::new(crease - kf - q * t_knee, y_knee);
     let fhem_out = DVec2::new(crease + hf, y_leg);
     let fhem_in = DVec2::new(crease - hf, y_leg);
-    let f_tip = DVec2::new(-ef, y_cr);
+    let f_tip = DVec2::new(-ef - q, y_cr);
+    // The thigh point on the outseam: on the crotch line, the quarter out from the line the
+    // hip-to-knee seam ran before.
+    let f_thigh = (q.abs() > 1e-9).then(|| {
+        let knee = DVec2::new(crease + kf, y_knee);
+        fh.lerp(knee, (y_cr - fh.y) / (knee.y - fh.y)) + DVec2::new(q, 0.)
+    });
     // Short trousers end above the knee: the lines are cut where the hem falls.
     let cut = |a: DVec2, b: DVec2| a.lerp(b, (y_hem - a.y) / (b.y - a.y));
     let (fk_out, fk_in, fhem_out, fhem_in) = if short {
@@ -551,6 +580,9 @@ fn classic_legs(
         }
         o.push(seg(fw.x, fw.y, "outseam-upper"));
         o.push(seg(fh.x, fh.y, "outseam-mid"));
+        if let Some(t) = f_thigh {
+            o.push(seg(t.x, t.y, "outseam-thigh"));
+        }
         if !short {
             o.push(seg(fk_out.x, fk_out.y, "outseam-lower"));
         }
@@ -562,7 +594,7 @@ fn classic_legs(
         o.push(curved(
             f_tip,
             "crotch",
-            DVec2::new(-0.45 * ef, y_cr),
+            DVec2::new(0.45 * f_tip.x, y_cr),
             DVec2::new(0., 0.65 * y_cr + 0.35 * y_hip),
         ));
         o.push(seg(0., y_hip, "centre"));
@@ -572,8 +604,8 @@ fn classic_legs(
     let x_bf = 0.25 * (seat / 8. - 0.01 * s);
     let raise = if womens { 0.02 } else { 0.035 } * s;
     let cb_top = DVec2::new(x_bf + 0.02 * s, top - raise);
-    let bk_out = DVec2::new(crease + kb, y_knee);
-    let bk_in = DVec2::new(crease - kb, y_knee);
+    let bk_out = DVec2::new(crease + kb + q * t_knee, y_knee);
+    let bk_in = DVec2::new(crease - kb - q * t_knee, y_knee);
     let bhem_out = DVec2::new(crease + hb, y_leg);
     let bhem_in = DVec2::new(crease - hb, y_leg);
     // The back's hip point: the seat's width from the back fork line, at the height that
@@ -583,7 +615,31 @@ fn classic_legs(
         let dx = x - from.x;
         DVec2::new(x, from.y - (len * len - dx * dx).max(0.).sqrt())
     };
-    let bh = up(bk_out, side_b, fk_out.distance(fh));
+    // With a thigh point, the back's hip height is solved so the bent hip-to-knee seam is
+    // exactly as long as the front's.
+    let (bh, b_thigh) = match f_thigh {
+        None => (up(bk_out, side_b, fk_out.distance(fh)), None),
+        Some(t) => {
+            let front_out = fh.distance(t) + t.distance(fk_out);
+            let knee = DVec2::new(crease + kb, y_knee);
+            let chain = |y: f64| {
+                let bh = DVec2::new(side_b, y);
+                let t = bh.lerp(knee, (y_cr - y) / (knee.y - y)) + DVec2::new(q, 0.);
+                (bh.distance(t) + t.distance(bk_out), bh, t)
+            };
+            let (mut lo, mut hi) = (bk_out.y - front_out, y_cr - 0.02);
+            for _ in 0..60 {
+                let mid = 0.5 * (lo + hi);
+                if chain(mid).0 > front_out {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let (_, bh, t) = chain(0.5 * (lo + hi));
+            (bh, Some(t))
+        }
+    };
     // Its waist point: the quarter waist and the dart from the raised centre back, at the
     // height that makes the hip-to-waist seam as long as the front's.
     let back_darts: Vec<(f64, f64)> = if womens {
@@ -600,9 +656,9 @@ fn classic_legs(
     // The back fork tip: half as far again past the front's, at the height that makes the
     // inseam as long as the front's.
     let b_tip = {
-        let dx = -eb - bk_in.x;
+        let dx = -eb - q - bk_in.x;
         let len = fk_in.distance(f_tip);
-        DVec2::new(-eb, bk_in.y - (len * len - dx * dx).max(0.).sqrt())
+        DVec2::new(-eb - q, bk_in.y - (len * len - dx * dx).max(0.).sqrt())
     };
     // The darts along the waist, square to it: one midway, or two at the thirds.
     let along = (bw - cb_top).normalize();
@@ -642,6 +698,9 @@ fn classic_legs(
         }
         o.push(seg(bw.x, bw.y, "outseam-upper"));
         o.push(seg(bh.x, bh.y, "outseam-mid"));
+        if let Some(t) = b_thigh {
+            o.push(seg(t.x, t.y, "outseam-thigh"));
+        }
         if !short {
             o.push(seg(bk_out.x, bk_out.y, "outseam-lower"));
         }
@@ -662,7 +721,6 @@ fn classic_legs(
     // Fitted to the figure (`fitting`, Aldrich 20 and 22): the centre front waist raised for
     // the abdomen, the centre back for the seat and lowered for a swayed back, each tapering
     // to nothing at the side.
-    let fit = fitting::resolve(spec, body)?;
     let (front_darts, back_darts) = (fitting::darts(&front), fitting::darts(&back));
     fitting::open_centre(&mut front, top + 1e-4, true, fw.x, fit.abdomen);
     fitting::open_centre(&mut back, top + 1e-4, true, bw.x, fit.seat - fit.sway_back);
@@ -672,6 +730,7 @@ fn classic_legs(
         d,
         Applies {
             waist: true,
+            thigh: true,
             ..Applies::default()
         },
     );
@@ -699,24 +758,42 @@ fn classic_legs(
             DVec3::new(-dx, origin_y, zz),
         ));
     }
-    // Seams: outseams and inseams as chains, exactly as long on both panels.
+    // Seams: outseams and inseams as chains of their edges in the outline's order (a thigh
+    // point adds one), exactly as long on both panels.
     let r = |piece: &str, edge: &str| (piece.to_owned(), edge.to_owned());
+    let edges = |prefix: &str| -> Vec<String> {
+        front
+            .iter()
+            .map(|sg| sg.name.clone())
+            .filter(|n| n.starts_with(prefix))
+            .collect()
+    };
+    let (out_edges, in_edges) = (edges("outseam"), edges("inseam"));
     for side in ["right", "left"] {
         let (f, b) = (format!("front-{side}"), format!("back-{side}"));
-        let mut out = vec![r(&f, "outseam-upper"), r(&f, "outseam-mid")];
-        let mut out_b = vec![r(&b, "outseam-upper"), r(&b, "outseam-mid")];
-        let mut ins = Vec::new();
-        let mut ins_b = Vec::new();
-        if !short {
-            out.push(r(&f, "outseam-lower"));
-            out_b.push(r(&b, "outseam-lower"));
-            ins.push(r(&f, "inseam-lower"));
-            ins_b.push(r(&b, "inseam-lower"));
-        }
-        ins.push(r(&f, "inseam-upper"));
-        ins_b.push(r(&b, "inseam-upper"));
-        sew_flat(d, &format!("outseam-{side}"), out, out_b, false);
-        sew_flat(d, &format!("inseam-{side}"), ins, ins_b, false);
+        // A chain runs in its piece's travel order: the left legs are the right's mirror
+        // images, whose edges run the other way round.
+        let chain = |piece: &str, names: &[String]| -> Vec<(String, String)> {
+            let mut c: Vec<(String, String)> = names.iter().map(|n| r(piece, n)).collect();
+            if side == "left" {
+                c.reverse();
+            }
+            c
+        };
+        sew_flat(
+            d,
+            &format!("outseam-{side}"),
+            chain(&f, &out_edges),
+            chain(&b, &out_edges),
+            false,
+        );
+        sew_flat(
+            d,
+            &format!("inseam-{side}"),
+            chain(&f, &in_edges),
+            chain(&b, &in_edges),
+            false,
+        );
     }
     for part in ["front", "back"] {
         let (rt, lt) = (format!("{part}-right"), format!("{part}-left"));
