@@ -96,6 +96,7 @@
 //! in `outerwear.rs` (`womens_cut`, `shape_waist`): the suit jacket's machinery on Aldrich's
 //! tailored jacket block, the shoulder at the measured point with no extension or pad, the
 //! side seams shaped at the waist, a slim lapel, hip length.
+use super::fitting::{self, Applies, Fitted};
 use super::{
     BACK_Z, Block, Body, Draft, FRONT_Z, GarmentSpec, LAYER_GAP, Neckline, Piece,
     SLEEVE_CLOTH_STEP, Seg, Sew, Silhouette, Straps, UNDERARM_ABOVE_WAIST, WRIST_GAP, bodice_z,
@@ -266,6 +267,8 @@ struct Frame {
     /// The back neck's width on the shoulder line: the front's is 5 mm less and the front
     /// neck as deep as this.
     neck_width: f64,
+    /// The figure's alterations, resolved for this garment (`fitting`).
+    fit: Fitted,
 }
 
 /// The neck's girth at its base, metres: the horizontal section of the neck 2 cm under the
@@ -274,7 +277,7 @@ struct Frame {
 /// the tops of the shoulders; above the line the sections reach the jaw, so the engine's
 /// `neck_girth`, 3 cm above it, reads 47). Sampled a centimetre down when the first section
 /// is missing; between 30 and 45 cm on a 1.75 m body.
-fn neck_base(body: &Body) -> f64 {
+pub(super) fn neck_base(body: &Body) -> f64 {
     let s = body.scale();
     let at = |y: f64| {
         crate::avatar_landmarks::sections(&body.surface, DVec3::new(0., y, 0.), DVec3::Y)
@@ -320,7 +323,7 @@ fn neckline_round(nw: f64) -> f64 {
     2. * (seg_len(&back, DVec2::new(nw, 0.)) + seg_len(&front, DVec2::new(nw - 0.005, 0.)))
 }
 
-fn frame(body: &Body, b: &Block) -> Result<Frame, String> {
+fn frame(body: &Body, b: &Block, fit: Fitted) -> Result<Frame, String> {
     let m = measures(body, b)?;
     let y_w = BACK_NECK_RISE + m.nape_to_waist;
     let y_s = BACK_NECK_RISE + m.scye_depth + 0.005;
@@ -354,13 +357,14 @@ fn frame(body: &Body, b: &Block) -> Result<Frame, String> {
         x_front_scye,
         x_back_dart: x_back_scye / 2.,
         x_front_dart,
-        bust_point: DVec2::new(x_front_dart, y_s + BUST_POINT_DROP),
+        bust_point: DVec2::new(x_front_dart, y_s + BUST_POINT_DROP - fit.bust_height),
         back_apex_y: y_s + 0.35 * (y_w - y_s),
         back_dart,
         side_in,
         front_dart,
         hip_half: (body.hip + 0.05) / 4.,
         neck_width,
+        fit,
         m,
     })
 }
@@ -443,7 +447,6 @@ fn tops(f: &Frame, body: &Body) -> Tops {
             "armhole-right",
         ),
     ];
-    let back_scye = (back[back.len() - 1].clone(), DVec2::new(w_back, y_s));
     // The back's side seam is bent where the front's bust dart leaves it, so the two are
     // exactly as long.
     back.push(Seg {
@@ -451,6 +454,8 @@ fn tops(f: &Frame, body: &Body) -> Tops {
         name: "side-right".into(),
         bend: None,
     });
+    alter_back(&mut back, f, p9.x, x_back_scye, body);
+    let back_scye = scye_of(&back);
     // The front: its top line as much above the back's as the front is longer to the waist
     // over the bust (Aldrich's "front shoulder to waist" setting the centre front's top).
     let y_top = -(m.front_to_waist - m.nape_to_waist).clamp(0., 0.06);
@@ -486,13 +491,26 @@ fn tops(f: &Frame, body: &Body) -> Tops {
     let turned = |p: DVec2| dart_point + turn * (p - dart_point);
     let side_top = DVec2::new(w_front, y_s);
     let side_dart = DVec2::new(w_front, y_s + SIDE_DART_DOWN * body.scale());
-    let front_armhole = armhole(
-        p30,
-        side_top,
-        x_front_scye,
-        ARMHOLE_CLEARANCE[1],
-        "armhole-right",
-    );
+    // The shoulder, the armhole and the side's top, altered for the figure before the dart
+    // is turned.
+    let mut pre = vec![
+        Seg {
+            at: p20,
+            name: "shoulder-right".into(),
+            bend: None,
+        },
+        armhole(
+            p30,
+            side_top,
+            x_front_scye,
+            ARMHOLE_CLEARANCE[1],
+            "armhole-right",
+        ),
+        seg(side_top.x, side_top.y, "side-right"),
+        seg(side_dart.x, side_dart.y, "bust-dart-right-a"),
+    ];
+    alter_front(&mut pre, f, p20.x, p30, side_top);
+    let (front_armhole, side_top) = (pre[1].clone(), pre[2].at);
     let front_scye = (front_armhole.clone(), side_top);
     let front_armhole = Seg {
         at: turned(front_armhole.at),
@@ -528,6 +546,9 @@ fn tops(f: &Frame, body: &Body) -> Tops {
             bend: None,
         },
     ];
+    // The shoulders as sewn: the back's trued to the front's through its dart.
+    let front_len = p20.distance(front[2].at);
+    true_shoulder(&mut back, front_len);
     Tops {
         back_bend: DVec2::new(w_back, y_s + SIDE_DART_DOWN * body.scale()),
         back,
@@ -536,6 +557,99 @@ fn tops(f: &Frame, body: &Body) -> Tops {
         front_scye,
         side_dart,
     }
+}
+
+/// The armhole segment and where it ends (the top of the side seam).
+fn scye_of(outline: &[Seg]) -> (Seg, DVec2) {
+    let i = outline
+        .iter()
+        .position(|sg| sg.name == "armhole-right")
+        .expect("the block has an armhole");
+    (outline[i].clone(), outline[(i + 1) % outline.len()].at)
+}
+
+fn at_named(outline: &[Seg], name: &str) -> DVec2 {
+    outline
+        .iter()
+        .find(|sg| sg.name == name)
+        .map_or(DVec2::ZERO, |sg| sg.at)
+}
+
+/// The back's shoulder as sewn: the shoulder line less its dart.
+fn sewn_shoulder(back: &[Seg]) -> f64 {
+    at_named(back, "shoulder-right").distance(at_named(back, "shoulder-dart-right-a"))
+        + at_named(back, "shoulder-right-2").distance(at_named(back, "armhole-right"))
+}
+
+/// The back altered for the figure (`fitting`): the shoulder tip raised or lowered with the
+/// armhole and underarm, the seam moved back for forward shoulders, the underarm lowered
+/// for a widened sleeve, and the high back line opened for a rounded back (Aldrich's dowager
+/// hump); the shoulder is trued to the front's after (`true_shoulder`).
+fn alter_back(back: &mut [Seg], f: &Frame, neck_x: f64, x_scye: f64, body: &Body) {
+    let fit = &f.fit;
+    let (tip, under) = (
+        at_named(back, "armhole-right"),
+        at_named(back, "side-right"),
+    );
+    fitting::shoulder(back, neck_x, tip, under.y, -fit.shoulder_slope, true);
+    let (tip, under) = (
+        at_named(back, "armhole-right"),
+        at_named(back, "side-right"),
+    );
+    fitting::shoulder(back, neck_x, tip, under.y, -fit.forward_shoulders, false);
+    fitting::lower_underarm(back, under, fitting::UNDERARM_PER_SLEEVE * fit.upper_arm);
+    if fit.round_back.abs() > 1e-9 {
+        fitting::open_centre(
+            back,
+            fitting::HIGH_BACK * body.scale(),
+            true,
+            x_scye,
+            fit.round_back,
+        );
+    }
+}
+
+/// Trues the back's shoulder to the front's as sewn, `front_len`: the shoulder dart takes
+/// the difference, half at each leg (Aldrich's dowager hump widens it; Vogue reshapes the
+/// dart after any shoulder change).
+fn true_shoulder(back: &mut [Seg], front_len: f64) {
+    let extra = sewn_shoulder(back) - front_len;
+    let (p9, p11) = (
+        at_named(back, "shoulder-right"),
+        at_named(back, "armhole-right"),
+    );
+    if extra.abs() > 1e-9 {
+        for (name, toward) in [("shoulder-dart-right-a", p9), ("shoulder-right-2", p11)] {
+            if let Some(sg) = back.iter_mut().find(|sg| sg.name == name) {
+                let dir = (toward - sg.at).normalize_or_zero();
+                sg.at += dir * (extra / 2.);
+            }
+        }
+    }
+    // The dart's point back on its mouth's perpendicular bisector, at the dart's length, so
+    // its legs stay equal whatever moved its mouth.
+    let (a, b) = (
+        at_named(back, "shoulder-dart-right-a"),
+        at_named(back, "shoulder-right-2"),
+    );
+    let along = (b - a).normalize_or(DVec2::X);
+    let down = DVec2::new(-along.y, along.x);
+    if let Some(apex) = back
+        .iter_mut()
+        .find(|sg| sg.name == "shoulder-dart-right-b")
+    {
+        apex.at = (a + b) / 2. + down * BACK_SHOULDER_DART.1;
+    }
+}
+
+/// The front's shoulder, armhole and side top altered for the figure, as the back's: the
+/// seam brought forward lowers the front's shoulder line.
+fn alter_front(pre: &mut [Seg], f: &Frame, neck_x: f64, tip: DVec2, under: DVec2) {
+    let fit = &f.fit;
+    fitting::shoulder(pre, neck_x, tip, under.y, -fit.shoulder_slope, true);
+    let (tip, under) = (pre[1].at, pre[2].at);
+    fitting::shoulder(pre, neck_x, tip, under.y, fit.forward_shoulders, false);
+    fitting::lower_underarm(pre, under, fitting::UNDERARM_PER_SLEEVE * fit.upper_arm);
 }
 
 /// The close-fitting bodice block's front and back, sewn at the shoulders, the sides and
@@ -560,7 +674,19 @@ pub(super) fn bodice(
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The bodice block keeps its own neckline: leave neckline out".into());
     }
-    let f = frame(body, b)?;
+    let sleeved = matches!(spec.straps, Straps::LongSleeves | Straps::ShortSleeves);
+    let fit = fitting::resolve(spec, body)?.sleeved(sleeved);
+    fit.note(
+        d,
+        Applies {
+            shoulders: true,
+            back: true,
+            bust: true,
+            sleeve: sleeved,
+            waist: false,
+        },
+    );
+    let f = frame(body, b, fit)?;
     let Frame {
         y_w,
         y_s,
@@ -744,6 +870,7 @@ pub(super) fn bodice(
             &back_scye,
             y_s,
             &hosts,
+            f.fit.upper_arm,
         )?;
     }
     d.built.push(format!(
@@ -908,6 +1035,7 @@ fn sleeves(
     back: &(Seg, DVec2),
     y_s: f64,
     hosts: &dyn Fn(&str, bool) -> (String, String),
+    open: f64,
 ) -> Result<(), String> {
     let long = spec.straps == Straps::LongSleeves;
     let (front_len, back_len) = (
@@ -925,7 +1053,9 @@ fn sleeves(
     let x9 = reach(back_upper + 0.01, 0.5 * h);
     let x11 = x5 + reach(front_lower - 0.003, 0.25 * h);
     let x12 = x9 + reach(back_lower - 0.003, 0.5 * h);
-    let width = x11 + x12;
+    // Opened up the centre line for a fuller upper arm (`fitting`, Aldrich's large arm): the
+    // front half moves over, the head drawn across the gap.
+    let width = x11 + x12 + open;
     if !(0.15..=0.8).contains(&width) {
         return Err(format!(
             "The sleeve head came out {:.0} cm wide on this armhole",
@@ -935,7 +1065,7 @@ fn sleeves(
     // In the sleeve's frame: x across from the back corner, y down from the crown.
     let crown = DVec2::new(x12, 0.);
     let p9 = DVec2::new(x12 - x9, h / 2.);
-    let p5 = DVec2::new(x12 + x5, 0.75 * h);
+    let p5 = DVec2::new(x12 + x5 + open, 0.75 * h);
     let p12 = DVec2::new(0., h);
     let p11 = DVec2::new(width, h);
     let cap_rise = if long { body.sleeve_cap_rise() } else { 0. };
@@ -1263,7 +1393,7 @@ pub(super) fn skirt(
         back_hem += short;
         front_hem += short;
     }
-    let back = skirt_half(
+    let mut back = skirt_half(
         back_side_w,
         rise,
         &back_darts_list,
@@ -1272,7 +1402,7 @@ pub(super) fn skirt(
         back_hem,
         length,
     );
-    let front = skirt_half(
+    let mut front = skirt_half(
         front_side_w,
         rise,
         &front_darts_list,
@@ -1280,6 +1410,22 @@ pub(super) fn skirt(
         hip_depth,
         front_hem,
         length,
+    );
+    // Fitted to the figure (`fitting`, Aldrich 20 and 22): length at the centre front waist
+    // for the abdomen, at the centre back for the seat, the back waist lowered for a swayed
+    // back, each tapering to nothing at the side.
+    let fit = fitting::resolve(spec, body)?;
+    let (front_darts, back_darts) = (fitting::darts(&front), fitting::darts(&back));
+    fitting::open_centre(&mut front, 1e-4, true, front_side_w, fit.abdomen);
+    fitting::open_centre(&mut back, 1e-4, true, back_side_w, fit.seat - fit.sway_back);
+    fitting::true_darts(&mut front, &front_darts);
+    fitting::true_darts(&mut back, &back_darts);
+    fit.note(
+        d,
+        Applies {
+            waist: true,
+            ..Applies::default()
+        },
     );
     // Placed as the engine's banded skirt: the band at the waist, the skirt a centimetre
     // under it, front and back flat before and behind the body.
@@ -1754,7 +1900,15 @@ fn strapless(d: &mut Draft, spec: &GarmentSpec, body: &Body, b: &Block) -> Resul
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The strapless foundation keeps its own top edge: leave neckline out".into());
     }
-    let f = frame(body, b)?;
+    let fit = fitting::resolve(spec, body)?;
+    fit.note(
+        d,
+        Applies {
+            bust: true,
+            ..Applies::default()
+        },
+    );
+    let f = frame(body, b, fit)?;
     let s = body.scale();
     let cut = strapless_cut(&f, body, None)?;
     place_strapless(d, spec, body, &cut, STRAPLESS_LIFT * s);
@@ -1796,7 +1950,15 @@ pub(super) fn gown(
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The evening gown keeps the foundation's top edge: leave neckline out".into());
     }
-    let f = frame(body, b)?;
+    let fit = fitting::resolve(spec, body)?;
+    fit.note(
+        d,
+        Applies {
+            bust: true,
+            ..Applies::default()
+        },
+    );
+    let f = frame(body, b, fit)?;
     let s = body.scale();
     let y_w = f.y_w;
     let y_hem = y_w + (body.waist_y - hem);
@@ -2032,7 +2194,17 @@ pub(super) fn princess(
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The princess dress keeps the block's neckline: leave neckline out".into());
     }
-    let f = frame(body, b)?;
+    let sleeved = matches!(spec.straps, Straps::LongSleeves | Straps::ShortSleeves);
+    let fit = fitting::resolve(spec, body)?.sleeved(sleeved);
+    fit.note(
+        d,
+        Applies {
+            bust: true,
+            sleeve: sleeved,
+            ..Applies::default()
+        },
+    );
+    let f = frame(body, b, fit)?;
     let s = body.scale();
     let m = &f.m;
     let (y_w, y_s, bp) = (f.y_w, f.y_s, f.bust_point);
@@ -2338,6 +2510,7 @@ pub(super) fn princess(
             &(back_armhole.clone(), DVec2::new(f.w_back, y_s)),
             y_s,
             &hosts,
+            f.fit.upper_arm,
         )?;
     }
     d.built.push(format!(
@@ -2395,7 +2568,19 @@ pub(super) fn empire(
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The empire dress keeps the block's neckline: leave neckline out".into());
     }
-    let f = frame(body, b)?;
+    let sleeved = matches!(spec.straps, Straps::LongSleeves | Straps::ShortSleeves);
+    let fit = fitting::resolve(spec, body)?.sleeved(sleeved);
+    fit.note(
+        d,
+        Applies {
+            shoulders: true,
+            back: true,
+            bust: true,
+            sleeve: sleeved,
+            waist: false,
+        },
+    );
+    let f = frame(body, b, fit)?;
     let s = body.scale();
     let (y_w, y_s, bp) = (f.y_w, f.y_s, f.bust_point);
     let [dip, dip_cb] = EMPIRE_DIPS.map(|k| k * s);
@@ -2673,6 +2858,7 @@ pub(super) fn empire(
             &t.back_scye,
             y_s,
             &hosts,
+            f.fit.upper_arm,
         )?;
     }
     d.built.push(format!(
@@ -2765,7 +2951,15 @@ pub(super) fn slip(
     if spec.neckline != Neckline::Round || spec.neckline_depth_cm.is_some() {
         return Err("The bias slip keeps its bra-top's edge: leave neckline out".into());
     }
-    let f = frame(body, b)?;
+    let fit = fitting::resolve(spec, body)?.sleeved(false);
+    fit.note(
+        d,
+        Applies {
+            bust: true,
+            ..Applies::default()
+        },
+    );
+    let f = frame(body, b, fit)?;
     let s = body.scale();
     let (y_w, y_s, bp) = (f.y_w, f.y_s, f.bust_point);
     let [dip, dip_cb] = EMPIRE_DIPS.map(|k| k * s);

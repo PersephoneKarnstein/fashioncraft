@@ -2229,6 +2229,136 @@ The petite avatar (shoulders 33.9 over 33.0, the waist 89 over 67, the lapel 5.9
 six figures of the sweep compile, are sewn cleanly and start clear; the sleeve caps are
 sewn with ease, as the engine's set-in sleeves are, and listed so in the test.
 
+### Fitting the figure: the alterations
+
+`alterations` on a spec alters a drafted block for the figure as the fitting books alter a
+paper pattern (`src/garment_spec/fitting.rs`): by the books' own amounts in centimetres, or
+with `alterations: "figure"` by amounts measured from the avatar against the standard figure
+the blocks are drafted for. Re-expressed, nothing copied, from Aldrich's chapter 15 (*Metric
+Pattern Cutting for Women's Wear*, "Drafting blocks and fitting for individual figures": the
+numbered fitting problems and their slashes), Rustin's figure types (*How to Draft a Pattern*,
+2014: the rounded back, the swayed back with a full seat, the curved spine, her standard
+shoulder slant), Zieman's pivot-and-slide changes (*Pattern Fitting with Confidence*), the
+*Vogue Sewing Book of Fitting, Adjustments, and Alterations* (1972: the posture test, the
+erect and rounded back fitted at the neck and shoulder seams), *The Perfect Fit* (Singer: the
+minor and major adjustments with their limits) and *The Tailoring Book* (DK): the four
+fitting books the owner supplied on 27 December 2026, read with Rustin and Aldrich.
+
+**The alterations**, each signed as the books give it (positive for the squarer, fuller,
+higher or more forward figure) and kept within what the books allow one alteration, beyond
+which the figure needs another remedy:
+
+- `shoulder_slope_cm` (±2.5): square (positive) or sloping shoulders. The shoulder tip is
+  raised or lowered, the shoulder line tapering to nothing at the neck point, the armhole and
+  the underarm moved the same so the armscye keeps its measure (Aldrich 10 and 11, The Perfect
+  Fit's minor adjustment). On the bodice block and the dresses with its shoulders (the empire
+  line), the shells of jackets, coats and jumpsuits.
+- `forward_shoulders_cm` (±1.5): the shoulder seam brought forward: the front's shoulder line
+  lowered and the back's raised by the amount, the armhole blended (Aldrich 13, The Perfect
+  Fit's forward-thrust shoulders).
+- `round_back_cm` (−2 to 5): the high back line, 11.5 cm under the shoulder line, opened at
+  the centre back tapering to the armhole (Aldrich 17, The Perfect Fit's rounded back). The
+  bodice's shoulder dart takes the extra shoulder length; a shell's back shoulder is eased
+  onto the front's, as Vogue lets it out.
+- `bust_height_cm` (±5): the bust point raised or lowered in the frame, the darts and the
+  panel seams drawn to it (Aldrich 14 and 15); every block on the frame, the strapless ones
+  and the bias slip included.
+- `upper_arm_cm` (−3 to 7.5): the one-piece sleeve opened up its centre line, the head drawn
+  across the gap, and the underarm lowered four tenths of it (Aldrich 2: about a centimetre
+  for the usual 2 to 3 cm); the bodice block's and the empire line's sleeves (the princess
+  dress's sleeve widens, its own armhole is not lowered).
+- `sway_back_cm` (−2 to 3): skirts and trousers: the back waist lowered at the centre back,
+  tapering to nothing at the side (Aldrich 22; The Perfect Fit lowers it up to 2 cm, more
+  meaning a flat-seat alteration); jackets and coats: the back shortened below the waist at
+  the centre back (Aldrich's one-piece dress and jacket folded across the waistline). A
+  jumpsuit's legs leave the sway to their shell.
+- `abdomen_cm` and `seat_cm` (±2.5): length added at the centre front or the centre back waist
+  of skirts and trousers, tapering to the side (Aldrich 20), the waistband lifted over it, the
+  darts redrawn.
+
+**The mechanics.** Three paper operations on the drafted outlines before they are sewn
+(`fitting::shoulder`, `open_centre`, `lower_underarm`): a set of outline points moves by an
+amount that tapers to nothing where the slash ends, a cubic's control points by the mean of
+its ends'; darts are redrawn on their mouth's perpendicular bisector at their length
+(`true_darts`) and the back shoulder trued to the front's through its dart (`true_shoulder`).
+Every operation is a set of moves of named outline points, the same data a grading point rule
+is: the grading branch (`feature/auto-grading`, PR #105) refits a drawn template between two
+bodies by girths and lengths through point rules, and this module alters a drafted block for
+a figure's shape through point moves, so the two can later share one mechanism, the figure
+analysis sizing a refit's shape rules. Nothing is shared between the branches now.
+
+**The figure analysis** (`fitting::Figure::of`) reads from the avatar the shape measures the
+blocks do not draft from: the shoulder slope (the top of the surface over each shoulder joint
+within 5 cm of its depth, and the neck point where the shoulder's top turns up into the neck
+steeper than 60°), how far the shoulder joints sit ahead of the hip's middle, the back's
+stand at the blades (14 cm under the shoulder line) from the nape-to-waist chord, the hollow
+of the back at the waist from the blades-to-seat chord, the front's and the back's lengths
+from the waist to the hip less the drop (over the abdomen and the seat), the upper arm's
+girth and the bust level under the shoulder line, every cut taken through the triangles so a
+coarse mesh reads as a fine one. Each is compared with the **standard figure**, the
+mannequin as it stands (`fitting::STANDARD`, pinned by the test: shoulders 13.8° over 12.4 cm
+with the arms raised in the A-pose it was made in, every body read in its own pose; the back
+2.9 cm out at the blades and 6.3 cm hollow at the waist; 0.2 cm over the drop in front and
+1.9 behind; an upper arm of 27.1 cm at an 86 cm bust, growing a centimetre a 4 cm size as
+Aldrich's chart does; the bust level 21.4 cm down), and the difference, within the limits, is
+the alteration. `Figure::describe` says them in a fitter's words, the measure beside the
+standard's; the notes say what was altered and by how much. The men's blocks take the amounts
+too (their shells), and `figure` reads a man against the mannequin's standard.
+
+Measured (CPU, `tests/garment_spec_womenswear.rs`):
+
+- `the_mannequin_is_the_standard_figure`: the mannequin's measured alterations are all under
+  0.1 mm. The petite reshape reads 2.7° squarer (5 mm at the tip) and otherwise within 7 mm.
+  The typical woman made from MakeHuman's targets at 165 cm reads shoulders of 23.0° over
+  15.2 cm (9° more sloping than the mannequin: the limit's 2.5 cm), the joints 1.9 cm further
+  forward, the back 1.7 cm flatter at the waist; the made man at 178 cm 19.4° over 18.0 cm,
+  the blades 0.5 cm fuller, the back 2.9 cm flatter at the waist, the seat 1.1 cm shorter
+  over the drop.
+- `every_block_takes_the_alterations`: every block with the sample (shoulders lowered 1.5 and
+  brought forward 0.8, the back opened 2, the bust point raised 2, the sleeve widened 3, the
+  sway 1.5, the abdomen and seat 1.5 cm) compiles, is sewn cleanly and starts clear of the
+  mannequin, and says so; the sleeve comes out 33.9 mm wider (the 30 and the head's growth
+  with the lowered armhole), the skirt front's centre 15 mm longer and the skirt back's
+  unchanged (seat and sway cancel), the trouser front's centre 15 mm longer, the bodice
+  back's 20, the jacket back's 5 (the 20 less the sway's 15).
+- `the_tailored_jacket_meets_the_mens_cut_on_a_male_figure`, the owner's regression: a body
+  made from MakeHuman's targets at 172 cm as a typical woman of 30, then the same settings
+  with the gender alone moved to the midpoint and to a man. On the man (bust 99, waist 89,
+  hip 105 cm, shoulders 37.7, a bust projection of 1.0 cm) the women's tailored jacket reads
+  shoulders 38.7 cm, 14 cm of ease round the bust, the waist 103 cm over the body's 89, the
+  hem 125, the lapel 6.3; the men's suit jacket on the same body 41.7, 14, 113, 132, 7.9. On
+  the woman (92/74/104, shoulders 33.1, projection 3.3) the women's cut reads 34.1, 14, 96,
+  125, 6.3 and the men's 37.1, 14, 106, 132, 7.9. The body-driven numbers agree: the same
+  ease, the shoulders apart by exactly the men's block's 2 cm extension a side less the
+  women's 0.5 of ease; the cut's own choices stay what they are on any body: the waist shaped
+  10 cm, the lapel four fifths, the hem 7 cm less round at hip length than the men's at seat
+  length. The test holds the agreement and the differences. The women's cut does not read
+  the bust projection or the hip into its ease or its shaping; that is a finding, not a
+  fault: a jacket cut to the men's block's numbers on a woman's body is what the modern
+  women's suit is, and a woman's shape enters through the alterations (`figure` on the made
+  woman: the shoulder tips lowered 2.5 cm, the shoulder seams brought forward 1.5 cm, the back shortened over the blades 0.4 cm, the centre back lengthened below the waist 1.8 cm, the centre back waist lowered for the seat 0.7 cm; on the made man: the shoulder tips lowered 1.6 cm, the back lengthened over the blades 0.7 cm, the centre back lengthened below the waist 2.0 cm, the centre back waist lowered for the seat 1.2 cm).
+- Draped with the sample alterations (`WOMENSWEAR_ALTERED=1` on the drape test; the sample
+  alters the mannequin's own fit, so the blocks fit it a little worse than unaltered):
+  the fitted skirt rests its waistband 0.5 cm under where it was drafted and its hems 0.6 to
+  0.8 cm, the widest seam 5.0 mm open (the waistband's side); the tailored jacket, dressed with
+  the arms raised and buttoned, rests its hems 2.3 to 2.6 cm above where they were drafted with
+  the widest seam 2.0 mm open (the left lapel's roll), as the unaltered jacket does within a
+  centimetre; the sleeved bodice rests its front waist 4.4 cm above where it was drafted and
+  its back waist 1.7, the widest seam 3.4 mm, so the drape test's 4 cm waist allowance fails it
+  by 4 mm: the bust point raised and the shoulders lowered on a figure whose bust and
+  shoulders are the standard's shorten the front as the books say they will on the wrong
+  figure (the unaltered bodice's result is above). The switch is a diagnostic, not part of
+  the suite.
+
+**Not modelled, and limits:** the blocks named take the alterations; the engine's older top
+block (`bodice_pieces`), the lingerie, corsets, polos and shirts take none and say so in a
+note. Thigh, hip-shape and neckline alterations, the uneven figure (one shoulder lower than
+the other), shoulder pads, and the large-bust slash that enlarges the darts (the dart is
+drafted from the bust projection already). `figure` reads the body in its pose, so a body
+whose arms are raised reads squarer shoulders than it stands with: the alterations are
+resolved on the body at rest before a dressing. The standard figure is the mannequin, with
+its own posture, hollow back and all; a body is fitted toward it, not toward an ideal.
+
 ## A start round a shrunk body (29 December 2026, `#109`)
 
 Every garment starts on wraps placed clear of the body as it stands: a sleeved shell's is a
@@ -2471,6 +2601,7 @@ below were read for ideas; no code or data was copied from any of them.
 | [FreeSewing](https://github.com/freesewing/freesewing) | MIT | For the dresses: nothing; its blocks (Bella for darts, Diana for a draped neck) were read about but their drafting code was not read. For underwear (`underwear.rs`): the part structure and proportions of `bruce` (boxer briefs: pouch, insets, gusset), `uma` and `umbra` (briefs with a gusset; umbra's bulge) and `bee` (a bikini top's cups), read in their MIT source and re-expressed; no code, SVG or pattern file copied. |
 | Mandy Barrington, *Stays and Corsets: Historical Patterns Translated for the Modern Body* (Focal Press, 2016) and *Stays and Corsets Volume 2* (Routledge, 2019) | All rights reserved (books, not code) | For the corset: the drafting *method* (gores measured against girths taken in, laid out as wedges from the centre back to the centre front, edges equalised by transferred measurements, the back laced and the front closed by a busk) and the 1860 block's proportions, read as shares of the girth; re-expressed in original code. No text, table, figure or photograph reproduced. |
 | Pamela Powell, *Lingerie Design: A Complete Course* (Laurence King, 2016) | All rights reserved (a book, not code) | For the bra (`lingerie.rs`): the drafting *method* (the band and cup sized from the underbust and the bust, the wire chosen by them, the lower cup drawn from the wire's circle and spread by the breast's width increase, the band built round the circle with a bridge, the quarter bust and quarter underbust to the side seam and the centre back, the back's top curving down to the hooks), re-expressed in original code from the avatar's measurements; its size and wire tables are not reproduced, the wire's diameter is the trade's rule of thumb. No text, table, figure or photograph reproduced. |
+| Winifred Aldrich, *Metric Pattern Cutting for Women's Wear* (6th ed.), ch. 15; Rustin, *How to Draft a Pattern* (2014); Nancy Zieman, *Pattern Fitting with Confidence*; *The Vogue Sewing Book of Fitting, Adjustments, and Alterations* (Butterick, 1972); *The Perfect Fit: the Classic Guide to Altering Patterns* (Singer Sewing Reference Library); *The Tailoring Book* (DK) | All rights reserved (books, not code) | For the fitting alterations (`garment_spec::fitting`): the *operations* each book describes for a figure's departure from the standard (where to slash, what moves, what is kept) and the limits they give, re-expressed as geometric operations on the drafted outlines sized from the avatar. Their figures, worksheets and tables are not reproduced. |
 | Winifred Aldrich, *Metric Pattern Cutting for Menswear* (5th ed., Wiley, 2011); Sven Jungclaus, *Modern Men's Tailoring* (2019); Clarence Poulin, *Tailoring Suits, the Professional Way* (1953) | All rights reserved (books, not code) | For the menswear blocks (`outerwear::waistcoat_fronts`, more to come): the drafting *method* of each block read together across the three (the waistcoat: a sleeveless, collarless body shaped at the waist, the opening half the front length from the nape, the fronts lapped an inch and buttoned 2 in apart, pointed at the hem, welt pockets at the chest and waist), re-expressed in original code from the avatar's measurements. Their size charts, formulas by chest scale and figures are not reproduced. |
 | Dawn Cloake, *Cutting and Draping Party and Eveningwear* (Batsford, 1998; Pavilion, 2016) | All rights reserved (a book, not code) | For the evening gown (`womenswear::gown`): the construction *principle* of her full skirt on a bodice (a strapless panel-line bodice run on to a lowered, shaped waistline, the skirt panels traced off and spread) and her flare rule for a princess hem; the geometry is drafted here from the avatar's measurements, and none of her text, tables or diagrams is copied. |
 

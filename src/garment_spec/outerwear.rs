@@ -33,6 +33,7 @@
 //! `THIRD_PARTY_NOTICES.md`). Pieces start flat in front of and behind the body (from the
 //! avatar's vertices when given), sleeves and cuffs wrapped round the arms or, for raglan
 //! sleeves, flat beside them.
+use super::fitting::{self, Applies, Fitted};
 use super::{
     BACK_Z, Block, Bodice, Body, Collar, Cuffs, Draft, DraftTrim, FRONT_Z, FrontOpening,
     GarmentSpec, HemBand, Kind, LAYER_GAP, LapelStyle, Length, Neckline, Piece, Pocket, Pockets,
@@ -877,6 +878,40 @@ pub(super) struct ShellSpec<'a> {
     /// The shoulder line runs on down the side to the hem (a cape): the side seam is sewn and
     /// there is no armhole.
     pub cape: bool,
+    /// The figure's alterations (`fitting`), and the body's scale for their fixed lines.
+    pub fit: Fitted,
+    pub scale: f64,
+}
+
+/// The shell's shoulder and armhole altered for the figure (`fitting`): the tip raised or
+/// lowered with the underarm, the seam brought forward (the front's shoulder lowered, the
+/// back's raised), and the back's high back line opened for a rounded back, the extra
+/// shoulder length eased into the front's.
+fn alter_shell_top(right: &mut [Seg], under: &mut DVec2, sh: &ShellSpec, front: bool) {
+    let fit = &sh.fit;
+    let find = |o: &[Seg], name: &str| o.iter().find(|sg| sg.name == name).map(|sg| sg.at);
+    let (Some(np), Some(tip)) = (find(right, "shoulder-right"), find(right, "armhole-right"))
+    else {
+        return;
+    };
+    fitting::shoulder(right, np.x, tip, under.y, -fit.shoulder_slope, true);
+    under.y -= fit.shoulder_slope;
+    let tip = tip - DVec2::new(0., fit.shoulder_slope);
+    let forward = if front {
+        fit.forward_shoulders
+    } else {
+        -fit.forward_shoulders
+    };
+    fitting::shoulder(right, np.x, tip, under.y, forward, false);
+    if !front {
+        fitting::open_centre(
+            right,
+            fitting::HIGH_BACK * sh.scale,
+            true,
+            tip.x,
+            fit.round_back,
+        );
+    }
 }
 
 /// The shell: two front halves (`bodice-front-right`, `bodice-front-left`, sewn together at
@@ -890,7 +925,10 @@ pub(super) fn shell(
 ) -> Result<Option<Raglan>, String> {
     let mut rag = [(0., 0.); 2];
     for front in [true, false] {
-        let (mut right, under) = top_right(sh.top, b, front)?;
+        let (mut right, mut under) = top_right(sh.top, b, front)?;
+        if !sh.cape {
+            alter_shell_top(&mut right, &mut under, sh, front);
+        }
         if sh.cape {
             // The shoulder runs on to the hem: no armhole.
             right.retain(|s| s.name != "armhole-right");
@@ -943,7 +981,12 @@ pub(super) fn shell(
                 origin(-0.005, z),
             ));
         } else {
-            let outline = symmetric(right, DVec2::new(0., sh.e));
+            let mut outline = symmetric(right, DVec2::new(0., sh.e));
+            if !sh.cape {
+                // A swayed back: the centre back shortened below the waist, tapering to the
+                // side (Aldrich's one-piece dress and jacket folded across the waistline).
+                fitting::open_centre(&mut outline, b.waist_y, false, b.chest, -sh.fit.sway_back);
+            }
             let z = match wrapped(&outline, 0.) {
                 Some((wrap, z)) => {
                     d.wraps.push(("bodice-back".into(), wrap));
@@ -957,15 +1000,33 @@ pub(super) fn shell(
     }
     let (fr, fl, bk) = ("bodice-front-right", "bodice-front-left", "bodice-back");
     if !sh.raglan {
-        sew_pair(
+        // A back opened for a rounded back is eased onto the front's shoulder.
+        let eased = sh.fit.round_back.abs() > 1e-9;
+        sew_flat(
             d,
             "shoulder-right",
-            fr,
-            bk,
-            "shoulder-right",
-            "shoulder-right",
+            vec![r(fr, "shoulder-right")],
+            vec![r(bk, "shoulder-right")],
+            eased,
         );
-        sew_pair(d, "shoulder-left", fl, bk, "shoulder-left", "shoulder-left");
+        sew_flat(
+            d,
+            "shoulder-left",
+            vec![r(fl, "shoulder-left")],
+            vec![r(bk, "shoulder-left")],
+            eased,
+        );
+    }
+    if !sh.cape {
+        sh.fit.note(
+            d,
+            Applies {
+                shoulders: true,
+                back: true,
+                waist: true,
+                ..Applies::default()
+            },
+        );
     }
     sew_pair(d, "side-right", fr, bk, "side-right", "side-right");
     sew_pair(d, "side-left", fl, bk, "side-left", "side-left");
@@ -2157,6 +2218,8 @@ fn jacket(
         lengthen: b.shoulder_length,
         origin_y: body.shoulder_y,
         cape: false,
+        fit: fitting::resolve(spec, body)?,
+        scale: s,
     };
     // A tailored front is drafted open and then cut over (see `tailor_fronts`).
     let rag = shell(
@@ -2354,6 +2417,8 @@ fn cape(
         lengthen: 0.,
         origin_y,
         cape: true,
+        fit: Fitted::default(),
+        scale: 1.,
     };
     shell(d, &b, &sh, o.opening)?;
     d.built.push(format!(

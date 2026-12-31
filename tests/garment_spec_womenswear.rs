@@ -7,11 +7,12 @@
 use fashioncraft::{
     agent_check, agent_ops,
     avatar::{MeshCollider, SurfaceMesh, diagnostics::check_vbd_initialization},
+    avatar_maker::{MacroBody, MacroTargets},
     avatar_rig::{Pose, Rig},
     avatar_shape::{BodyMeasurements, measure, reshape},
     dressing::{self, Dressed},
     garment::{CompiledGarment, GarmentTemplate, arrangement::load_sidecar, seam::audit},
-    garment_spec::{self, Body, GarmentSpec},
+    garment_spec::{self, Body, GarmentSpec, fitting::Figure},
     model::State,
     vbd::{VbdSettings, VbdSolver},
 };
@@ -639,7 +640,13 @@ fn every_block_drapes_on_the_mannequin() {
             continue;
         }
         let what = format!("{called} on the mannequin");
-        let dressed = build(&block_spec(json, json!({})), &avatar);
+        // `WOMENSWEAR_ALTERED` drapes every block with the sample alterations on.
+        let more = if std::env::var_os("WOMENSWEAR_ALTERED").is_some() {
+            json!({"alterations": altered()})
+        } else {
+            json!({})
+        };
+        let dressed = build(&block_spec(json, more), &avatar);
         let c = &dressed.built;
         let t = &c.template;
         let (garment, state) = drape(t, &avatar, seconds, &what, &dressed);
@@ -940,4 +947,323 @@ fn write_every_block() {
             state.time
         );
     }
+}
+
+/// A body made from MakeHuman's targets (`avatar_maker`) at `cm` tall, in the A-pose it is
+/// made in: the womenswear sample's bodies are the mannequin and its reshapes, these are for
+/// the figure analysis and the jacket's regression against the men's cut.
+fn made(settings: MacroBody, cm: f64) -> Avatar {
+    let t = MacroTargets::bundled().unwrap();
+    let mut settings = settings;
+    settings.height = t.height_for(&settings, cm).unwrap();
+    let m = t.make(&settings).unwrap();
+    (m.surface, m.joints)
+}
+
+/// The figure analysis (`garment_spec::fitting::Figure`) reads the mannequin as the standard
+/// figure it is: every measured alteration under 2 mm. `WOMENSWEAR_FIGURES` also prints the
+/// petite reshape, a made woman and a made man beside it.
+#[test]
+fn the_mannequin_is_the_standard_figure() {
+    let (surface, joints) = mannequin();
+    let body = Body::measure(&surface, &joints).unwrap();
+    let figure = Figure::of(&body).unwrap();
+    eprintln!("mannequin figure: {figure:?}");
+    for line in figure.describe(&body) {
+        eprintln!("mannequin: {line}");
+    }
+    if std::env::var_os("WOMENSWEAR_FIGURES").is_some() {
+        for (y, k, f) in fashioncraft::garment_spec::fitting::waist_to_hip_profile(&body) {
+            eprintln!("  y {:.3}: back {:?} front {:?}", y, k, f);
+        }
+        eprintln!(
+            "  waist_y {:.3} hip_y {:.3} shoulder_y {:.3} bust_y {:.3} bust {:.3}",
+            body.waist_y, body.hip_y, body.shoulder_y, body.bust_y, body.bust
+        );
+    }
+    let fit = figure.alterations(&body);
+    eprintln!("mannequin fitted: {fit:?}");
+    for (name, v) in [
+        ("shoulder_slope", fit.shoulder_slope),
+        ("forward_shoulders", fit.forward_shoulders),
+        ("round_back", fit.round_back),
+        ("bust_height", fit.bust_height),
+        ("sway_back", fit.sway_back),
+        ("abdomen", fit.abdomen),
+        ("seat", fit.seat),
+    ] {
+        assert!(
+            v.abs() < 0.002,
+            "the mannequin's {name} reads {:.1} mm",
+            v * 1000.
+        );
+    }
+    if std::env::var_os("WOMENSWEAR_FIGURES").is_some() {
+        let others = [
+            ("petite", petite()),
+            ("made woman", made(MacroBody::typical(0., 30.), 165.)),
+            ("made man", made(MacroBody::typical(1., 30.), 178.)),
+        ];
+        let arm_angle = |body: &Body| {
+            let [sh, el] = body.arms[0];
+            let d = el - sh;
+            d.x.abs().atan2(-d.y).to_degrees()
+        };
+        eprintln!(
+            "mannequin: upper arm {:.0}° from vertical",
+            arm_angle(&body)
+        );
+        for (name, (surface, joints)) in others {
+            let body = Body::measure(&surface, &joints).unwrap();
+            eprintln!("{name}: upper arm {:.0}° from vertical", arm_angle(&body));
+            let figure = Figure::of(&body).unwrap();
+            for line in figure.describe(&body) {
+                eprintln!("{name}: {line}");
+            }
+            eprintln!("{name} fitted: {:?}", figure.alterations(&body));
+        }
+    }
+}
+
+/// A sample of the fitting alterations at the books' usual amounts: sloping shoulders,
+/// shoulders set forward, a rounded back, a higher bust point, a fuller upper arm, a swayed
+/// back, a fuller abdomen and seat.
+fn altered() -> Value {
+    json!({
+        "shoulder_slope_cm": -1.5,
+        "forward_shoulders_cm": 0.8,
+        "round_back_cm": 2.0,
+        "bust_height_cm": 2.0,
+        "upper_arm_cm": 3.0,
+        "sway_back_cm": 1.5,
+        "abdomen_cm": 1.5,
+        "seat_cm": 1.5
+    })
+}
+
+/// The distance between where two named edges of a template piece start, metres: a
+/// measure of the piece that does not care which frame the template keeps it in.
+fn between(t: &GarmentTemplate, id: &str, from: &str, to: &str) -> f64 {
+    let p = t
+        .panels
+        .iter()
+        .find(|p| p.id == id)
+        .unwrap_or_else(|| panic!("no piece {id}"));
+    let poly = p.polygon.as_ref().expect("a polygon piece");
+    let start = |edge: &str| {
+        let i = poly
+            .edges
+            .iter()
+            .position(|e| e == edge)
+            .unwrap_or_else(|| panic!("{id} has no edge {edge}: {:?}", poly.edges));
+        poly.points[i]
+    };
+    start(from).distance(start(to))
+}
+
+/// Every block altered for the figure (`fitting`) still compiles, is sewn cleanly (a shell's
+/// shoulders eased when its back is opened) and starts clear of the mannequin, says what it
+/// did, and its pieces changed as the books' operations say: the sleeve wider by the upper
+/// arm's amount, the skirt front and trouser fronts taller at the centre by the abdomen's,
+/// the bodice and the shell backs taller by the rounded back's.
+#[test]
+fn every_block_takes_the_alterations() {
+    let avatar = mannequin();
+    let body = Body::measure(&avatar.0, &avatar.1).unwrap();
+    let only = std::env::var("WOMENSWEAR_ONLY").ok();
+    for (json, called, _, eased) in BLOCKS {
+        if only.as_deref().is_some_and(|o| o != block_word(json)) {
+            continue;
+        }
+        let what = format!("{called}, altered");
+        let plain = garment_spec::compile(
+            &spec(block_spec(json, json!({}))),
+            &body,
+            Some(&avatar.0.vertices),
+        )
+        .unwrap_or_else(|e| panic!("{called}: {e}"));
+        let c = garment_spec::compile(
+            &spec(block_spec(json, json!({"alterations": altered()}))),
+            &body,
+            Some(&avatar.0.vertices),
+        )
+        .unwrap_or_else(|e| panic!("{what}: {e}"));
+        let mut eased: Vec<&str> = eased.to_vec();
+        eased.extend(["shoulder-right", "shoulder-left"]);
+        sewn_cleanly(&c.template, &what, &eased);
+        starts_clear(&c.template, &avatar.0, &what);
+        let note = c
+            .notes
+            .iter()
+            .find(|n| n.starts_with("Altered"))
+            .unwrap_or_else(|| panic!("{what}: no note on the alterations: {:?}", c.notes));
+        eprintln!("{called}: {note}");
+        let grew = |id: &str, from: &str, to: &str| {
+            let (b0, b1) = (
+                between(&plain.template, id, from, to),
+                between(&c.template, id, from, to),
+            );
+            if std::env::var_os("WOMENSWEAR_DEBUG").is_some() {
+                eprintln!(
+                    "  {id} {from}..{to}: {:.1} mm plain, {:.1} altered",
+                    b0 * 1000.,
+                    b1 * 1000.
+                );
+            }
+            b1 - b0
+        };
+        let ids: Vec<&str> = c.template.panels.iter().map(|p| p.id.as_str()).collect();
+        let near = |v: f64, want: f64, which: &str| {
+            assert!(
+                (v - want).abs() < 0.003,
+                "{what}: {which} changed by {:.1} mm, not {:.1}",
+                v * 1000.,
+                want * 1000.
+            );
+        };
+        // The left sleeve keeps the drafted direction (the right is run the other way round
+        // to face forward): its back corner to its front corner is the width.
+        // The opening, and a little more as the head grows with the lowered armhole.
+        if ids.contains(&"sleeve-left") {
+            let wider = grew("sleeve-left", "cap-back-2", "underarm-front");
+            assert!(
+                (0.03..0.045).contains(&wider),
+                "{what}: the sleeve's width changed by {:.1} mm, not 30 to 45",
+                wider * 1000.
+            );
+        }
+        if ids.contains(&"skirt-front") && ids.contains(&"waistband-front") {
+            near(
+                grew("skirt-front", "waist-right", "hem-left"),
+                0.015,
+                "the skirt front's centre length",
+            );
+            near(
+                grew("skirt-back", "waist-right", "hem-left"),
+                0.,
+                "the skirt back's centre length (seat and sway back cancel)",
+            );
+        }
+        if ids.contains(&"front-right") && json.contains("trousers") {
+            near(
+                grew("front-right", "waist", "centre"),
+                0.015,
+                "the trouser front's centre length",
+            );
+        }
+        if json.contains(r#""kind":"bodice""#) {
+            near(
+                grew("bodice-back", "neck-right", "waist-centre-left"),
+                0.02,
+                "the back's centre length over the rounded back",
+            );
+        }
+        if json.contains("tailored_jacket") {
+            near(
+                grew("bodice-back", "neck-right", "hem-left"),
+                0.005,
+                "the shell back's centre length (the rounded back's 2 cm less the sway back's 1.5)",
+            );
+        }
+    }
+}
+
+/// The numbers in a tailored jacket's "Tailored jacket:" note, in order: shoulders point to
+/// point, the body's, the ease round the bust, the waist round, the body's waist, the hem
+/// round, the lapel's width, centimetres.
+fn jacket_numbers(c: &garment_spec::Compiled) -> [f64; 7] {
+    let note = c
+        .notes
+        .iter()
+        .find(|n| n.starts_with("Tailored jacket:"))
+        .expect("a tailored jacket's note");
+    let nums: Vec<f64> = note
+        .split(|ch: char| !(ch.is_ascii_digit() || ch == '.'))
+        .filter_map(|w| w.parse().ok())
+        .collect();
+    nums[..7].try_into().unwrap()
+}
+
+/// The owner's regression for the women's tailored cut: on a body morphed from a woman's
+/// proportions to a man's (MakeHuman's gender setting alone, the same height, age, weight and
+/// muscle), the women's tailored jacket comes to the men's suit jacket's body-driven numbers,
+/// the same ease round the bust and shoulders apart only by the men's block's extension, and
+/// keeps the choices of its cut, the waist shaped 10 cm and the lapel four fifths. Prints
+/// both cuts and the figure analysis on the woman, the midpoint and the man.
+#[test]
+fn the_tailored_jacket_meets_the_mens_cut_on_a_male_figure() {
+    let draft = |v: Value, body: &Body| {
+        garment_spec::compile(&spec(v.clone()), body, None).unwrap_or_else(|e| panic!("{v}: {e}"))
+    };
+    let mut at_man = None;
+    for (name, gender) in [
+        ("the made woman", 0.),
+        ("halfway", 0.5),
+        ("the made man", 1.),
+    ] {
+        let settings = MacroBody {
+            gender,
+            ..MacroBody::typical(0., 30.)
+        };
+        let (surface, joints) = made(settings, 172.);
+        let body = Body::measure(&surface, &joints).unwrap();
+        let w = jacket_numbers(&draft(json!({"kind": "tailored_jacket"}), &body));
+        let m = jacket_numbers(&draft(json!({"kind": "suit_jacket"}), &body));
+        eprintln!(
+            "{name} (gender {gender}): bust {:.0} waist {:.0} hip {:.0} cm, shoulders {:.1}, bust \
+             projection {:.1}",
+            body.bust * 100.,
+            body.waist * 100.,
+            body.hip * 100.,
+            body.shoulders * 100.,
+            body.bust_projection * 100.
+        );
+        for (cut, n) in [("women's", w), ("men's", m)] {
+            eprintln!(
+                "  {cut} cut: shoulders {:.1} (body {:.1}), ease {:.0}, waist {:.0} over {:.0}, hem \
+                 {:.0}, lapel {:.1}",
+                n[0], n[1], n[2], n[3], n[4], n[5], n[6]
+            );
+        }
+        let figure = Figure::of(&body).unwrap();
+        for line in figure.describe(&body) {
+            eprintln!("  figure: {line}");
+        }
+        let fitted = draft(
+            json!({"kind": "tailored_jacket", "alterations": "figure"}),
+            &body,
+        );
+        for n in fitted.notes.iter().filter(|n| n.starts_with("Fitted")) {
+            eprintln!("  {n}");
+        }
+        if gender == 1. {
+            at_man = Some((w, m));
+        }
+    }
+    let (w, m) = at_man.unwrap();
+    assert!(
+        (w[2] - m[2]).abs() < 0.6,
+        "ease round the bust: women's {} cm, men's {}",
+        w[2],
+        m[2]
+    );
+    assert!(
+        ((m[0] - w[0]) - 3.0).abs() < 0.5,
+        "shoulders: women's {} cm, men's {} (the men's block extends 2 cm a side, the women's \
+         adds 0.5 of ease)",
+        w[0],
+        m[0]
+    );
+    assert!(
+        ((m[3] - w[3]) - 10.).abs() < 0.6,
+        "waist: women's {} cm, men's {} (the women's cut shapes 2.5 cm at each side edge)",
+        w[3],
+        m[3]
+    );
+    assert!(
+        (w[6] / m[6] - 0.8).abs() < 0.03,
+        "lapel: women's {} cm, men's {} (four fifths)",
+        w[6],
+        m[6]
+    );
 }

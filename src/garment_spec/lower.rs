@@ -14,6 +14,7 @@
 //! The pieces start flat in front of and behind the legs (from the avatar's vertices when
 //! given), each leg's crotch fork 1.5 cm off the centre line. Right and left are the
 //! pattern's, as everywhere in garment_spec: `front-right` covers the wearer's left leg.
+use super::fitting::{self, Applies};
 use super::outerwear::{self, Options, ShellSpec, planes, sew_flat, sew_pair};
 use super::{
     Body, Cuffs, Draft, FrontOpening, GarmentSpec, HemBand, Length, Piece, Pocket, Pockets, Seg,
@@ -123,6 +124,11 @@ fn legs(
     let full_in = DVec2::new(crease - hw / 2., y_ankle);
     let b_out = h_out.lerp(full_out, (y_hem - y_hip) / (y_ankle - y_hip));
     let b_in = f_in.lerp(full_in, (y_hem - y_cr) / (y_ankle - y_cr));
+    // Fitted to the figure (`fitting`): the centre front waist raised for the abdomen, the
+    // centre back for the seat and lowered for a swayed back (the shell takes the sway when
+    // the legs hang from one).
+    let fit = fitting::resolve(spec, body)?;
+    let sway = if waist4.is_some() { 0. } else { fit.sway_back };
     let outline = |back: bool| -> Vec<Seg> {
         let ext = if back { cb } else { cf };
         let fork = DVec2::new(-ext, y_cr);
@@ -151,8 +157,22 @@ fn legs(
                 o.splice(1..1, [seg(x0, top, "strap-root"), seg(x1, top, "waist-2")]);
             }
         }
+        fitting::open_centre(
+            &mut o,
+            top + 1e-4,
+            true,
+            w4,
+            if back { fit.seat - sway } else { fit.abdomen },
+        );
         o
     };
+    fit.note(
+        d,
+        Applies {
+            waist: true,
+            ..Applies::default()
+        },
+    );
     let z = planes(
         vertices,
         origin_y - y_hem - 0.05,
@@ -330,9 +350,17 @@ pub(super) fn trousers(
         },
     )?;
     if let Some(depth) = band {
-        // Front and back, each across both legs' waists, sewn at the sides.
+        // Front and back, each across both legs' waists, sewn at the sides; over a centre
+        // waist raised for the figure (`fitting`).
+        let fit = fitting::resolve(spec, body)?;
         for part in ["front", "back"] {
             let id = format!("waistband-{part}");
+            let lifted = if part == "front" {
+                fit.abdomen
+            } else {
+                fit.seat - fit.sway_back
+            }
+            .max(0.);
             let host = vec![
                 (format!("{part}-left"), "waist".to_owned()),
                 (format!("{part}-right"), "waist".to_owned()),
@@ -347,7 +375,7 @@ pub(super) fn trousers(
                 outerwear::band(
                     -len / 2.,
                     len / 2.,
-                    -0.01,
+                    -0.01 - lifted,
                     depth,
                     false,
                     ["end-minus", "end-plus"],
@@ -514,7 +542,7 @@ fn classic_legs(
     } else {
         (fk_out, fk_in, fhem_out, fhem_in)
     };
-    let front: Vec<Seg> = {
+    let mut front: Vec<Seg> = {
         let mut o = vec![seg(cf_top.x, cf_top.y, "waist")];
         if let Some((dw, dl)) = front_dart {
             o.push(seg(crease - dw / 2., top, "dart-a"));
@@ -600,7 +628,7 @@ fn classic_legs(
     } else {
         (bk_out, bk_in, bhem_out, bhem_in)
     };
-    let back: Vec<Seg> = {
+    let mut back: Vec<Seg> = {
         let mut o = vec![seg(cb_top.x, cb_top.y, "waist")];
         for (k, (da, apex, db)) in dart_points.iter().enumerate() {
             let tag = if k == 0 {
@@ -631,6 +659,22 @@ fn classic_legs(
         o.push(seg(x_bf, y_mid, "centre"));
         o
     };
+    // Fitted to the figure (`fitting`, Aldrich 20 and 22): the centre front waist raised for
+    // the abdomen, the centre back for the seat and lowered for a swayed back, each tapering
+    // to nothing at the side.
+    let fit = fitting::resolve(spec, body)?;
+    let (front_darts, back_darts) = (fitting::darts(&front), fitting::darts(&back));
+    fitting::open_centre(&mut front, top + 1e-4, true, fw.x, fit.abdomen);
+    fitting::open_centre(&mut back, top + 1e-4, true, bw.x, fit.seat - fit.sway_back);
+    fitting::true_darts(&mut front, &front_darts);
+    fitting::true_darts(&mut back, &back_darts);
+    fit.note(
+        d,
+        Applies {
+            waist: true,
+            ..Applies::default()
+        },
+    );
     let z = planes(
         vertices,
         origin_y - y_hem - 0.05,
@@ -752,8 +796,13 @@ fn classic_legs(
         };
         let zz = d.piece(&format!("{part}-right")).origin.z;
         // A centimetre over the panels' waists in their plane: the back's over its raised
-        // centre.
-        let y0 = -0.01 - if front { 0. } else { raise };
+        // centre, and either over a centre raised for the figure (`fitting`).
+        let lifted = if front {
+            fit.abdomen
+        } else {
+            raise + fit.seat - fit.sway_back
+        };
+        let y0 = -0.01 - lifted.max(if front { 0. } else { raise });
         d.pieces.push(Piece::new(
             &id,
             &format!("waistband {part}"),
@@ -1023,6 +1072,8 @@ pub(super) fn jumpsuit(
         lengthen: b.shoulder_length,
         origin_y: body.shoulder_y,
         cape: false,
+        fit: fitting::resolve(spec, body)?,
+        scale: body.scale(),
     };
     let opening = match o.opening {
         FrontOpening::Open => {

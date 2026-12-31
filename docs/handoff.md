@@ -1,5 +1,39 @@
 # Repository handoff
 
+## Fitting the figure: the alterations (`feature/made-to-measure`) — 30 December 2026
+
+`alterations` on a spec (`src/garment_spec/fitting.rs`): the fitting books' alterations as
+geometric operations on the drafted outlines before sewing (the shoulder pivot, the opening or
+overlap at the centre tapering to the side, the underarm lowered; darts redrawn on their
+bisector, the back shoulder trued through its dart), by the books' amounts in centimetres
+(`shoulder_slope_cm`, `forward_shoulders_cm`, `round_back_cm`, `bust_height_cm`,
+`upper_arm_cm`, `sway_back_cm`, `abdomen_cm`, `seat_cm`, each within the books' limits) or
+measured from the avatar with `alterations: "figure"` (`fitting::Figure`: shoulder slope,
+shoulders forward, the back at the blades and the waist, the front and back over the abdomen
+and seat, the upper arm, the bust level) against the standard figure, the mannequin as it
+stands (`fitting::STANDARD`, pinned by a test). Wired into the bodice block and its dresses,
+the one-piece sleeve, the skirt block, both trouser drafts and the shells of jackets, coats
+and jumpsuits; blocks that take none say so. The notes say what was altered. Built to merge
+with `feature/auto-grading` (PR #105): both move named outline points (its point rules between
+sizes, these alterations for a figure), no code shared yet; the figure analysis is what a
+refit by girths lacks. Provenance, the measurements and the limits in
+[garment-spec.md](garment-spec.md#fitting-the-figure-the-alterations).
+
+- The owner's jacket regression (`the_tailored_jacket_meets_the_mens_cut_on_a_male_figure`):
+  on a MakeHuman body morphed from a typical woman to a man by the gender setting alone, the
+  women's tailored jacket keeps the men's suit jacket's ease (14 cm) and its shoulders differ
+  by exactly the men's block's extension (3 cm over the pair); its own choices (the waist
+  shaped 10 cm, the lapel four fifths, hip length) stay on any body. Held by the test.
+- Measured: every block takes the sample alterations, sewn cleanly and clear of the mannequin,
+  the pieces changed by the books' amounts; the mannequin reads as the standard within
+  0.1 mm; the made woman reads 9° more sloping shoulders than the mannequin; draped with the
+  sample: the skirt and the tailored jacket rest as the unaltered ones do within a centimetre; the
+  sleeved bodice's front waist rests 4.4 cm high (the test's 4 cm allowance, failed by 4 mm: the
+  sample alters the standard figure's own fit).
+- Not done: thigh, hip-shape and neckline alterations, the uneven figure, pads, the large-bust
+  slash; the older top block, lingerie, corsets, polos and shirts take none; `figure` reads the
+  body in its pose.
+
 ## Womenswear: the tailored jacket (`feature/made-to-measure`) — 30 December 2026
 
 `kind: tailored_jacket` (`womens_suit_jacket`, `womens_suit`), or `bodice: block` on a
