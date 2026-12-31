@@ -90,6 +90,10 @@ fn sewn_cleanly(t: &GarmentTemplate, what: &str) {
     );
     for s in &report.seams {
         assert!(s.errors.is_empty(), "{what}: {} {:?}", s.seam_id, s.errors);
+        // The triangle cups' bottoms are gathered onto their band where it has not the room.
+        if s.seam_id.starts_with("cup-band-") {
+            continue;
+        }
         assert!(!s.allow_ease, "{what}: {} is eased", s.seam_id);
         assert!(
             s.intervals.iter().all(|i| !i.requires_easing),
@@ -160,11 +164,27 @@ fn starts_clear(t: &GarmentTemplate, surface: &SurfaceMesh, what: &str) {
 }
 
 /// The bra blocks by the word that names each.
-const BRAS: [(&str, &str); 3] = [
+const BRAS: [(&str, &str); 7] = [
     ("bra", "the full bra"),
     ("strapless_bra", "the strapless bra"),
     ("long_line_bra", "the long-line bra"),
+    ("demi_bra", "the demi bra on a partial band"),
+    ("soft_bra", "the soft-cup bra"),
+    ("triangle_bra", "the triangle-cup bra"),
+    ("sports_bra", "the sports bra"),
 ];
+
+/// The pieces and seams each bra block is cut and sewn in.
+fn bra_counts(kind: &str) -> (usize, usize) {
+    match kind {
+        "bra" => (10, 20),
+        "demi_bra" => (12, 20),
+        "soft_bra" => (10, 24),
+        "triangle_bra" => (8, 10),
+        "sports_bra" => (4, 6),
+        _ => (8, 16),
+    }
+}
 
 /// The brief family by the word that names each, and the pieces each is cut in.
 const BRIEFS: [(&str, &str, &[&str]); 7] = [
@@ -400,45 +420,67 @@ fn every_bra_compiles_is_sewn_cleanly_and_starts_clear_of_both_avatars() {
             let what = format!("{label} on the {name}");
             let c = build(&json!({"kind": kind}), &avatar);
             assert!(
-                c.summary.contains("underwired") || c.summary.contains("long-line"),
+                [
+                    "underwired",
+                    "long-line",
+                    "demi bra",
+                    "soft-cup",
+                    "triangle-cup",
+                    "sports bra",
+                ]
+                .iter()
+                .any(|w| c.summary.contains(w)),
                 "{what}: {}",
                 c.summary
             );
             assert!(
-                c.summary.contains(" by the underbust and bust"),
+                kind == "sports_bra" || c.summary.contains(" by the underbust and bust"),
                 "{what}: {}",
                 c.summary
             );
             let t = &c.template;
             let ids: Vec<&str> = t.panels.iter().map(|p| p.id.as_str()).collect();
-            for id in [
-                "band-front",
-                "band-back",
-                "top-cup-right",
-                "top-cup-left",
-                "lower-front-cup-right",
-                "lower-front-cup-left",
-                "lower-side-cup-right",
-                "lower-side-cup-left",
-            ] {
-                assert!(ids.contains(&id), "{what}: no {id} among {ids:?}");
+            let band_front: &[&str] = match kind {
+                "demi_bra" => &["bridge", "wing-right", "wing-left"],
+                "sports_bra" => &["front"],
+                _ => &["band-front"],
+            };
+            let cups: &[&str] = if kind == "sports_bra" {
+                &[]
+            } else if kind == "triangle_bra" {
+                &[
+                    "inner-cup-right",
+                    "inner-cup-left",
+                    "outer-cup-right",
+                    "outer-cup-left",
+                ]
+            } else {
+                &[
+                    "top-cup-right",
+                    "top-cup-left",
+                    "lower-front-cup-right",
+                    "lower-front-cup-left",
+                    "lower-side-cup-right",
+                    "lower-side-cup-left",
+                ]
+            };
+            let back = if kind == "sports_bra" {
+                "back"
+            } else {
+                "band-back"
+            };
+            for id in band_front.iter().chain([back].iter()).chain(cups.iter()) {
+                assert!(ids.contains(id), "{what}: no {id} among {ids:?}");
             }
             assert_eq!(
                 ids.contains(&"strap-right"),
-                kind == "bra",
+                ["bra", "demi_bra", "soft_bra", "triangle_bra", "sports_bra"].contains(&kind),
                 "{what}: straps {ids:?}"
             );
-            assert_eq!(
-                t.panels.len(),
-                if kind == "bra" { 10 } else { 8 },
-                "{what}: {ids:?}"
-            );
+            let (panels, seams) = bra_counts(kind);
+            assert_eq!(t.panels.len(), panels, "{what}: {ids:?}");
             let report = audit::report(t).unwrap();
-            assert_eq!(
-                report.seams.len(),
-                if kind == "bra" { 20 } else { 16 },
-                "{what}: seams"
-            );
+            assert_eq!(report.seams.len(), seams, "{what}: seams");
             sewn_cleanly(t, &what);
             starts_clear(t, &avatar.0, &what);
             if std::env::var_os("LINGERIE_DEBUG").is_some() {
@@ -650,7 +692,47 @@ fn every_lingerie_block_drapes_on_the_mannequin() {
             }
             continue;
         }
-        let cups = [cup_at("top-cup-right"), cup_at("top-cup-left")];
+        // The sports bra has no cups of its own: its seams and the body are checked.
+        if kind == "sports_bra" {
+            let report = agent_check::check(&agent_check::Input {
+                template: &t,
+                live: agent_ops::Live {
+                    garment: &garment,
+                    x: &state.x,
+                    simulated: true,
+                },
+                v: &state.v,
+                body: Some(&collider),
+                pressure: None,
+                body_cm: None,
+            });
+            eprintln!(
+                "{what}: after {:.1} s, widest seam gap {:.1} mm ({worst})",
+                state.time,
+                gap * 1000.
+            );
+            assert_eq!(
+                report["inside_body"].as_array().map_or(0, Vec::len),
+                0,
+                "{what}: {:#}",
+                report["inside_body"]
+            );
+            assert!(
+                gap <= 0.015,
+                "{what}: {worst} is {:.1} mm open",
+                gap * 1000.
+            );
+            continue;
+        }
+        let top = if kind == "triangle_bra" {
+            "outer-cup"
+        } else {
+            "top-cup"
+        };
+        let cups = [
+            cup_at(&format!("{top}-right")),
+            cup_at(&format!("{top}-left")),
+        ];
         if std::env::var_os("LINGERIE_DEBUG").is_some() {
             for sm in &garment.seams {
                 eprintln!(

@@ -45,7 +45,7 @@ Every field is optional; a spec says only what it knows.
 | `tipping_stripes` | polos: 1 to 3 `{color_rgb, width_mm, offset_mm}`, 8 to 15 mm wide, 0 to 30 mm in from the collar's and cuffs' outer edge; at the edge or 8 mm or more in from it, and 8 mm or more apart | none |
 | `pockets` | `none`, `patch`, `cargo` (see below); jackets: `welt` | `none` |
 | `underwear` | which underwear `kind: underwear` is: `boxer_briefs`, `briefs`, `bralette`, `bikini`, `bra` (see below and [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `briefs` |
-| `bra` | which underwired bra `underwear: bra` is: `full`, `strapless`, `long_line` | `full` |
+| `bra` | which bra `underwear: bra` is: `full`, `strapless`, `long_line` (underwired), `demi` (on a partial band), `soft` (no wire), `triangle`, `sports` | `full` |
 | `brief` | which brief `underwear: briefs` is: `hipster`, `classic`, `bikini`, `thong`, `tanga`, `boy_shorts`, `french_knickers`; on a `bodysuit`, a teddy (`classic`: a separate gusset) or cami-knickers (`french_knickers`) (see [Lingerie](#lingerie-the-underwired-bra-26-december-2026)) | `hipster` |
 | `girdle` | which girdle `underwear: girdle` is: `roll_on`, `high_waisted` | `roll_on` |
 | `pouch` | boxer briefs and briefs: `flat`, `contoured`, `full` | `contoured` for boxer briefs, `flat` for briefs |
@@ -80,6 +80,10 @@ canonical kind with those fields:
 | `bra`, `underwired_bra` | `underwear`, `underwear: bra`, `bra: full`, `fabric: stretch` |
 | `strapless_bra` | `underwear`, `underwear: bra`, `bra: strapless`, `fabric: stretch` |
 | `long_line_bra`, `longline_bra`, `bustier` | `underwear`, `underwear: bra`, `bra: long_line`, `fabric: stretch` |
+| `demi_bra`, `half_cup_bra`, `partial_band_bra` | `underwear`, `underwear: bra`, `bra: demi`, `fabric: stretch` |
+| `soft_bra`, `soft_cup_bra` | `underwear`, `underwear: bra`, `bra: soft`, `fabric: stretch` |
+| `triangle_bra`, `triangle_cup_bra` | `underwear`, `underwear: bra`, `bra: triangle`, `fabric: stretch` |
+| `sports_bra`, `sport_bra` | `underwear`, `underwear: bra`, `bra: sports`, `fabric: stretch` |
 | `thong`, `brazilian` | `underwear`, `underwear: briefs`, `brief: thong`, `fabric: stretch`, `pouch: flat` |
 | `tanga`, `g_string` | `underwear`, `underwear: briefs`, `brief: tanga`, `fabric: stretch`, `pouch: flat` |
 | `boy_shorts`, `boyshorts` | `underwear`, `underwear: briefs`, `brief: boy_shorts`, `fabric: stretch`, `pouch: flat` |
@@ -593,7 +597,7 @@ and the crotch out of the most strained spots (32.6 % before, now under 25 %).
 
 `kind: corset` (`src/garment_spec/corset.rs`, the gusseted blocks in `corset_gusset.rs`, the
 stays in `stays.rs`) drafts a historical corset or stays from the avatar's own
-measurements: eighteen blocks from the two volumes and five from Powell's *Lingerie Design* (the table below), the `corset_1860` (also written
+measurements: eighteen blocks from the two volumes and five from Powell's *Lingerie Design* (the table below; the bras from the same book are under Lingerie), the `corset_1860` (also written
 `1860` or `closed_front`) by default, a ten-panel closed-front corset of the 1860s with a wooden busk
 and a laced back, cotton corded. The method is
 Mandy Barrington's (*Stays and Corsets: Historical Patterns Translated for the Modern Body*, Focal Press
@@ -1236,6 +1240,79 @@ falls short of Coulomb's estimate (the drive down the taper over the friction is
 over μ, about 0.24 over 0.8 at worst) is open; the band rests 8–12 mm off the surface while in
 contact. A stiffer band fabric (an elastic or powernet band, as a real one is) is the next thing to
 try.
+
+### The other cup styles (30 December 2026)
+
+Four more bras from the book's survey of styles and its drafting chapter, on the same sizing
+(`bra: demi`, `soft`, `triangle`, `sports`; the kind words `demi_bra`, `soft_bra`,
+`triangle_bra`, `sports_bra`), re-expressed as the underwired bra is: the book's principles,
+the geometry drafted from the body.
+
+- **The demi bra on a partial band** (`demi_bra`): the book's demi cup is about three-quarter
+  coverage, its neckline an inch over the bust point, its wire about an inch and a half shorter
+  than a regular one; its partial band starts at the side of the cup with no band under it, the
+  support coming from the wires, and the book pairs the two. Here the top cup's neckline and the
+  bridge's top sit 2.5 cm over the bust line in one continuous line (`DEMI_NECK`), the strap tab
+  rising from where that line meets the cup's circle; the wire's tail is cut to 5° over the bust
+  line (`DEMI_TAIL_DEGREES`: the 3.8 cm come off the tail), so the back band's top is lower
+  too; and the band's front is three pieces joined only through the cups: a `bridge` between the
+  cups' inner lower quarters, reaching 8 mm under the circles with its bottom rising 1.5 cm to
+  the centre front, and a `wing` a side from the lower side cup (which the wing holds from 50°
+  below the bust line round to the tail; the rest of that cup's wire edge is free, channelling
+  only) out to the side seam, the side seam and the back's bottom raised a centimetre
+  (`PARTIAL_RAISE`). Twelve pieces, twenty seams.
+- **The soft-cup bra** (`soft_bra`): the book's soft bra has no underwire, all its support from
+  the band, which "can extend up the underarm to the strap" with the back panel running into
+  the cup at the underarm. Here the underwired draft's cups and band are kept (the wire's circle
+  still draws the cups) with no wire, and the band's wing goes on up along the cup's armhole and
+  its tab's outer edge to the strap, its side seam 2 cm higher (`EXT_RISE`), the back band's
+  side with it; the cup's armhole is a seam to the extension instead of a free edge. Ten pieces,
+  twenty-four seams. The book means it for A to C cups; it is drafted for any size.
+- **The triangle-cup bra** (`triangle_bra`): the book's triangle cup is as wide and as tall as
+  twice the bust radius with the bust point midway, its bottom edge an inch and a third under
+  the line of its corners and the underarm corner dropped an inch, shaped by a vertical seam
+  over the bust point or by gathers, its bottom on a narrow band an elastic runs through, thin
+  straps; for A and B cups. Here the wire's radius `r` stands for the bust radius: each cup is
+  two halves (`inner-cup`, `outer-cup`) whose centre seams bow out by half the breast's width
+  increase, so sewn they stand out as a dome, the bottom edge sagging `TRIANGLE_SAG` (3.3 cm)
+  to the bust point's column, the outer corner 2 cm lower; the band is a 2 cm strip
+  (`TRIANGLE_BAND`) just under the cups' bottoms, each cup's seat on it as long as its bottom
+  edge measures (so the sagging bottom lies onto the straight band) or, where the band has not
+  the room between the centre front and the side seam, what fits, the bottom gathered onto it
+  (the 32DD figure gathers 10 mm); 1 cm straps from the cup's tab (5 mm on each half) over the
+  shoulder to the band. Drafted for any size as a design. Eight pieces, ten seams.
+- **The sports bra** (`sports_bra`): the book's sports bra integrates band and cups, has no
+  findings (pulled on over the head), a racer back so the straps cannot fall off the shoulders,
+  and pushes the breast to the chest wall. Here a `front` from a band 4 cm under the underbust
+  line up to a neckline 6 cm over the bust line, scooped from the centre front to the strap
+  roots (3 cm wide, four tenths along the shoulder as the bralette's) with the armhole scooped
+  from the root to the side seam just over the bust line; a `back` whose two strap seats sit
+  side by side at the centre back 8 cm over the bust line, its top edge scooping from the
+  seat's outer corner to the side seam (the racer); the straps over the shoulders at the front
+  roots' line, sewn at the back to the seats at the centre, so they slant inward across the
+  back; no closure; both panels cut 10 % under the body (`SPORTS_EASE`) where the other
+  underwear is cut 6 %. Four pieces, six seams.
+
+**Measured** (`tests/garment_spec_lingerie.rs`, the bra tests now over seven blocks): each
+compiles on the mannequin and the petite reshape with the pieces and seams above, sewn
+cleanly (the triangle cups' bottoms allowed their gathers) and clear of the avatar, and drafts
+on the six sweep figures. Draped on the mannequin as the editor drapes (1/120 s, 24 iterations, friction 0.3, up to
+2.5 s): the demi bra closes every seam to 2.1 mm with its cups centred on the bust line (0.4 cm
+over it) and reaching to the body's front, no cloth in the body; the soft-cup bra to 1.9 mm,
+its cups 1.6 cm over the bust line and 0.2 to 0.4 cm short of the body's front; the triangle
+bra to 2.3 mm, its cups resting 3 cm under the bust line (held by the thin straps and the
+narrow band on the rigid taper, as the strapless blocks slide); the sports bra settles in
+1.2 s with every seam closed to 1.6 mm. None is cup-checked but the demi and soft (the full
+bra's rule: a top cup within 6 cm of the bust line's height and 2 cm of the body's front), which
+both pass it; the triangle and sports bras are checked for closed seams and no cloth in the
+body, their rest reported.
+
+**Not built:** the book's balconette, cone, moulded and mastectomy bras and its nursing bra;
+the sports bra's front zip; the partial band on the full cup (the book allows it: here it is the
+demi's); the off-the-shoulder corset of the foundations chapter (the centre front and centre
+back panels manipulated into a shoulder band round the arms, with a full-headed sleeve): the
+stays engine's straps run over the shoulder and it has no piece that passes outside the
+shoulder point, so the band would be a new piece type with its own start, not a table entry.
 
 ### The S-bend corsets
 

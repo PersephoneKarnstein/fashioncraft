@@ -1,5 +1,28 @@
 # Repository handoff
 
+## Lingerie: the other cup styles (`feature/made-to-measure`) — 30 December 2026
+
+Four bras from Powell's survey of styles on the underwired bra's sizing, in
+`src/garment_spec/lingerie.rs` (`BraStyle::Demi`, `Soft`, `Triangle`, `Sports`; the kind words
+`demi_bra`, `soft_bra`, `triangle_bra`, `sports_bra`): the demi cup on a partial band (the
+neckline and bridge 2.5 cm over the bust line, the wire's tail cut to 5°, the band's front a
+bridge and two wings joined only through the cups), the soft cup (no wire, the band's wing
+carried up the cup's armhole and tab to the strap), the triangle cup (two halves bowed into a
+dome over the bust point, the sagging bottom on a 2 cm band, gathered where the band lacks
+room, 1 cm straps) and the sports bra (front and racer back in one, straps from the front roots
+to seats at the centre back, no closure, cut 10 % under). The underwired draft's apex, band
+wrap, cup rings and straps are factored out (`apex_along`, `wrap_band`, `ring_cups`, `straps`)
+and shared. Method, pieces and measurements in
+[garment-spec.md](garment-spec.md#the-other-cup-styles-30-december-2026).
+
+- Measured: all seven bras compile on both avatars and the six sweep figures; draped on the mannequin, the demi, soft and triangle bras close every seam to about 2 mm
+  with the cups over the bust (the triangle's 3 cm under the bust line), the sports bra to
+  1.6 mm, none with cloth in the body.
+- Not built: the off-the-shoulder corset (the stays engine has no piece that passes outside the
+  shoulder point; it would be a new piece type, not a table entry), the balconette, cone,
+  moulded, mastectomy and nursing bras, the sports bra's zip. The lingerie test's `sewn_cleanly`
+  now lets the triangle cups' `cup-band-*` seams gather.
+
 ## Fitting the figure: the alterations (`feature/made-to-measure`) — 30 December 2026
 
 `alterations` on a spec (`src/garment_spec/fitting.rs`): the fitting books' alterations as
@@ -450,8 +473,8 @@ built in `src/garment_spec/lingerie.rs`; the method, the sizing and what is meas
   contour's most forward point (the mannequin's chest is flattest at the centre), now the bodice
   blocks' 9 cm scaled by the bust.
 - **Known limits:** the strapless blocks' slide above; underwires, hooks, elastic edges, padding and
-  stretch direction not modelled; the soft, demi, triangle and sports cups, the partial band and the
-  book's other chapters (briefs family, slips, teddies, petticoats, foundations) not built yet.
+  stretch direction not modelled. The soft, demi, triangle and sports cups and the partial band
+  were built on 30 December 2026 (the section above); the slips and petticoats were dropped.
 - **Next, from the seven books the owner supplied on 26 December 2026** (a representative sample,
   not every pattern; texts extracted to the session scratchpad, Poulin OCR'd): the rest of Powell
   (the brief family on a basic brief grid, the bias slip and camisole, the teddy, the half-slip,

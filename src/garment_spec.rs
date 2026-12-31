@@ -364,6 +364,15 @@ pub enum BraStyle {
     Strapless,
     /// The band run down to the waist (a bustier), no straps.
     LongLine,
+    /// A demi cup on a partial band: the neckline 2.5 cm over the bust point, a shorter wire,
+    /// no band under the cups (a bridge and two wings).
+    Demi,
+    /// A soft cup: no wire, the band extended up the underarm to the strap.
+    Soft,
+    /// Triangle cups on a narrow band, thin straps; no wire.
+    Triangle,
+    /// A sports bra: band and cups in one, pulled on over the head, a racer back.
+    Sports,
 }
 
 /// Which brief a [`UnderwearStyle::Briefs`] is: the brief family of Powell's *Lingerie
@@ -1296,6 +1305,30 @@ pub fn resolve_style(map: &mut serde_json::Map<String, Value>) {
                 ("bra", "long_line"),
             ],
         ),
+        "demi_bra" | "half_cup_bra" | "partial_band_bra" => (
+            "underwear",
+            vec![("underwear", "bra"), ("fabric", "stretch"), ("bra", "demi")],
+        ),
+        "soft_bra" | "soft_cup_bra" => (
+            "underwear",
+            vec![("underwear", "bra"), ("fabric", "stretch"), ("bra", "soft")],
+        ),
+        "triangle_bra" | "triangle_cup_bra" => (
+            "underwear",
+            vec![
+                ("underwear", "bra"),
+                ("fabric", "stretch"),
+                ("bra", "triangle"),
+            ],
+        ),
+        "sports_bra" | "sport_bra" => (
+            "underwear",
+            vec![
+                ("underwear", "bra"),
+                ("fabric", "stretch"),
+                ("bra", "sports"),
+            ],
+        ),
         "bikini" | "underwear_set" => (
             "underwear",
             vec![
@@ -1408,14 +1441,14 @@ pub fn schema_properties() -> Value {
         "tipping_stripes": {"type": "array", "maxItems": 3, "items": {"type": "object", "properties": {"color_rgb": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3}, "width_mm": {"type": "number", "minimum": 8, "maximum": 15}, "offset_mm": {"type": "number", "minimum": 0, "maximum": 30, "description": "From the outer edge: 0, or 8 or more, and 8 mm or more past the stripe before"}}, "required": ["color_rgb", "width_mm"]}, "description": "Polos: contrast stripes knitted along the ribbed collar's and cuffs' outer edges"},
         "pockets": {"type": "string", "enum": ["none", "patch", "cargo", "welt"], "description": "patch: on a jacket's fronts or trousers' back; cargo: larger, on a jacket's fronts or trousers' thighs; welt: on a jacket's or coat's lower fronts"},
         "underwear": {"type": "string", "enum": ["boxer_briefs", "briefs", "bralette", "bikini", "bra", "girdle"], "description": "Which underwear (briefs by default); the kind's own words set it"},
-        "bra": {"type": "string", "enum": ["full", "strapless", "long_line"], "description": "full, strapless or long_line"},
+        "bra": {"type": "string", "enum": ["full", "strapless", "long_line", "demi", "soft", "triangle", "sports"], "description": "full, strapless, long_line, demi, soft, triangle, sports"},
         "brief": {"type": "string", "enum": ["hipster", "classic", "bikini", "thong", "tanga", "boy_shorts", "french_knickers"], "description": "The brief's cut"},
         "girdle": {"type": "string", "enum": ["roll_on", "high_waisted"], "description": "The girdle's top"},
         "trousers": {"type": "string", "enum": ["casual", "classic", "pleated", "block"], "description": "The trouser block"},
         "pouch": {"type": "string", "enum": ["flat", "contoured", "full"], "description": "Boxer briefs and briefs: flat (a plain front), contoured (a pouch set in along curved seams; boxer briefs' default) or full (more room)"},
         "corset": {"type": "string", "enum": ["corset_1860", "corset_1830", "corset_1890_riding", "corset_1890_wasp", "corset_1890_black", "corset_1890_bridal", "corset_1905_plunge", "corset_1915_skirted", "corset_1820", "corset_1875", "stays_1598", "stays_1680", "stays_1735", "stays_1760_brocade", "stays_1760_strapless", "stays_1776", "stays_1785", "stays_1793", "waspie", "corset_1900_sbend", "corset_1900_sbend_dress", "corset_1900_sbend_crotch", "corset_shoulders"], "description": "The block: corset_1860 (the default), corset_1830, corset_1890_riding, corset_1890_wasp, corset_1890_black, corset_1890_bridal, corset_1905_plunge, corset_1915_skirted, corset_1820 and corset_1875 (gusseted); stays with straps and tabs: stays_1598, stays_1680, stays_1735 (a stomacher), stays_1760_brocade, stays_1760_strapless, stays_1776, stays_1785, stays_1793"},
         "waist_reduction_cm": {"type": "number", "minimum": 0, "maximum": 25, "description": "Corsets: cm taken in at the waist (5 by default; 0 cuts it to the body's own girths)"},
-        "alterations": {"description": "Fitting alterations: \"figure\" (measured from the avatar) or cm: shoulder_slope_cm (+ square), forward_shoulders_cm, round_back_cm, bust_height_cm, upper_arm_cm, sway_back_cm, abdomen_cm, seat_cm (+ fuller)", "oneOf": [{"type": "string", "enum": ["figure"]}, {"type": "object", "additionalProperties": {"type": "number"}}]}
+        "alterations": {"description": "Fitting alterations: \"figure\" (from the avatar) or cm: shoulder_slope_cm (+ square), forward_shoulders_cm, round_back_cm, bust_height_cm, upper_arm_cm, sway_back_cm, abdomen_cm, seat_cm (+ fuller)", "oneOf": [{"type": "string", "enum": ["figure"]}, {"type": "object", "additionalProperties": {"type": "number"}}]}
     })
 }
 
